@@ -32,19 +32,13 @@ class TmdbMetadataServiceTest {
             ),
         )
 
-        assertTrue(discoverResultsContainCjkTitles(localizedResults))
-        val englishTitlesById = englishDiscoverTitlesById(englishResults)
-
-        val titles = localizedResults.associate { result ->
-            result.id to resolvePersonName(
-                localizedName = result.title ?: result.name,
-                originalName = result.originalTitle ?: result.originalName,
-                fallbackEnglishName = englishTitlesById[result.id],
-                preferredLanguage = "tr-TR",
-            )
-        }
-
-        assertEquals("Chibi Maruko-chan", titles[57775])
-        assertEquals("One Piece", titles[37854])
+        val candidates = localizedResults.map { it.toCandidate() }
+        assertTrue(candidates.needsEnglishTitles("tr-TR"))
+        val englishTitles = englishResults.map { it.toCandidate() }.englishTitlesById()
+        val page = candidates.entityRailPage(TmdbEntityMediaType.TV, "tr-TR", englishTitles, 1, 2)
+        assertEquals(listOf("Chibi Maruko-chan", "One Piece"), page.items.map { it.name })
+        assertEquals(listOf("1990", "1999"), page.items.map { it.releaseInfo })
+        assertEquals("https://image.tmdb.org/t/p/w500/maruko.jpg", page.items.first().poster)
+        assertTrue(page.hasMore)
     }
 }
