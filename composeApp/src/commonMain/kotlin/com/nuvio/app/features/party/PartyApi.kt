@@ -1,9 +1,12 @@
 package com.nuvio.app.features.party
 
+import com.nuvio.app.core.network.NuvioApi
 import com.nuvio.app.core.network.SupabaseProvider
 import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -13,15 +16,17 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
+@Serializable
 internal data class PartyIdentity(
-    val deviceId: String,
-    val displayName: String,
-    val avatarUrl: String?,
-    val avatarColor: String?,
-    val profileIndex: Int?,
+    @SerialName("device_id") val deviceId: String,
+    @SerialName("display_name") val displayName: String,
+    @SerialName("avatar_url") val avatarUrl: String?,
+    @SerialName("avatar_color") val avatarColor: String?,
+    @SerialName("profile_index") val profileIndex: Int?,
 )
 
 internal object PartyApi {
+    private val native = NuvioPartyApi()
     val json = Json {
         ignoreUnknownKeys = true
         explicitNulls = false
@@ -29,38 +34,44 @@ internal object PartyApi {
     }
 
     suspend fun create(identity: PartyIdentity, media: PartyMedia, playback: PartyPlayback?): PartySnapshot =
-        callWithProfile("watch_party_create", identity.profileIndex, buildJsonObject {
+        if (NuvioApi.isActive) native.create(identity, media, playback)
+        else callWithProfile("watch_party_create", identity.profileIndex, buildJsonObject {
             putIdentity(identity)
             put("p_media", json.encodeToJsonElement(media))
             put("p_playback", playback?.let { json.encodeToJsonElement(it) } ?: JsonNull)
         })
 
     suspend fun join(code: String, identity: PartyIdentity): PartySnapshot =
-        callWithProfile("watch_party_join", identity.profileIndex, buildJsonObject {
+        if (NuvioApi.isActive) native.join(code, identity)
+        else callWithProfile("watch_party_join", identity.profileIndex, buildJsonObject {
             put("p_code", code)
             putIdentity(identity)
         })
 
     suspend fun linkProfile(deviceId: String, profileIndex: Int, memberId: String?): PartySnapshot =
-        call("watch_party_link_profile", buildJsonObject {
+        if (NuvioApi.isActive) native.linkProfile(deviceId, profileIndex, memberId)
+        else call("watch_party_link_profile", buildJsonObject {
             put("p_device_id", deviceId)
             put("p_profile_index", profileIndex)
             memberId?.let { put("p_member_id", it) }
         })
 
     suspend fun preview(code: String): PartyPreview {
+        if (NuvioApi.isActive) return native.preview(code)
         val body = SupabaseProvider.client.postgrest.rpc("watch_party_preview", buildJsonObject { put("p_code", code) }).data
         return json.decodeFromString(PartyPreview.serializer(), body)
     }
 
     suspend fun heartbeat(partyId: String, deviceId: String): PartySnapshot =
-        call("watch_party_heartbeat", buildJsonObject {
+        if (NuvioApi.isActive) native.heartbeat(partyId, deviceId)
+        else call("watch_party_heartbeat", buildJsonObject {
             put("p_party_id", partyId)
             put("p_device_id", deviceId)
         })
 
     suspend fun update(partyId: String, deviceId: String, media: PartyMedia?, playback: PartyPlayback?): PartySnapshot =
-        call("watch_party_update", buildJsonObject {
+        if (NuvioApi.isActive) native.update(partyId, deviceId, media, playback)
+        else call("watch_party_update", buildJsonObject {
             put("p_party_id", partyId)
             put("p_device_id", deviceId)
             media?.let { put("p_media", json.encodeToJsonElement(it)) }
@@ -68,32 +79,37 @@ internal object PartyApi {
         })
 
     suspend fun leave(partyId: String, deviceId: String): PartySnapshot =
-        call("watch_party_leave", buildJsonObject {
+        if (NuvioApi.isActive) native.leave(partyId, deviceId)
+        else call("watch_party_leave", buildJsonObject {
             put("p_party_id", partyId)
             put("p_device_id", deviceId)
         })
 
     suspend fun end(partyId: String, deviceId: String): PartySnapshot =
-        call("watch_party_end", buildJsonObject {
+        if (NuvioApi.isActive) native.end(partyId, deviceId)
+        else call("watch_party_end", buildJsonObject {
             put("p_party_id", partyId)
             put("p_device_id", deviceId)
         })
 
     suspend fun setHostOnly(partyId: String, deviceId: String, hostOnly: Boolean): PartySnapshot =
-        call("watch_party_set_host_only", buildJsonObject {
+        if (NuvioApi.isActive) native.setHostOnly(partyId, deviceId, hostOnly)
+        else call("watch_party_set_host_only", buildJsonObject {
             put("p_party_id", partyId)
             put("p_device_id", deviceId)
             put("p_host_only", hostOnly)
         })
 
     suspend fun removeMember(partyId: String, deviceId: String, memberId: String): PartySnapshot =
-        call("watch_party_remove_member", buildJsonObject {
+        if (NuvioApi.isActive) native.removeMember(partyId, deviceId, memberId)
+        else call("watch_party_remove_member", buildJsonObject {
             put("p_party_id", partyId)
             put("p_device_id", deviceId)
             put("p_member_id", memberId)
         })
 
     suspend fun sendMessage(partyId: String, deviceId: String, body: String, clientId: String): PartyChatSendResult {
+        if (NuvioApi.isActive) return native.sendMessage(partyId, deviceId, body, clientId)
         val params = buildJsonObject {
             put("p_party_id", partyId)
             put("p_device_id", deviceId)
@@ -105,6 +121,7 @@ internal object PartyApi {
     }
 
     suspend fun listMessages(partyId: String, deviceId: String, after: Long?): PartyChatHistory {
+        if (NuvioApi.isActive) return native.listMessages(partyId, deviceId, after)
         val params = buildJsonObject {
             put("p_party_id", partyId)
             put("p_device_id", deviceId)
@@ -115,10 +132,12 @@ internal object PartyApi {
     }
 
     suspend fun clock(): Long =
-        SupabaseProvider.client.postgrest.rpc("watch_party_clock").data.trim().toLong()
+        if (NuvioApi.isActive) native.clock()
+        else SupabaseProvider.client.postgrest.rpc("watch_party_clock").data.trim().toLong()
 
     suspend fun enabled(): Boolean =
-        SupabaseProvider.client.postgrest.rpc("watch_party_enabled").data.trim().toBooleanStrict()
+        if (NuvioApi.isActive) native.enabled()
+        else SupabaseProvider.client.postgrest.rpc("watch_party_enabled").data.trim().toBooleanStrict()
 
     private suspend fun call(function: String, params: JsonObject): PartySnapshot {
         val body = SupabaseProvider.client.postgrest.rpc(function, params).data

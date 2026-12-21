@@ -9,7 +9,7 @@ import com.nuvio.app.core.sync.AppVisibility
 import com.nuvio.app.core.sync.SyncClientIdentity
 import com.nuvio.app.features.profiles.AvatarRepository
 import com.nuvio.app.features.profiles.ProfileRepository
-import io.github.jan.supabase.realtime.Presence
+import com.nuvio.app.features.profiles.storageRootUrl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOn
@@ -97,7 +98,12 @@ object PartyRepository {
             }
         }
         scope.launch {
-            refreshEnabled()
+            ServerConfigurationRepository.active.collectLatest {
+                _enabled.value = true
+                refreshEnabled()
+            }
+        }
+        scope.launch {
             AppForegroundMonitor.events()
                 .flowOn(Dispatchers.Main)
                 .filter { it == AppVisibility.Foreground }
@@ -374,14 +380,14 @@ object PartyRepository {
         }
     }
 
-    private fun onPresence(joins: Map<String, Presence>, leaves: Map<String, Presence>) {
+    private fun onPresence(joins: Map<String, JsonObject>, leaves: Map<String, JsonObject>) {
         val party = _state.value.party ?: return
         val presence = party.presence.toMutableMap()
         val left = leaves.keys.filter { it != party.memberId && it !in joins }
         presence -= left.toSet()
         joins.forEach { (key, value) ->
             if (key == party.memberId || key in presence) return@forEach
-            val decoded = decode(value.state, PartyPresence.serializer()) ?: PartyPresence(memberId = key)
+            val decoded = decode(value, PartyPresence.serializer()) ?: PartyPresence(memberId = key)
             presence[key] = decoded.copy(memberId = key)
             if (decoded.status == PartyMemberStatus.Ready) ignoredWaiting.remove(key)
         }
@@ -642,10 +648,13 @@ object PartyRepository {
 
     private suspend fun identity(): PartyIdentity {
         val profile = ProfileRepository.state.value.activeProfile
+        val server = ServerConfigurationRepository.active.value
         return PartyIdentity(
             deviceId = deviceId(),
             displayName = profile?.name?.trim()?.takeIf { it.isNotEmpty() }?.take(40) ?: DEFAULT_NAME,
-            avatarUrl = profile?.let { AvatarRepository.shareableImageUrl(it) }?.takeIf { it.startsWith("https://") && it.length <= 512 },
+            avatarUrl = profile?.let { AvatarRepository.shareableImageUrl(it) }?.takeIf {
+                it.length <= 512 && (it.startsWith("https://") || server.isNuvioApi && it.startsWith(server.storageRootUrl))
+            },
             avatarColor = profile?.avatarColorHex?.takeIf { COLOR_PATTERN.matches(it) },
             profileIndex = profile?.profileIndex,
         )

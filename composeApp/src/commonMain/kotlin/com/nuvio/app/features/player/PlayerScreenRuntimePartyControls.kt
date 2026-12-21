@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.network.ServerConfigurationRepository
+import com.nuvio.app.features.profiles.storageRootUrl
 import com.nuvio.app.core.format.formatLocalTime
 import com.nuvio.app.features.party.PartyChat
 import com.nuvio.app.features.party.PartyChatStatus
@@ -129,7 +130,7 @@ internal fun PlayerScreenRuntime.rememberPartyControlsState(): PlayerControlPart
     val playerMedia = currentPartyMedia()
     val elsewhere = playerMedia.key != party.media.key
     val selfBehindMs = if (partyBehind) partyBehindMs ?: 0L else null
-    val storage = "${ServerConfigurationRepository.active.value.backendUrl}/storage/v1/object/"
+    val storage = ServerConfigurationRepository.active.value.storageRootUrl
     val you = stringResource(Res.string.party_you)
     val members = party.members.map { member ->
         val isSelf = member.id == party.memberId

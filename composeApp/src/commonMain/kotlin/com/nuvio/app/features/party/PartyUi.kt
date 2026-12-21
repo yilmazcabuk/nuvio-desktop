@@ -46,6 +46,7 @@ import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.profiles.AvatarRepository
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.profiles.storageRootUrl
 import com.nuvio.app.features.profiles.parseHexColor
 import com.nuvio.app.features.profiles.profileAvatarImageUrl
 import kotlinx.coroutines.delay
@@ -97,7 +98,7 @@ internal fun PartyAvatar(
     presence: PartyPresenceState? = null,
     ringColor: Color = MaterialTheme.nuvio.colors.background,
 ) {
-    val storage = "${ServerConfigurationRepository.active.value.backendUrl}/storage/v1/object/"
+    val storage = ServerConfigurationRepository.active.value.storageRootUrl
     PartyAvatar(
         name = member.displayName,
         imageUrl = member.avatarUrl?.takeIf { it.startsWith(storage) },
