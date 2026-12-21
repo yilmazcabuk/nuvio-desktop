@@ -23,7 +23,6 @@ import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.plugins.PluginRepository
 import com.nuvio.app.features.player.SubtitleRepository
 import com.nuvio.app.features.profiles.ProfileRepository
-import com.nuvio.app.features.profiles.MAX_PROFILES
 import com.nuvio.app.features.search.SearchRepository
 import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.settings.ThemeSettingsRepository
@@ -43,19 +42,25 @@ import com.nuvio.app.features.watchprogress.WatchProgressSourceCoordinator
 import com.nuvio.app.features.watched.WatchedRepository
 
 internal object LocalAccountDataCleaner {
-    fun wipe() {
-        ensureTrackingProvidersRegistered()
-        TrackingProviderRegistry.removeStoredProfiles(1..MAX_PROFILES)
-        SyncManager.cancelAccountSync()
-        WatchProgressSourceCoordinator.clearLocalState()
-        ProfileSettingsSync.clearAccountState()
-        ContinueWatchingEnrichmentCache.clearLocalState()
-        WatchProgressRepository.clearLocalState()
-        WatchedRepository.clearLocalState()
-        LibraryRepository.runAccountStorageWipe {
-            wipePlatformStorage()
-        }
+    private val clearAccount = ClearLocalAccount(
+        removeTrackingProfiles = { profiles ->
+            ensureTrackingProvidersRegistered()
+            TrackingProviderRegistry.removeStoredProfiles(profiles)
+        },
+        cancelAccountSync = { SyncManager.cancelAccountSync() },
+        stopSourceTransitions = { WatchProgressSourceCoordinator.clearLocalState() },
+        stopSettingsSync = { ProfileSettingsSync.clearAccountState() },
+        clearEnrichment = { ContinueWatchingEnrichmentCache.clearLocalState() },
+        clearProgress = { WatchProgressRepository.clearLocalState() },
+        clearWatched = { WatchedRepository.clearLocalState() },
+        withLibraryWritesStopped = { wipe -> LibraryRepository.runAccountStorageWipe(wipe) },
+        wipeStorage = { PlatformLocalAccountDataCleaner.wipe() },
+        resetRepositories = ::resetRepositories,
+    )
 
+    fun wipe() = clearAccount()
+
+    private fun resetRepositories() {
         ProfileRepository.clearInMemory()
         MemberAccessRepository.clearLocalState()
         AddonRepository.clearLocalState()
@@ -94,11 +99,7 @@ internal object LocalAccountDataCleaner {
     }
 
     internal fun wipePlatformStorage(wipeStorage: () -> Unit = PlatformLocalAccountDataCleaner::wipe) {
-        try {
-            wipeStorage()
-        } finally {
-            ContinueWatchingEnrichmentCache.clearLocalState()
-        }
+        wipeAccountStorage(wipeStorage) { ContinueWatchingEnrichmentCache.clearLocalState() }
     }
 }
 
