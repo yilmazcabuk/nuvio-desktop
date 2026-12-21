@@ -940,11 +940,6 @@ private fun selectedTraktMediaTypes(state: CollectionEditorUiState): List<TmdbCo
         listOf(state.traktMediaType)
     }
 
-private fun CollectionSource.tmdbType(): TmdbCollectionSourceType =
-    tmdbSourceType
-        ?.let { raw -> runCatching { TmdbCollectionSourceType.valueOf(raw.uppercase()) }.getOrNull() }
-        ?: TmdbCollectionSourceType.DISCOVER
-
 private fun String.isTraktListIdentifierInput(): Boolean {
     val trimmed = trim()
     if (trimmed.isBlank()) return false

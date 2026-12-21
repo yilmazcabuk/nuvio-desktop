@@ -171,20 +171,6 @@ object TmdbCollectionSourceResolver {
         )?.genres.orEmpty().associate { it.id to it.name }
     }
 
-    fun presets(): List<TmdbPresetSource> = listOf(
-        TmdbPresetSource("Marvel Studios", company("Marvel Studios", 420)),
-        TmdbPresetSource("Walt Disney Pictures", company("Walt Disney Pictures", 2)),
-        TmdbPresetSource("Pixar", company("Pixar", 3)),
-        TmdbPresetSource("Lucasfilm", company("Lucasfilm", 1)),
-        TmdbPresetSource("Warner Bros.", company("Warner Bros.", 174)),
-        TmdbPresetSource("Netflix", network("Netflix", 213)),
-        TmdbPresetSource("HBO", network("HBO", 49)),
-        TmdbPresetSource("Disney+", network("Disney+", 2739)),
-        TmdbPresetSource("Prime Video", network("Prime Video", 1024)),
-        TmdbPresetSource("Hulu", network("Hulu", 453)),
-        TmdbPresetSource("Apple TV+", network("Apple TV+", 2552)),
-    )
-
     private suspend fun resolveList(
         source: CollectionSource,
         apiKey: String,
@@ -199,13 +185,7 @@ object TmdbCollectionSourceResolver {
         ) ?: error(getString(Res.string.collections_tmdb_list_not_found))
         val items = body.items.orEmpty()
             .mapNotNull { it.toPreview() }
-            .sortedFor(source.sortBy)
-            .distinctBy { "${it.type}:${it.id}" }
-        return CatalogPage(
-            items = items,
-            rawItemCount = items.size,
-            nextSkip = if ((body.page ?: page) < (body.totalPages ?: page) && items.isNotEmpty()) page + 1 else null,
-        )
+        return collectionPage(items, TmdbCollectionSourceType.LIST, source.sortBy, page, body.page, body.totalPages)
     }
 
     private suspend fun resolveCollection(
@@ -221,9 +201,7 @@ object TmdbCollectionSourceResolver {
         ) ?: error(getString(Res.string.collections_tmdb_collection_not_found))
         val items = body.parts.orEmpty()
             .mapNotNull { it.toPreview(TmdbCollectionMediaType.MOVIE) }
-            .sortedFor(source.sortBy)
-            .distinctBy { it.id }
-        return CatalogPage(items = items, rawItemCount = items.size, nextSkip = null)
+        return collectionPage(items, TmdbCollectionSourceType.COLLECTION, source.sortBy)
     }
 
     private suspend fun resolvePersonCredits(
@@ -244,9 +222,7 @@ object TmdbCollectionSourceResolver {
                 .mapNotNull { it.toPreview(mediaType) }
             else -> body.cast.orEmpty().mapNotNull { it.toPreview(mediaType) }
         }
-            .distinctBy { "${it.type}:${it.id}" }
-            .sortedFor(source.sortBy)
-        return CatalogPage(items = items, rawItemCount = items.size, nextSkip = null)
+        return collectionPage(items, source.tmdbType(), source.sortBy)
     }
 
     private suspend fun resolveDiscover(
@@ -256,11 +232,7 @@ object TmdbCollectionSourceResolver {
         page: Int,
     ): CatalogPage {
         val sourceType = source.tmdbType()
-        val mediaType = if (sourceType == TmdbCollectionSourceType.NETWORK) {
-            TmdbCollectionMediaType.TV
-        } else {
-            source.tmdbMediaType()
-        }
+        val mediaType = source.discoverType()
         val filters = source.filters ?: TmdbCollectionFilters()
         val query = buildDiscoverQuery(
             source = source,
@@ -281,12 +253,7 @@ object TmdbCollectionSourceResolver {
         ) ?: error(getString(Res.string.collections_tmdb_discover_no_data))
         val items = body.results.orEmpty()
             .mapNotNull { it.toPreview(mediaType) }
-            .distinctBy { it.id }
-        return CatalogPage(
-            items = items,
-            rawItemCount = items.size,
-            nextSkip = if ((body.page ?: page) < (body.totalPages ?: page) && items.isNotEmpty()) page + 1 else null,
-        )
+        return collectionPage(items, sourceType, source.sortBy, page, body.page, body.totalPages)
     }
 
     internal fun buildDiscoverQuery(
@@ -354,22 +321,6 @@ object TmdbCollectionSourceResolver {
             log.w(error) { "TMDB source request failed for $endpoint" }
         }.getOrNull()
     }
-
-    private fun List<MetaPreview>.sortedFor(sortBy: String?): List<MetaPreview> =
-        when (sortBy) {
-            TmdbCollectionSort.ORIGINAL.value -> this
-            TmdbCollectionSort.VOTE_AVERAGE_DESC.value -> sortedWith(
-                compareByDescending<MetaPreview> { it.imdbRating?.toDoubleOrNull() ?: -1.0 }
-                    .thenByDescending { it.rawReleaseDate ?: it.releaseInfo.orEmpty() },
-            )
-            TmdbCollectionSort.VOTE_COUNT_DESC.value -> sortedByDescending { it.voteCount ?: 0 }
-            TmdbCollectionSort.RELEASE_DATE_DESC.value,
-            TmdbCollectionSort.FIRST_AIR_DATE_DESC.value -> sortedByDescending { it.rawReleaseDate ?: it.releaseInfo.orEmpty() }
-            TmdbCollectionSort.POPULAR_DESC.value,
-            null,
-            "" -> this
-            else -> this
-        }
 
     private fun TmdbListItem.toPreview(): MetaPreview? {
         val media = mediaType?.lowercase()
@@ -481,54 +432,10 @@ object TmdbCollectionSourceResolver {
         )
     }
 
-    private fun CollectionSource.tmdbType(): TmdbCollectionSourceType =
-        tmdbSourceType
-            ?.let { raw -> runCatching { TmdbCollectionSourceType.valueOf(raw.uppercase()) }.getOrNull() }
-            ?: TmdbCollectionSourceType.DISCOVER
-
-    private fun CollectionSource.tmdbMediaType(): TmdbCollectionMediaType =
-        TmdbCollectionMediaType.fromString(mediaType)
-
     private fun matchesMediaType(expected: TmdbCollectionMediaType, actual: String?): Boolean =
         when (expected) {
             TmdbCollectionMediaType.MOVIE -> actual == "movie"
             TmdbCollectionMediaType.TV -> actual == "tv"
-        }
-
-    private fun company(title: String, id: Int) = CollectionSource(
-        provider = "tmdb",
-        tmdbSourceType = TmdbCollectionSourceType.COMPANY.name,
-        title = title,
-        tmdbId = id,
-        mediaType = TmdbCollectionMediaType.MOVIE.name,
-        sortBy = TmdbCollectionSort.POPULAR_DESC.value,
-    )
-
-    private fun network(title: String, id: Int) = CollectionSource(
-        provider = "tmdb",
-        tmdbSourceType = TmdbCollectionSourceType.NETWORK.name,
-        title = title,
-        tmdbId = id,
-        mediaType = TmdbCollectionMediaType.TV.name,
-        sortBy = TmdbCollectionSort.POPULAR_DESC.value,
-    )
-
-    private fun movieSort(sortBy: String?): String =
-        when (sortBy) {
-            TmdbCollectionSort.FIRST_AIR_DATE_DESC.value -> TmdbCollectionSort.RELEASE_DATE_DESC.value
-            TmdbCollectionSort.ORIGINAL.value -> TmdbCollectionSort.POPULAR_DESC.value
-            TmdbCollectionSort.VOTE_COUNT_DESC.value -> TmdbCollectionSort.VOTE_COUNT_DESC.value
-            null, "" -> TmdbCollectionSort.POPULAR_DESC.value
-            else -> sortBy
-        }
-
-    private fun tvSort(sortBy: String?): String =
-        when (sortBy) {
-            TmdbCollectionSort.RELEASE_DATE_DESC.value -> TmdbCollectionSort.FIRST_AIR_DATE_DESC.value
-            TmdbCollectionSort.ORIGINAL.value -> TmdbCollectionSort.POPULAR_DESC.value
-            TmdbCollectionSort.VOTE_COUNT_DESC.value -> TmdbCollectionSort.VOTE_COUNT_DESC.value
-            null, "" -> TmdbCollectionSort.POPULAR_DESC.value
-            else -> sortBy
         }
 }
 
