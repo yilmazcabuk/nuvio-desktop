@@ -12,6 +12,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsContext
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -25,6 +26,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import kotlin.test.Test
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -40,6 +42,7 @@ class PosterLiftSourceTest {
         val graphicsContext = GraphicsContext(FrameLayout(RuntimeEnvironment.getApplication()))
         val showOverlay = mutableStateOf(false)
         lateinit var shelfSource: PosterLiftSource
+        lateinit var originalLayer: GraphicsLayer
 
         suspend fun frame(millis: Long) {
             Snapshot.sendApplyNotifications()
@@ -62,7 +65,7 @@ class PosterLiftSourceTest {
             }
             frame(0)
             shelfSource.recordPoster()
-            val originalLayer = shelfSource.layer
+            originalLayer = shelfSource.layer
 
             repeat(3) { cycle ->
                 assertTrue(shelfSource.lift())
@@ -82,7 +85,8 @@ class PosterLiftSourceTest {
             recomposer.cancel()
             runner.join()
         }
-        assertTrue(shelfSource.layer.isReleased)
+        assertTrue(originalLayer.isReleased)
+        assertNull(shelfSource.layerOrNull)
     }
 
     private fun source(): PosterLiftSource = PosterLiftSource(
@@ -148,16 +152,19 @@ class PosterLiftSourceTest {
     fun `removing a lifted card retains its layer until the overlay is dismissed`() {
         val source = source()
         source.recordPoster()
+        val originalLayer = source.layer
 
         assertTrue(source.lift())
         source.onForgotten()
 
         assertTrue(source.isLifted)
-        assertFalse(source.layer.isReleased)
+        assertSame(originalLayer, source.layerOrNull)
+        assertFalse(originalLayer.isReleased)
         source.land()
 
         assertFalse(source.isLifted)
-        assertTrue(source.layer.isReleased)
+        assertTrue(originalLayer.isReleased)
+        assertNull(source.layerOrNull)
         assertFalse(source.lift())
         source.land()
     }
@@ -165,32 +172,40 @@ class PosterLiftSourceTest {
     @Test
     fun `cards that never lift release their layers when discarded`() {
         val source = source()
+        val originalLayer = source.layer
         source.onForgotten()
-        assertTrue(source.layer.isReleased)
+        assertTrue(originalLayer.isReleased)
+        assertNull(source.layerOrNull)
         assertFalse(source.lift())
 
         val abandoned = PosterLiftSource(GraphicsContext(FrameLayout(RuntimeEnvironment.getApplication())))
+        val abandonedLayer = abandoned.layer
         abandoned.onAbandoned()
-        assertTrue(abandoned.layer.isReleased)
+        assertTrue(abandonedLayer.isReleased)
+        assertNull(abandoned.layerOrNull)
         assertFalse(abandoned.lift())
     }
 
     @Test
     fun `abandoning an overlay composition does not release a remembered shelf layer`() {
         val source = source()
+        val originalLayer = source.layer
         try {
             source.recordPoster()
             source.onAbandoned()
 
-            assertFalse(source.layer.isReleased)
+            assertSame(originalLayer, source.layerOrNull)
+            assertFalse(originalLayer.isReleased)
             assertTrue(source.lift())
             source.onForgotten()
             source.onAbandoned()
-            assertFalse(source.layer.isReleased)
+            assertSame(originalLayer, source.layerOrNull)
+            assertFalse(originalLayer.isReleased)
         } finally {
             source.land()
         }
-        assertTrue(source.layer.isReleased)
+        assertTrue(originalLayer.isReleased)
+        assertNull(source.layerOrNull)
     }
 
     private class EmptyApplier : AbstractApplier<Unit>(Unit) {

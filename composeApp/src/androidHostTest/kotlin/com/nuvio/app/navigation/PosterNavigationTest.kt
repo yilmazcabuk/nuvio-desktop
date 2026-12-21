@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -38,6 +39,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -153,12 +155,14 @@ class PosterNavigationTest {
         clickPoster()
         compose.mainClock.advanceTimeBy(100)
         lateinit var source: PosterLiftSource
+        lateinit var originalLayer: GraphicsLayer
         compose.runOnIdle {
             source = assertNotNull(motion.active?.anchor?.source)
             assertTrue(shelfMounted)
             assertNotNull(motion.active?.clock)
             assertTrue(source.isLifted)
-            assertFalse(source.layer.isReleased)
+            originalLayer = assertNotNull(source.layerOrNull)
+            assertFalse(originalLayer.isReleased)
             assertEquals(0, destinationMounts)
         }
         compose.mainClock.advanceTimeBy(300)
@@ -174,7 +178,8 @@ class PosterNavigationTest {
             assertNotNull(motion.active)
             assertTrue(shelfMounted)
             assertTrue(source.isLifted)
-            assertFalse(source.layer.isReleased)
+            assertSame(originalLayer, source.layerOrNull)
+            assertFalse(originalLayer.isReleased)
             assertEquals(1, destinationMounts)
         }
         compose.mainClock.advanceTimeBy(200)
@@ -182,7 +187,8 @@ class PosterNavigationTest {
             assertNull(motion.active)
             assertFalse(source.isLifted)
             assertFalse(shelfMounted)
-            assertTrue(source.layer.isReleased)
+            assertTrue(originalLayer.isReleased)
+            assertNull(source.layerOrNull)
             assertEquals(1, destinationMounts)
         }
     }
