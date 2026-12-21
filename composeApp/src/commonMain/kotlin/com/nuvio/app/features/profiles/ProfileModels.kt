@@ -8,25 +8,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
 @Serializable
-data class NuvioProfile(
-    val id: String = "",
-    @SerialName("user_id") val userId: String = "",
-    @SerialName("profile_index") val profileIndex: Int = 1,
-    val name: String = "",
-    @SerialName("avatar_color_hex") val avatarColorHex: String = "#1E88E5",
-    @SerialName("avatar_id") val avatarId: String? = null,
-    @SerialName("avatar_url") val avatarUrl: String? = null,
-    @SerialName("profile_background_id") val profileBackgroundId: String? = null,
-    @SerialName("profile_background_url") val profileBackgroundUrl: String? = null,
-    @SerialName("uses_primary_addons") val usesPrimaryAddons: Boolean = false,
-    @SerialName("uses_primary_plugins") val usesPrimaryPlugins: Boolean = false,
-    @SerialName("pin_enabled") val pinEnabled: Boolean = false,
-    @SerialName("pin_locked_until") val pinLockedUntil: String? = null,
-    @SerialName("created_at") val createdAt: String = "",
-    @SerialName("updated_at") val updatedAt: String = "",
-)
-
-@Serializable
 data class ProfilePushPayload(
     @SerialName("profile_index") val profileIndex: Int,
     val name: String,
@@ -37,21 +18,6 @@ data class ProfilePushPayload(
     @SerialName("avatar_url") val avatarUrl: String? = null,
     @SerialName("profile_background_id") val profileBackgroundId: String? = null,
     @SerialName("profile_background_url") val profileBackgroundUrl: String? = null,
-)
-
-@Serializable
-data class PinVerifyResult(
-    val unlocked: Boolean = false,
-    @SerialName("retry_after_seconds") val retryAfterSeconds: Int = 0,
-    val message: String? = null,
-)
-
-data class ProfileState(
-    val profiles: List<NuvioProfile> = emptyList(),
-    val activeProfile: NuvioProfile? = null,
-    val isLoaded: Boolean = false,
-    val hasEverSelectedProfile: Boolean = false,
-    val rememberLastProfileEnabled: Boolean = false,
 )
 
 @Serializable
@@ -104,33 +70,9 @@ fun avatarImageUrl(avatar: AvatarCatalogItem): String? =
     avatar.localImageUrl
         ?: avatar.storagePath.takeIf { it.isNotBlank() && !avatar.memberOnly }?.let(::avatarStorageUrl)
 
-fun normalizedAvatarUrl(url: String?): String? =
-    url?.trim()?.takeIf { it.isValidAvatarUrl() }
-
-fun String.isValidAvatarUrl(): Boolean {
-    val value = trim()
-    return value.length <= 2048 &&
-        !value.any { it.isWhitespace() } &&
-        (value.startsWith("https://") || value.startsWith("http://"))
-}
-
 fun profileAvatarImageUrl(profile: NuvioProfile, avatar: AvatarCatalogItem?): String? =
     normalizedAvatarUrl(profile.avatarUrl)
         ?: avatar?.let(::avatarImageUrl)
-
-internal fun NuvioProfile.toSlot() = ProfileSlot(
-    index = profileIndex,
-    fields = ProfileFields(
-        name = name,
-        avatarColorHex = avatarColorHex,
-        avatarId = avatarId,
-        avatarUrl = avatarUrl,
-        profileBackgroundId = profileBackgroundId,
-        profileBackgroundUrl = profileBackgroundUrl,
-        usesPrimaryAddons = usesPrimaryAddons,
-    ),
-    usesPrimaryPlugins = usesPrimaryPlugins,
-)
 
 internal fun ProfileSlot.toPayload() = ProfilePushPayload(
     profileIndex = index,

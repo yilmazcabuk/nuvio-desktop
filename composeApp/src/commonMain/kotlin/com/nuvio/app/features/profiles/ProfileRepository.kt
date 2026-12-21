@@ -3,8 +3,6 @@ package com.nuvio.app.features.profiles
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
-import com.nuvio.app.core.auth.isAnonymous
-import com.nuvio.app.core.auth.userId
 import com.nuvio.app.core.network.NuvioApiException
 import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.network.SupabaseProvider
@@ -12,51 +10,47 @@ import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.core.sync.ProfileSettingsSync
 import com.nuvio.app.core.sync.putSyncOriginClientId
 import com.nuvio.app.core.tracking.ensureTrackingProvidersRegistered
+import com.nuvio.app.core.ui.CardDepthStyleRepository
+import com.nuvio.app.core.ui.PosterCardStyleRepository
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.collection.CollectionMobileSettingsRepository
 import com.nuvio.app.features.collection.CollectionRepository
-import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
+import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.HomeRepository
-import com.nuvio.app.core.ui.CardDepthStyleRepository
-import com.nuvio.app.core.ui.PosterCardStyleRepository
-import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.library.LibraryDisplaySettingsRepository
+import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
 import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsRepository
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.plugins.PluginRepository
+import com.nuvio.app.features.profiles.application.EditProfiles
+import com.nuvio.app.features.profiles.application.ManageProfilePins
+import com.nuvio.app.features.profiles.application.PinMessage
+import com.nuvio.app.features.profiles.application.ProfileCache
+import com.nuvio.app.features.profiles.application.ProfilePinService
+import com.nuvio.app.features.profiles.application.ProfilePinStore
+import com.nuvio.app.features.profiles.application.ProfileSession
+import com.nuvio.app.features.profiles.application.ProfileSnapshot
+import com.nuvio.app.features.profiles.application.RememberedPin
+import com.nuvio.app.features.profiles.application.RemoteProfileDirectory
 import com.nuvio.app.features.search.SearchHistoryRepository
 import com.nuvio.app.features.search.SearchRepository
 import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
+import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import com.nuvio.app.features.tracking.TrackingProviderRegistry
 import com.nuvio.app.features.tracking.TrackingSettingsRepository
-import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
-import com.nuvio.app.features.profiles.application.EditProfiles
-import com.nuvio.app.features.profiles.application.ProfileDirectory
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -65,7 +59,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 import nuvio.composeapp.generated.resources.*
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 
 @Serializable
@@ -74,133 +67,119 @@ private data class StoredProfilePayload(
     val activeProfileIndex: Int = 1,
     val hasEverSelectedProfile: Boolean = false,
     val rememberLastProfileEnabled: Boolean = false,
-    val profiles: List<NuvioProfile> = emptyList(),
+    val profiles: List<ProfileRecord> = emptyList(),
 )
 
 object ProfileRepository {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val log = Logger.withTag("ProfileRepository")
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val nuvioApi = NuvioProfileApi()
     private val usesNuvioApi: Boolean get() = ServerConfigurationRepository.active.value.isNuvioApi
-    private val profileSwitchMutex = Mutex()
-    private fun localizedString(resource: StringResource): String = runBlocking { getString(resource) }
-
-    private val _state = MutableStateFlow(ProfileState())
-    val state: StateFlow<ProfileState> = _state.asStateFlow()
-
-    private var activeProfileIndex: Int = 1
-    private var loadedCacheForUserId: String? = null
-
-    val activeProfileId: Int get() = activeProfileIndex
-
-    fun setRememberLastProfileEnabled(enabled: Boolean) {
-        if (_state.value.rememberLastProfileEnabled == enabled) return
-
-        _state.value = _state.value.copy(rememberLastProfileEnabled = enabled)
-        persist()
-    }
-
-    fun loadCachedProfiles(): Boolean {
-        val stored = decodeStoredPayload() ?: return false
-        loadedCacheForUserId = stored.userId
-        applyStoredPayload(stored)
-        ThemeSettingsRepository.onProfileChanged()
-        return _state.value.profiles.isNotEmpty()
-    }
-
-    fun ensureLoaded(userId: String) {
-        if (loadedCacheForUserId == userId && _state.value.isLoaded) return
-
-        val stored = decodeStoredPayload()
-        loadedCacheForUserId = userId
-        if (stored == null) {
-            _state.value = ProfileState()
-            activeProfileIndex = 1
-            return
-        }
-
-        if (stored.userId != userId) {
-            _state.value = ProfileState()
-            activeProfileIndex = 1
-            return
-        }
-
-        applyStoredPayload(stored)
-    }
-
-    fun clearInMemory() {
-        loadedCacheForUserId = null
-        activeProfileIndex = 1
-        _state.value = ProfileState()
-    }
-
-    suspend fun pullProfiles(): List<NuvioProfile>? {
-        val authState = AuthRepository.state.value
-        if (authState.isAnonymous) {
-            if (!_state.value.isLoaded) {
-                _state.value = _state.value.copy(isLoaded = true)
-            }
-            return _state.value.profiles
-        }
-        return try {
-            val profiles = if (usesNuvioApi) {
-                nuvioApi.profiles(authState.userId ?: return null)
-            } else {
-                SupabaseProvider.client.postgrest.rpc("sync_pull_profiles").decodeList<NuvioProfile>()
-            }.sortedBy { it.profileIndex }
-            if (AuthRepository.state.value != authState) return null
-            _state.value = _state.value.copy(
-                profiles = profiles,
-                isLoaded = true,
-                activeProfile = profiles.find { it.profileIndex == activeProfileIndex }
-                    ?: profiles.firstOrNull(),
+    private val cache = object : ProfileCache {
+        override fun load(): ProfileSnapshot? {
+            val payload = ProfileStorage.loadPayload().orEmpty().trim()
+            if (payload.isEmpty()) return null
+            val stored = runCatching { json.decodeFromString<StoredProfilePayload>(payload) }.getOrNull() ?: return null
+            return ProfileSnapshot(
+                stored.userId,
+                stored.activeProfileIndex,
+                stored.hasEverSelectedProfile,
+                stored.rememberLastProfileEnabled,
+                stored.profiles.map(ProfileRecord::toDomain),
             )
-            if (_state.value.activeProfile != null) {
-                activeProfileIndex = _state.value.activeProfile!!.profileIndex
-            }
-            persist()
-            profiles
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            if (AuthRepository.state.value != authState) return null
-            if (AuthRepository.signOutIfSessionInvalid(e, "Profile pull")) return null
-            log.e(e) { "Failed to pull profiles" }
-            if (!_state.value.isLoaded) {
-                _state.value = _state.value.copy(isLoaded = true)
-            }
-            null
+        }
+
+        override fun save(snapshot: ProfileSnapshot) {
+            val stored = StoredProfilePayload(
+                snapshot.userId,
+                snapshot.activeProfileIndex,
+                snapshot.hasEverSelectedProfile,
+                snapshot.rememberLastProfileEnabled,
+                snapshot.profiles.map(NuvioProfile::toWire),
+            )
+            ProfileStorage.savePayload(json.encodeToString(stored))
         }
     }
 
-    suspend fun preload(profileIndex: Int) {
-        coroutineScope {
-            launch { runCatching { WatchedRepository.preload(profileIndex) } }
-            launch { runCatching { WatchProgressRepository.preload(profileIndex) } }
-            if (com.nuvio.app.core.build.AppFeaturePolicy.pluginsEnabled) {
-                launch { runCatching { PluginRepository.preload(profileIndex) } }
+    private val remote = object : RemoteProfileDirectory {
+        override suspend fun load(userId: String?): List<NuvioProfile>? {
+            return if (usesNuvioApi) {
+                nuvioApi.profiles(userId ?: return null)
+            } else {
+                SupabaseProvider.client.postgrest.rpc("sync_pull_profiles").decodeList<ProfileRecord>()
+                    .map(ProfileRecord::toDomain)
             }
+        }
+
+        override suspend fun save(profiles: List<ProfileSlot>, changedIndex: Int) {
+            if (usesNuvioApi) {
+                // Omitted profiles are preserved. Avoid overwriting edits from other clients.
+                nuvioApi.upsert(profiles.single { it.index == changedIndex }.toPayload())
+            } else {
+                val params = buildJsonObject {
+                    put("p_client_max_profiles", MAX_PROFILES)
+                    put("p_profiles", json.encodeToJsonElement(profiles.map(ProfileSlot::toPayload)))
+                    putSyncOriginClientId()
+                }
+                SupabaseProvider.client.postgrest.rpc("sync_push_profiles", params)
+            }
+        }
+
+        override suspend fun delete(profileIndex: Int): Boolean {
+            if (usesNuvioApi) {
+                nuvioApi.delete(profileIndex)
+                return true
+            } else {
+                val params = buildJsonObject {
+                    put("p_profile_id", profileIndex)
+                    putSyncOriginClientId()
+                }
+                SupabaseProvider.client.postgrest.rpc("sync_delete_profile_data", params)
+            }
+            return false
         }
     }
 
-    suspend fun switchToProfile(profileIndex: Int) {
-        profileSwitchMutex.withLock {
-            withContext(Dispatchers.Default) {
-                selectProfile(profileIndex)
+    private val session: ProfileSession = ProfileSession(
+        account = { AuthRepository.state.value },
+        worker = Dispatchers.Default,
+        cache = cache,
+        remote = remote,
+        onThemeChanged = { ThemeSettingsRepository.onProfileChanged() },
+        onPosterChanged = { CustomPosterUrlRepository.onProfileChanged() },
+        onProfileChanged = ::notifyProfileChanged,
+        preloaders = {
+            buildList<suspend (Int) -> Unit> {
+                add { index -> WatchedRepository.preload(index) }
+                add { index -> WatchProgressRepository.preload(index) }
+                if (com.nuvio.app.core.build.AppFeaturePolicy.pluginsEnabled) {
+                    add { index -> PluginRepository.preload(index) }
+                }
             }
-        }
-    }
+        },
+        syncPinCache = ::syncPinCache,
+        removePin = { ProfilePinCacheStorage.removePayload(it) },
+        clearProfileServices = {
+            ServerRepository.removeProfile(it)
+            UsenetRepository.removeProfile(it)
+        },
+        signOutIfInvalid = { error, source -> AuthRepository.signOutIfSessionInvalid(error, source) },
+        report = { error, message -> log.e(error) { message } },
+    )
 
-    private fun selectProfile(profileIndex: Int) {
-        activeProfileIndex = profileIndex
-        CustomPosterUrlRepository.onProfileChanged()
-        val selectedProfile = _state.value.profiles.find { it.profileIndex == profileIndex }
-        _state.value = _state.value.copy(
-            activeProfile = selectedProfile,
-            hasEverSelectedProfile = selectedProfile != null || _state.value.hasEverSelectedProfile,
-        )
-        persist()
+    val state = session.state
+    val activeProfileId: Int get() = session.activeProfileId
+
+    fun setRememberLastProfileEnabled(enabled: Boolean) = session.setRememberLastProfileEnabled(enabled)
+    fun loadCachedProfiles() = session.loadCachedProfiles()
+    fun ensureLoaded(userId: String) = session.ensureLoaded(userId)
+    fun clearInMemory() = session.clearInMemory()
+    suspend fun pullProfiles() = session.pullProfiles()
+    suspend fun preload(profileIndex: Int) = session.preload(profileIndex)
+    suspend fun switchToProfile(profileIndex: Int) = session.switchToProfile(profileIndex)
+    suspend fun deleteProfile(profileIndex: Int) = session.deleteProfile(profileIndex)
+
+    private fun notifyProfileChanged(profileIndex: Int) {
         WatchedRepository.onProfileChanged(profileIndex)
         TrackingSettingsRepository.onProfileChanged()
         ensureTrackingProvidersRegistered()
@@ -237,44 +216,7 @@ object ProfileRepository {
         ProfileSettingsSync.onProfileChanged()
     }
 
-    private suspend fun pushProfiles(profiles: List<ProfilePushPayload>, changedIndex: Int): Boolean {
-        if (AuthRepository.state.value.isAnonymous) {
-            applyPayloadsLocally(profiles)
-            return true
-        }
-        try {
-            if (usesNuvioApi) {
-                // Omitted profiles are preserved. Avoid overwriting edits from other clients.
-                nuvioApi.upsert(profiles.single { it.profileIndex == changedIndex })
-            } else {
-                val params = buildJsonObject {
-                    put("p_client_max_profiles", MAX_PROFILES)
-                    put("p_profiles", json.encodeToJsonElement(profiles))
-                    putSyncOriginClientId()
-                }
-                SupabaseProvider.client.postgrest.rpc("sync_push_profiles", params)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            if (!AuthRepository.signOutIfSessionInvalid(e, "Profile push")) {
-                log.e(e) { "Failed to push profiles" }
-            }
-            return false
-        }
-        pullProfiles()
-        return true
-    }
-
-    private val editor = EditProfiles(
-        account = { AuthRepository.state.value },
-        directory = object : ProfileDirectory {
-            override fun current() = _state.value.profiles.map(NuvioProfile::toSlot)
-            override suspend fun refresh() = pullProfiles()?.map(NuvioProfile::toSlot)
-            override suspend fun save(profiles: List<ProfileSlot>, changedIndex: Int) =
-                pushProfiles(profiles.map(ProfileSlot::toPayload), changedIndex)
-        },
-    )
+    private val editor = EditProfiles(account = { AuthRepository.state.value }, directory = session)
 
     suspend fun createProfile(
         name: String,
@@ -310,76 +252,22 @@ object ProfileRepository {
         )
     }
 
-    suspend fun deleteProfile(profileIndex: Int) {
-        if (AuthRepository.state.value.isAnonymous) {
-            val remaining = _state.value.profiles.filter { it.profileIndex != profileIndex }
-            ProfilePinCacheStorage.removePayload(profileIndex)
-            ServerRepository.removeProfile(profileIndex)
-            UsenetRepository.removeProfile(profileIndex)
-            _state.value = _state.value.copy(
-                profiles = remaining,
-                activeProfile = if (_state.value.activeProfile?.profileIndex == profileIndex) remaining.firstOrNull() else _state.value.activeProfile,
-            )
-            if (_state.value.activeProfile != null) {
-                activeProfileIndex = _state.value.activeProfile!!.profileIndex
-            }
-            persist()
-            return
-        }
-        try {
-            if (usesNuvioApi) {
-                nuvioApi.delete(profileIndex)
-                ProfilePinCacheStorage.removePayload(profileIndex)
-            } else {
-                val params = buildJsonObject {
-                    put("p_profile_id", profileIndex)
-                    putSyncOriginClientId()
-                }
-                SupabaseProvider.client.postgrest.rpc("sync_delete_profile_data", params)
-            }
-            ServerRepository.removeProfile(profileIndex)
-            UsenetRepository.removeProfile(profileIndex)
-            pullProfiles()
-        } catch (e: Throwable) {
-            if (AuthRepository.signOutIfSessionInvalid(e, "Profile delete")) return
-            log.e(e) { "Failed to delete profile $profileIndex" }
-        }
-    }
+    private val remotePins = object : ProfilePinService {
+        override fun isRejection(error: Throwable) = error is NuvioApiException
 
-    suspend fun verifyPin(profileIndex: Int, pin: String): PinVerifyResult {
-        if (AuthRepository.state.value !is AuthState.Authenticated) {
-            return verifyPinLocally(profileIndex, pin)
-        }
-
-        return runCatching {
-            val result = if (usesNuvioApi) {
+        override suspend fun verifyPin(profileIndex: Int, pin: String): PinVerifyResult {
+            return if (usesNuvioApi) {
                 nuvioApi.verifyPin(profileIndex, pin)
             } else {
                 val params = buildJsonObject {
                     put("p_profile_id", profileIndex)
                     put("p_pin", pin)
                 }
-                SupabaseProvider.client.postgrest.rpc("verify_profile_pin", params).decodeSingle<PinVerifyResult>()
+                SupabaseProvider.client.postgrest.rpc("verify_profile_pin", params).decodeSingle<PinVerifyResponse>().toDomain()
             }
-            if (result.unlocked) {
-                pullProfiles()
-                rememberVerifiedPin(profileIndex = profileIndex, pin = pin)
-            }
-            result
-        }.getOrElse { e ->
-            if (e is CancellationException) throw e
-            if (e is NuvioApiException) return PinVerifyResult(unlocked = false)
-            log.e(e) { "Failed to verify pin" }
-            verifyPinLocally(profileIndex, pin)
-        }
-    }
-
-    suspend fun setPin(profileIndex: Int, pin: String, currentPin: String? = null): PinVerifyResult {
-        if (AuthRepository.state.value !is AuthState.Authenticated) {
-            return PinVerifyResult(unlocked = false, message = getString(Res.string.profile_pin_set_requires_internet))
         }
 
-        return runCatching {
+        override suspend fun setPin(profileIndex: Int, pin: String, currentPin: String?) {
             if (usesNuvioApi) {
                 nuvioApi.setPin(profileIndex, pin, currentPin)
             } else {
@@ -390,22 +278,9 @@ object ProfileRepository {
                 }
                 SupabaseProvider.client.postgrest.rpc("set_profile_pin", params)
             }
-            pullProfiles()
-            rememberVerifiedPin(profileIndex = profileIndex, pin = pin)
-            PinVerifyResult(unlocked = true)
-        }.onFailure { e ->
-            log.e(e) { "Failed to set pin" }
-        }.getOrElse {
-            PinVerifyResult(unlocked = false, message = getString(Res.string.profile_pin_set_failed))
-        }
-    }
-
-    suspend fun clearPin(profileIndex: Int, currentPin: String? = null): PinVerifyResult {
-        if (AuthRepository.state.value !is AuthState.Authenticated) {
-            return PinVerifyResult(unlocked = false, message = getString(Res.string.profile_pin_clear_requires_internet))
         }
 
-        return runCatching {
+        override suspend fun clearPin(profileIndex: Int, currentPin: String?) {
             if (usesNuvioApi) {
                 nuvioApi.clearPin(profileIndex, currentPin)
             } else {
@@ -415,18 +290,9 @@ object ProfileRepository {
                 }
                 SupabaseProvider.client.postgrest.rpc("clear_profile_pin", params)
             }
-            pullProfiles()
-            ProfilePinCacheStorage.removePayload(profileIndex)
-            PinVerifyResult(unlocked = true)
-        }.onFailure { e ->
-            log.e(e) { "Failed to clear pin" }
-        }.getOrElse {
-            PinVerifyResult(unlocked = false, message = getString(Res.string.profile_pin_clear_failed))
         }
-    }
 
-    suspend fun clearPinWithPassword(profileIndex: Int, accountPassword: String) {
-        runCatching {
+        override suspend fun clearPinWithPassword(profileIndex: Int, accountPassword: String) {
             if (usesNuvioApi) {
                 nuvioApi.resetPin(profileIndex, accountPassword)
             } else {
@@ -436,12 +302,65 @@ object ProfileRepository {
                 }
                 SupabaseProvider.client.postgrest.rpc("clear_profile_pin_with_account_password", params)
             }
-            pullProfiles()
-            ProfilePinCacheStorage.removePayload(profileIndex)
-        }.onFailure { e ->
-            log.e(e) { "Failed to clear pin with password" }
         }
     }
+
+    private val pinStore = object : ProfilePinStore {
+        override fun remember(profileIndex: Int, pin: String, updatedAt: String) {
+            val salt = generateProfilePinSalt()
+            val payload = CachedProfilePinPayload(
+                salt = salt,
+                digest = hashProfilePin(profileIndex = profileIndex, salt = salt, pin = pin),
+                profileUpdatedAt = updatedAt,
+            )
+            ProfilePinCacheStorage.savePayload(profileIndex, json.encodeToString(payload))
+        }
+
+        override fun read(profileIndex: Int, discardMalformed: Boolean): RememberedPin? {
+            val raw = ProfilePinCacheStorage.loadPayload(profileIndex).orEmpty().trim()
+            if (raw.isEmpty()) return null
+            val cached = runCatching { json.decodeFromString<CachedProfilePinPayload>(raw) }.getOrNull()
+            if (cached == null) {
+                if (discardMalformed) remove(profileIndex)
+                return null
+            }
+            return RememberedPin(cached.profileUpdatedAt) { pin ->
+                hashProfilePin(profileIndex = profileIndex, salt = cached.salt, pin = pin) == cached.digest
+            }
+        }
+
+        override fun remove(profileIndex: Int) = ProfilePinCacheStorage.removePayload(profileIndex)
+    }
+
+    private val pins: ManageProfilePins = ManageProfilePins(
+        authenticated = { AuthRepository.state.value is AuthState.Authenticated },
+        remote = remotePins,
+        cache = pinStore,
+        refresh = { pullProfiles() },
+        profile = { index -> state.value.profiles.find { it.profileIndex == index } },
+        text = { message ->
+            getString(when (message) {
+                PinMessage.SetOffline -> Res.string.profile_pin_set_requires_internet
+                PinMessage.SetFailed -> Res.string.profile_pin_set_failed
+                PinMessage.ClearOffline -> Res.string.profile_pin_clear_requires_internet
+                PinMessage.ClearFailed -> Res.string.profile_pin_clear_failed
+                PinMessage.Missing -> Res.string.profile_pin_offline_verification_requires_online
+                PinMessage.Stale -> Res.string.profile_pin_changed_requires_refresh
+                PinMessage.Incorrect -> Res.string.pin_incorrect
+            })
+        },
+        report = { error, message -> log.e(error) { message } },
+    )
+
+    private fun syncPinCache(profiles: List<NuvioProfile>) { pins.syncPinCache(profiles) }
+
+    suspend fun verifyPin(profileIndex: Int, pin: String) = pins.verifyPin(profileIndex, pin)
+    suspend fun setPin(profileIndex: Int, pin: String, currentPin: String? = null) =
+        pins.setPin(profileIndex, pin, currentPin)
+    suspend fun clearPin(profileIndex: Int, currentPin: String? = null) =
+        pins.clearPin(profileIndex, currentPin)
+    suspend fun clearPinWithPassword(profileIndex: Int, accountPassword: String) =
+        pins.clearPinWithPassword(profileIndex, accountPassword)
 
     suspend fun pullProfileLocks(): List<ProfileLockState> {
         return runCatching {
@@ -454,155 +373,6 @@ object ProfileRepository {
             log.e(e) { "Failed to pull profile locks" }
             emptyList()
         }
-    }
-
-    private fun applyPayloadsLocally(payloads: List<ProfilePushPayload>) {
-        val authState = AuthRepository.state.value as? AuthState.Authenticated ?: return
-        val profiles = payloads.map { p ->
-            NuvioProfile(
-                id = "",
-                userId = authState.userId,
-                profileIndex = p.profileIndex,
-                name = p.name,
-                avatarColorHex = p.avatarColorHex,
-                avatarId = p.avatarId,
-                avatarUrl = p.avatarUrl,
-                profileBackgroundId = p.profileBackgroundId,
-                profileBackgroundUrl = p.profileBackgroundUrl,
-                usesPrimaryAddons = p.usesPrimaryAddons,
-                usesPrimaryPlugins = p.usesPrimaryPlugins,
-            )
-        }.sortedBy { it.profileIndex }
-        _state.value = _state.value.copy(
-            profiles = profiles,
-            isLoaded = true,
-            activeProfile = profiles.find { it.profileIndex == activeProfileIndex } ?: profiles.firstOrNull(),
-        )
-        if (_state.value.activeProfile != null) {
-            activeProfileIndex = _state.value.activeProfile!!.profileIndex
-        }
-        syncPinCache(profiles)
-        persist()
-    }
-
-    private fun decodeStoredPayload(): StoredProfilePayload? {
-        val payload = ProfileStorage.loadPayload().orEmpty().trim()
-        if (payload.isEmpty()) return null
-
-        return runCatching {
-            json.decodeFromString<StoredProfilePayload>(payload)
-        }.getOrNull()
-    }
-
-    private fun applyStoredPayload(stored: StoredProfilePayload) {
-        val profiles = stored.profiles.sortedBy { it.profileIndex }
-        activeProfileIndex = stored.activeProfileIndex
-        _state.value = ProfileState(
-            profiles = profiles,
-            activeProfile = profiles.find { it.profileIndex == activeProfileIndex } ?: profiles.firstOrNull(),
-            isLoaded = profiles.isNotEmpty(),
-            hasEverSelectedProfile = stored.hasEverSelectedProfile,
-            rememberLastProfileEnabled = stored.rememberLastProfileEnabled,
-        )
-        _state.value.activeProfile?.let { activeProfileIndex = it.profileIndex }
-        syncPinCache(profiles)
-    }
-
-    private fun rememberVerifiedPin(profileIndex: Int, pin: String) {
-        val profile = _state.value.profiles.find { it.profileIndex == profileIndex }
-        val salt = generateProfilePinSalt()
-        val payload = CachedProfilePinPayload(
-            salt = salt,
-            digest = hashProfilePin(profileIndex = profileIndex, salt = salt, pin = pin),
-            profileUpdatedAt = profile?.updatedAt.orEmpty(),
-        )
-        ProfilePinCacheStorage.savePayload(profileIndex, json.encodeToString(payload))
-    }
-
-    private fun verifyPinLocally(profileIndex: Int, pin: String): PinVerifyResult {
-        val profile = _state.value.profiles.find { it.profileIndex == profileIndex }
-        if (profile?.pinEnabled != true) {
-            return PinVerifyResult(unlocked = true)
-        }
-
-        val payload = ProfilePinCacheStorage.loadPayload(profileIndex).orEmpty().trim()
-        if (payload.isEmpty()) {
-            return PinVerifyResult(
-                unlocked = false,
-                message = localizedString(Res.string.profile_pin_offline_verification_requires_online),
-            )
-        }
-
-        val cached = runCatching {
-            json.decodeFromString<CachedProfilePinPayload>(payload)
-        }.getOrNull() ?: return PinVerifyResult(
-            unlocked = false,
-            message = localizedString(Res.string.profile_pin_offline_verification_requires_online),
-        )
-
-        if (
-            cached.profileUpdatedAt.isNotBlank() &&
-            profile.updatedAt.isNotBlank() &&
-            cached.profileUpdatedAt != profile.updatedAt
-        ) {
-            ProfilePinCacheStorage.removePayload(profileIndex)
-            return PinVerifyResult(
-                unlocked = false,
-                message = localizedString(Res.string.profile_pin_changed_requires_refresh),
-            )
-        }
-
-        val digest = hashProfilePin(profileIndex = profileIndex, salt = cached.salt, pin = pin)
-        return if (digest == cached.digest) {
-            PinVerifyResult(unlocked = true)
-        } else {
-            PinVerifyResult(unlocked = false, message = localizedString(Res.string.pin_incorrect))
-        }
-    }
-
-    private fun syncPinCache(profiles: List<NuvioProfile>) {
-        val profilesByIndex = profiles.associateBy { it.profileIndex }
-        for (profileIndex in 1..MAX_PROFILES) {
-            val profile = profilesByIndex[profileIndex]
-            if (profile == null || !profile.pinEnabled) {
-                ProfilePinCacheStorage.removePayload(profileIndex)
-                continue
-            }
-
-            val raw = ProfilePinCacheStorage.loadPayload(profileIndex).orEmpty().trim()
-            if (raw.isEmpty()) continue
-
-            val cached = runCatching {
-                json.decodeFromString<CachedProfilePinPayload>(raw)
-            }.getOrNull() ?: run {
-                ProfilePinCacheStorage.removePayload(profileIndex)
-                continue
-            }
-
-            if (
-                cached.profileUpdatedAt.isNotBlank() &&
-                profile.updatedAt.isNotBlank() &&
-                cached.profileUpdatedAt != profile.updatedAt
-            ) {
-                ProfilePinCacheStorage.removePayload(profileIndex)
-            }
-        }
-    }
-
-    private fun persist() {
-        val authState = AuthRepository.state.value as? AuthState.Authenticated ?: return
-        val state = _state.value
-        ProfileStorage.savePayload(
-            json.encodeToString(
-                StoredProfilePayload(
-                    userId = authState.userId,
-                    activeProfileIndex = activeProfileIndex,
-                    hasEverSelectedProfile = state.hasEverSelectedProfile,
-                    rememberLastProfileEnabled = state.rememberLastProfileEnabled,
-                    profiles = state.profiles,
-                ),
-            ),
-        )
     }
 }
 

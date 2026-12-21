@@ -180,14 +180,14 @@ class ProfileCreationTest {
                 "/rest/v1/rpc/sync_pull_profiles" -> if (rejectProfileReads) {
                     json("""{"code":"XX000","message":"Profile read failed"}""").setResponseCode(500)
                 } else {
-                    json(Json.encodeToString(profiles))
+                    json(Json.encodeToString(profiles.map(NuvioProfile::toWire)))
                 }
                 "/rest/v1/rpc/sync_push_profiles" -> if (rejectProfileWrites) {
                     json("""{"code":"XX000","message":"Profile write failed"}""").setResponseCode(500)
                 } else {
                     val body = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
                     val incoming = checkNotNull(body["p_profiles"]).jsonArray.map {
-                        Json.decodeFromJsonElement(NuvioProfile.serializer(), it).copy(userId = TestUserId)
+                        Json.decodeFromJsonElement(ProfileRecord.serializer(), it).toDomain().copy(userId = TestUserId)
                     }
                     profiles = (profiles + incoming).associateBy { it.profileIndex }.values.sortedBy { it.profileIndex }
                     pushCount++

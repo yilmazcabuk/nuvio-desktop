@@ -16,8 +16,8 @@ internal class NuvioProfileApi(
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     suspend fun profiles(userId: String): List<NuvioProfile> =
-        json.decodeFromString<List<NuvioProfile>>(request("GET", "/v1/profiles", null))
-            .map { it.copy(userId = userId) }
+        json.decodeFromString<List<ProfileRecord>>(request("GET", "/v1/profiles", null))
+            .map { it.toDomain().copy(userId = userId) }
 
     suspend fun locks(): List<ProfileLockState> =
         json.decodeFromString(request("GET", "/v1/profiles", null))
@@ -34,7 +34,7 @@ internal class NuvioProfileApi(
 
     suspend fun verifyPin(profileIndex: Int, pin: String): PinVerifyResult {
         val body = buildJsonObject { put("pin", pin) }
-        return json.decodeFromString(request("POST", "/v1/profiles/$profileIndex/pin/verify", body))
+        return json.decodeFromString<PinVerifyResponse>(request("POST", "/v1/profiles/$profileIndex/pin/verify", body)).toDomain()
     }
 
     suspend fun setPin(profileIndex: Int, pin: String, currentPin: String?) {
