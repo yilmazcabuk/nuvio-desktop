@@ -1,3 +1,5 @@
+@file:kotlinx.serialization.UseSerializers(com.nuvio.app.features.watched.WatchedItemSerializer::class)
+
 package com.nuvio.app.features.watched
 
 import kotlinx.serialization.Serializable

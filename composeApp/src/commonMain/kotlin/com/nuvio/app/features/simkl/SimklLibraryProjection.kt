@@ -18,17 +18,14 @@ import nuvio.composeapp.generated.resources.library_status_watching
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 
-internal const val SIMKL_STATUS_SELECTION_GROUP = "simkl:status"
-
-internal data class SimklLibraryStatusDefinition(
-    val status: SimklListStatus,
-    val key: String,
-    val title: String,
-    val titleResource: StringResource,
-    val trackingStatus: TrackingListStatus,
-    val supportedContentTypes: Set<String>,
-    val isMembershipDestination: Boolean = true,
-)
+private val SimklLibraryStatusDefinition.titleResource: StringResource
+    get() = when (status) {
+        SimklListStatus.WATCHING -> Res.string.library_status_watching
+        SimklListStatus.PLAN_TO_WATCH -> Res.string.library_status_plan_to_watch
+        SimklListStatus.ON_HOLD -> Res.string.library_status_on_hold
+        SimklListStatus.COMPLETED -> Res.string.library_status_completed
+        SimklListStatus.DROPPED -> Res.string.library_status_dropped
+    }
 
 internal fun SimklLibraryStatusDefinition.localizedTitle(): String =
     runCatching { runBlocking { getString(titleResource) } }.getOrDefault(title)
@@ -36,50 +33,6 @@ internal fun SimklLibraryStatusDefinition.localizedTitle(): String =
 internal data class SimklLibraryProjection(
     val items: List<LibraryItem>,
     val sections: List<LibrarySection>,
-)
-
-internal val simklLibraryStatusDefinitions = listOf(
-    SimklLibraryStatusDefinition(
-        status = SimklListStatus.WATCHING,
-        key = "simkl:status:watching",
-        title = "Watching",
-        titleResource = Res.string.library_status_watching,
-        trackingStatus = TrackingListStatus.WATCHING,
-        supportedContentTypes = setOf("series", "anime"),
-    ),
-    SimklLibraryStatusDefinition(
-        status = SimklListStatus.PLAN_TO_WATCH,
-        key = "simkl:status:plantowatch",
-        title = "Plan to Watch",
-        titleResource = Res.string.library_status_plan_to_watch,
-        trackingStatus = TrackingListStatus.PLAN_TO_WATCH,
-        supportedContentTypes = setOf("movie", "series", "anime"),
-    ),
-    SimklLibraryStatusDefinition(
-        status = SimklListStatus.ON_HOLD,
-        key = "simkl:status:hold",
-        title = "On Hold",
-        titleResource = Res.string.library_status_on_hold,
-        trackingStatus = TrackingListStatus.ON_HOLD,
-        supportedContentTypes = setOf("series", "anime"),
-    ),
-    SimklLibraryStatusDefinition(
-        status = SimklListStatus.COMPLETED,
-        key = "simkl:status:completed",
-        title = "Completed",
-        titleResource = Res.string.library_status_completed,
-        trackingStatus = TrackingListStatus.COMPLETED,
-        supportedContentTypes = setOf("movie", "series", "anime"),
-        isMembershipDestination = false,
-    ),
-    SimklLibraryStatusDefinition(
-        status = SimklListStatus.DROPPED,
-        key = "simkl:status:dropped",
-        title = "Dropped",
-        titleResource = Res.string.library_status_dropped,
-        trackingStatus = TrackingListStatus.DROPPED,
-        supportedContentTypes = setOf("movie", "series", "anime"),
-    ),
 )
 
 internal fun SimklSyncSnapshot.toSimklLibraryProjection(): SimklLibraryProjection {

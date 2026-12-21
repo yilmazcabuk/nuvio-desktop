@@ -1,9 +1,7 @@
 package com.nuvio.app.features.tracking
 
 import com.nuvio.app.features.library.LibrarySourceMode
-import kotlinx.serialization.Serializable
 
-@Serializable
 enum class WatchProgressSource {
     TRAKT,
     SIMKL,

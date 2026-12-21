@@ -9,12 +9,6 @@ import kotlinx.serialization.Serializable
 private val movieContentTypes = setOf("movie")
 private val showContentTypes = setOf("series", "show", "tv", "anime")
 
-internal const val MDBLIST_WATCHLIST_KEY = "mdblist:watchlist"
-internal const val MDBLIST_LIST_KEY_PREFIX = "mdblist:list:"
-internal const val MDBLIST_EXTERNAL_LIST_KEY_PREFIX = "mdblist:external:"
-internal const val MDBLIST_DYNAMIC_LIST_KEY_PREFIX = "mdblist:dynamic:"
-internal const val MDBLIST_LIKED_LIST_KEY_PREFIX = "mdblist:liked:"
-
 /** Bumped when list items are requested in a different order, so cached lists are downloaded again. */
 internal const val MDBLIST_ITEMS_ORDER = 1
 

@@ -4,17 +4,6 @@ import com.nuvio.app.features.watched.WatchedItem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
-data class WatchedDeltaEvent(
-    val eventId: Long,
-    val operation: String,
-    val contentId: String,
-    val contentType: String,
-    val title: String,
-    val season: Int?,
-    val episode: Int?,
-    val watchedAt: Long,
-)
-
 interface WatchedSyncAdapter {
     suspend fun pull(
         profileId: Int,

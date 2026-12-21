@@ -1,3 +1,5 @@
+@file:kotlinx.serialization.UseSerializers(com.nuvio.app.features.library.LibraryItemSerializer::class)
+
 package com.nuvio.app.features.trakt
 
 import co.touchlab.kermit.Logger

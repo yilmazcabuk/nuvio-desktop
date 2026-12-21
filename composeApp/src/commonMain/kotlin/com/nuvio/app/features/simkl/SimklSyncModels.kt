@@ -1,5 +1,8 @@
 package com.nuvio.app.features.simkl
 
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -13,12 +16,24 @@ enum class SimklMediaType(val apiValue: String) {
 }
 
 @Serializable
-enum class SimklListStatus(val apiValue: String) {
-    @SerialName("watching") WATCHING("watching"),
-    @SerialName("plantowatch") PLAN_TO_WATCH("plantowatch"),
-    @SerialName("hold") ON_HOLD("hold"),
-    @SerialName("completed") COMPLETED("completed"),
-    @SerialName("dropped") DROPPED("dropped"),
+@SerialName("com.nuvio.app.features.simkl.SimklListStatus")
+private enum class StoredListStatus {
+    @SerialName("watching") WATCHING,
+    @SerialName("plantowatch") PLAN_TO_WATCH,
+    @SerialName("hold") ON_HOLD,
+    @SerialName("completed") COMPLETED,
+    @SerialName("dropped") DROPPED,
+}
+
+private object SimklListStatusSerializer : KSerializer<SimklListStatus> {
+    private val wire = StoredListStatus.serializer()
+    override val descriptor = wire.descriptor
+
+    override fun serialize(encoder: Encoder, value: SimklListStatus) =
+        wire.serialize(encoder, StoredListStatus.valueOf(value.name))
+
+    override fun deserialize(decoder: Decoder): SimklListStatus =
+        SimklListStatus.valueOf(wire.deserialize(decoder).name)
 }
 
 @Serializable
@@ -63,7 +78,7 @@ data class SimklLibraryEntry(
     @SerialName("last_watched_at") val lastWatchedAt: String? = null,
     @SerialName("user_rated_at") val userRatedAt: String? = null,
     @SerialName("user_rating") val userRating: Int? = null,
-    val status: SimklListStatus? = null,
+    @Serializable(with = SimklListStatusSerializer::class) val status: SimklListStatus? = null,
     @SerialName("last_watched") val lastWatched: String? = null,
     @SerialName("next_to_watch") val nextToWatch: String? = null,
     @SerialName("watched_episodes_count") val watchedEpisodesCount: Int = 0,

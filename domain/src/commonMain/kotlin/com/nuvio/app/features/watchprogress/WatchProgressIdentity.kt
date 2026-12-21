@@ -3,7 +3,7 @@ package com.nuvio.app.features.watchprogress
 import com.nuvio.app.features.watching.sync.ProgressDeltaEvent
 import com.nuvio.app.features.watching.sync.ProgressSyncRecord
 
-internal fun WatchProgressEntry.resolvedProgressKey(): String =
+fun WatchProgressEntry.resolvedProgressKey(): String =
     progressKey
         ?.takeIf(String::isNotBlank)
         ?: buildWatchProgressKey(
@@ -12,12 +12,12 @@ internal fun WatchProgressEntry.resolvedProgressKey(): String =
             episodeNumber = episodeNumber,
         )
 
-internal fun WatchProgressEntry.withResolvedProgressKey(): WatchProgressEntry {
+fun WatchProgressEntry.withResolvedProgressKey(): WatchProgressEntry {
     val resolved = resolvedProgressKey()
     return if (progressKey == resolved) this else copy(progressKey = resolved)
 }
 
-internal fun ProgressSyncRecord.resolvedProgressKey(): String =
+fun ProgressSyncRecord.resolvedProgressKey(): String =
     progressKey.takeIf(String::isNotBlank) ?: run {
         buildWatchProgressKey(
             contentId = contentId,
@@ -26,7 +26,7 @@ internal fun ProgressSyncRecord.resolvedProgressKey(): String =
         )
     }
 
-internal fun ProgressDeltaEvent.resolvedProgressKey(): String =
+fun ProgressDeltaEvent.resolvedProgressKey(): String =
     progressKey.takeIf(String::isNotBlank) ?: run {
         buildWatchProgressKey(
             contentId = contentId,
@@ -35,7 +35,7 @@ internal fun ProgressDeltaEvent.resolvedProgressKey(): String =
         )
     }
 
-internal val watchProgressEntryFreshnessComparator: Comparator<WatchProgressEntry> =
+val watchProgressEntryFreshnessComparator: Comparator<WatchProgressEntry> =
     compareBy<WatchProgressEntry> { entry -> entry.lastUpdatedEpochMs }
         .thenBy { entry -> entry.lastPositionMs }
         .thenBy { entry -> entry.durationMs }
@@ -62,11 +62,11 @@ internal val watchProgressEntryFreshnessComparator: Comparator<WatchProgressEntr
         .thenBy { entry -> entry.lastSourceUrl.orEmpty() }
         .thenBy { entry -> entry.progressKey.orEmpty() }
 
-internal fun WatchProgressEntry.isFresherThan(other: WatchProgressEntry): Boolean =
+fun WatchProgressEntry.isFresherThan(other: WatchProgressEntry): Boolean =
     watchProgressEntryFreshnessComparator.compare(this, other) > 0
 
 /** Keeps one newest row per logical progress key, independent of input order. */
-internal fun Collection<WatchProgressEntry>.newestByProgressKey(): Map<String, WatchProgressEntry> {
+fun Collection<WatchProgressEntry>.newestByProgressKey(): Map<String, WatchProgressEntry> {
     val result = linkedMapOf<String, WatchProgressEntry>()
     forEach { rawEntry ->
         val entry = rawEntry.withResolvedProgressKey()
@@ -83,7 +83,7 @@ internal fun Collection<WatchProgressEntry>.newestByProgressKey(): Map<String, W
  * Reuses an existing opaque server key when playback updates the same logical
  * content row. Exact playback-id matches win; freshness breaks remaining ties.
  */
-internal fun Collection<WatchProgressEntry>.resolveIdentityForUpsert(
+fun Collection<WatchProgressEntry>.resolveIdentityForUpsert(
     candidate: WatchProgressEntry,
 ): WatchProgressEntry {
     val logicalMatches = filter { existing ->
@@ -99,7 +99,7 @@ internal fun Collection<WatchProgressEntry>.resolveIdentityForUpsert(
     return candidate.copy(progressKey = progressKey)
 }
 
-internal fun Collection<WatchProgressEntry>.resolveProgressForVideo(
+fun Collection<WatchProgressEntry>.resolveProgressForVideo(
     videoId: String,
     parentMetaId: String? = null,
     seasonNumber: Int? = null,
@@ -119,7 +119,7 @@ internal fun Collection<WatchProgressEntry>.resolveProgressForVideo(
     return candidates.maxWithOrNull(watchProgressEntryFreshnessComparator)
 }
 
-internal data class WatchProgressIdentityReconciliation(
+data class WatchProgressIdentityReconciliation(
     val entries: List<WatchProgressEntry>,
     val migratedKeys: Map<String, String>,
 )
@@ -129,7 +129,7 @@ internal data class WatchProgressIdentityReconciliation(
  * the same logical content row. Exact keys always win, and ambiguous server
  * identities are intentionally left untouched.
  */
-internal fun reconcileLocalProgressKeysWithSnapshot(
+fun reconcileLocalProgressKeysWithSnapshot(
     serverEntries: Collection<ProgressSyncRecord>,
     localEntries: Collection<WatchProgressEntry>,
 ): WatchProgressIdentityReconciliation {

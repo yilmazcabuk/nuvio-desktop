@@ -1,20 +1,11 @@
+@file:kotlinx.serialization.UseSerializers(com.nuvio.app.features.watchprogress.WatchProgressEntrySerializer::class)
+
 package com.nuvio.app.features.watchprogress
 
-import com.nuvio.app.features.watching.domain.DefaultContinueWatchingLimit
-import com.nuvio.app.features.watching.domain.WatchingContentRef
-import com.nuvio.app.features.watching.domain.WatchingProgressRecord
-import com.nuvio.app.features.watching.domain.continueWatchingProgressEntries
-import com.nuvio.app.features.watching.domain.isProgressComplete
-import com.nuvio.app.features.watching.domain.isMalformedNextUpSeedContentId
-import com.nuvio.app.features.watching.domain.isSeriesLikeWatchingContentType
-import com.nuvio.app.features.watching.domain.resumeProgressForSeries
-import com.nuvio.app.features.watching.domain.shouldStoreProgress
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-
-internal const val ContinueWatchingLimit = DefaultContinueWatchingLimit
 
 @Serializable
 internal data class StoredWatchProgressPayload(
@@ -79,97 +70,3 @@ internal object WatchProgressCodec {
             ),
         )
 }
-
-internal fun shouldStoreWatchProgress(
-    positionMs: Long,
-    durationMs: Long,
-): Boolean = shouldStoreProgress(positionMs = positionMs, durationMs = durationMs)
-
-internal fun isWatchProgressComplete(
-    positionMs: Long,
-    durationMs: Long,
-    isEnded: Boolean,
-): Boolean = isProgressComplete(
-    positionMs = positionMs,
-    durationMs = durationMs,
-    isEnded = isEnded,
-)
-
-internal fun List<WatchProgressEntry>.resumeEntryForSeries(metaId: String): WatchProgressEntry? {
-    val candidates = newestByProgressKey().values.toList()
-    val normalizedMetaId = metaId.trim()
-    if (normalizedMetaId.isEmpty()) return null
-    val contentCandidates = candidates.filter { entry ->
-        entry.parentMetaId.trim() == normalizedMetaId
-    }
-    val seed = contentCandidates.firstOrNull() ?: return null
-    val hasSeriesCandidate = contentCandidates.any { entry ->
-        entry.parentMetaType.isSeriesLikeWatchingContentType()
-    }
-    val requestedType = if (hasSeriesCandidate) "series" else seed.parentMetaType
-
-    return resumeProgressForSeries(
-        content = WatchingContentRef(type = requestedType, id = normalizedMetaId),
-        progressRecords = candidates.map(WatchProgressEntry::toDomainProgressRecord),
-    )?.let { record ->
-        candidates.firstOrNull { entry -> entry.resolvedProgressKey() == record.identityKey }
-    }
-}
-
-internal fun List<WatchProgressEntry>.continueWatchingEntries(
-    limit: Int = ContinueWatchingLimit,
-): List<WatchProgressEntry> {
-    val selectionEntries = filter { entry ->
-        entry.isEffectivelyCompleted || entry.shouldTreatAsInProgressForContinueWatching()
-    }.newestByProgressKey().values.toList()
-    val domainEntries = continueWatchingProgressEntries(
-        progressRecords = selectionEntries.map(WatchProgressEntry::toDomainProgressRecord),
-        limit = limit,
-    )
-    val identityKeys = domainEntries.map { record -> record.identityKey }.toSet()
-    return selectionEntries
-        .filter { entry -> entry.resolvedProgressKey() in identityKeys }
-        .filter { entry -> entry.shouldTreatAsInProgressForContinueWatching() }
-        .sortedByDescending { it.lastUpdatedEpochMs }
-}
-
-internal fun WatchProgressEntry.shouldTreatAsInProgressForContinueWatching(): Boolean =
-    isInProgress(historyOnly = source == WatchProgressSourceTraktHistory || source == WatchProgressSourceTraktShowProgress)
-
-internal fun WatchProgressEntry.shouldUseAsCompletedSeedForContinueWatching(): Boolean {
-    val entry = normalizedCompletion()
-    if (isMalformedNextUpSeedContentId(entry.parentMetaId)) return false
-    return entry.isEffectivelyCompleted
-}
-
-internal fun shouldReplaceProgressSnapshotEntry(
-    existing: WatchProgressEntry,
-    candidate: WatchProgressEntry,
-): Boolean = shouldReplaceProgressSnapshot(
-    existing = ProgressSnapshot(existing.lastUpdatedEpochMs, existing.shouldTreatAsInProgressForContinueWatching()),
-    candidate = ProgressSnapshot(candidate.lastUpdatedEpochMs, candidate.shouldTreatAsInProgressForContinueWatching()),
-)
-
-internal fun shouldCascadeCompletedProgressToWatchedHistory(
-    entry: WatchProgressEntry,
-    providerOwnsCompletedHistory: Boolean,
-): Boolean = !providerOwnsCompletedHistory && entry.normalizedCompletion().isCompleted
-
-private fun WatchProgressEntry.toDomainProgressRecord(): WatchingProgressRecord =
-    normalizedCompletion().let { entry ->
-        WatchingProgressRecord(
-            content = WatchingContentRef(
-                type = entry.parentMetaType,
-                id = entry.parentMetaId,
-            ),
-            videoId = entry.videoId,
-            seasonNumber = entry.seasonNumber,
-            episodeNumber = entry.episodeNumber,
-            lastUpdatedEpochMs = entry.lastUpdatedEpochMs,
-            lastPositionMs = entry.lastPositionMs,
-            isCompleted = entry.isEffectivelyCompleted,
-            episodeTitle = entry.episodeTitle,
-            episodeThumbnail = entry.episodeThumbnail,
-            identityKey = entry.resolvedProgressKey(),
-        )
-    }
