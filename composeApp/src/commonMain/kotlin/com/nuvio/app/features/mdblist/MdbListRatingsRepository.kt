@@ -109,9 +109,6 @@ internal class MdbListRatingsRepository(
         }
     }
 
-    private fun selectRatings(ratings: List<MetaExternalRating>, providers: List<String>): List<MetaExternalRating> =
-        providers.mapNotNull { provider -> ratings.firstOrNull { it.source == provider } }
-
     private companion object {
         const val MAX_BATCH_SIZE = 200
         const val BATCH_WINDOW_MS = 50L
