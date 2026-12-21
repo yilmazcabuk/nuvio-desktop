@@ -171,6 +171,8 @@ object TraktWatchedSyncAdapter : TrackingWatchedProvider {
 
             val ids = resolveHistoryIds(item) ?: continue
             val normalizedType = item.type.trim().lowercase()
+            val season = item.season
+            val episode = item.episode
 
             if (normalizedType == "movie" || normalizedType == "film") {
                 movies += TraktHistoryMovieRequestDto(
@@ -179,26 +181,26 @@ object TraktWatchedSyncAdapter : TrackingWatchedProvider {
                     ids = ids,
                     watchedAt = if (item.markedAtEpochMs > 0) epochMsToIso(item.markedAtEpochMs) else null,
                 )
-            } else if (item.season != null && item.episode != null) {
+            } else if (season != null && episode != null) {
                 // Episode-level mark → attach to show with specific season/episode
                 val existing = shows.firstOrNull { it.ids == ids }
                 if (existing != null) {
                     // Append episode to existing show entry
-                    val seasonDto = existing.seasons?.firstOrNull { it.number == item.season }
+                    val seasonDto = existing.seasons?.firstOrNull { it.number == season }
                     if (seasonDto != null) {
                         (seasonDto.episodes as? MutableList)?.add(
                             TraktHistoryEpisodeRequestDto(
-                                number = item.episode,
+                                number = episode,
                                 watchedAt = if (item.markedAtEpochMs > 0) epochMsToIso(item.markedAtEpochMs) else null,
                             ),
                         )
                     } else {
                         (existing.seasons as? MutableList)?.add(
                             TraktHistorySeasonRequestDto(
-                                number = item.season,
+                                number = season,
                                 episodes = mutableListOf(
                                     TraktHistoryEpisodeRequestDto(
-                                        number = item.episode,
+                                        number = episode,
                                         watchedAt = if (item.markedAtEpochMs > 0) epochMsToIso(item.markedAtEpochMs) else null,
                                     ),
                                 ),
@@ -212,10 +214,10 @@ object TraktWatchedSyncAdapter : TrackingWatchedProvider {
                         ids = ids,
                         seasons = mutableListOf(
                             TraktHistorySeasonRequestDto(
-                                number = item.season,
+                                number = season,
                                 episodes = mutableListOf(
                                     TraktHistoryEpisodeRequestDto(
-                                        number = item.episode,
+                                        number = episode,
                                         watchedAt = if (item.markedAtEpochMs > 0) epochMsToIso(item.markedAtEpochMs) else null,
                                     ),
                                 ),
@@ -370,6 +372,8 @@ object TraktWatchedSyncAdapter : TrackingWatchedProvider {
 
             val ids = resolveHistoryIds(item) ?: continue
             val normalizedType = item.type.trim().lowercase()
+            val season = item.season
+            val episode = item.episode
 
             if (normalizedType == "movie" || normalizedType == "film") {
                 movies += TraktHistoryMovieRequestDto(
@@ -377,16 +381,16 @@ object TraktWatchedSyncAdapter : TrackingWatchedProvider {
                     year = parseYear(item.releaseInfo),
                     ids = ids,
                 )
-            } else if (item.season != null && item.episode != null) {
+            } else if (season != null && episode != null) {
                 shows += TraktHistoryShowRequestDto(
                     title = item.name.takeIf { it.isNotBlank() },
                     year = parseYear(item.releaseInfo),
                     ids = ids,
                     seasons = listOf(
                         TraktHistorySeasonRequestDto(
-                            number = item.season,
+                            number = season,
                             episodes = listOf(
-                                TraktHistoryEpisodeRequestDto(number = item.episode),
+                                TraktHistoryEpisodeRequestDto(number = episode),
                             ),
                         ),
                     ),

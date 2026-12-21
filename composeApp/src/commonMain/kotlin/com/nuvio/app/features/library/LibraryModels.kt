@@ -4,12 +4,6 @@ import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
 
-data class LibrarySection(
-    val type: String,
-    val displayTitle: String,
-    val items: List<LibraryItem>,
-)
-
 internal fun librarySectionItemKey(sectionType: String, item: LibraryItem): String =
     "$sectionType|${item.type}|${item.id}"
 

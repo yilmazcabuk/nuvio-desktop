@@ -4,7 +4,7 @@ import com.nuvio.app.features.watched.WatchedItem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
-interface WatchedSyncAdapter {
+interface WatchedSyncAdapter : HistoryDeltaSource<WatchedDeltaEvent> {
     suspend fun pull(
         profileId: Int,
         pageSize: Int,
@@ -25,14 +25,6 @@ interface WatchedSyncAdapter {
      * Default implementation emits the result of pullExtraWatchedKeys once.
      */
     fun observeExtraWatchedKeys(profileId: Int): Flow<Set<String>> = flowOf(emptySet())
-
-    suspend fun getDeltaCursor(profileId: Int): Long? = null
-
-    suspend fun pullDelta(
-        profileId: Int,
-        sinceEventId: Long,
-        limit: Int,
-    ): List<WatchedDeltaEvent> = emptyList()
 
     suspend fun push(
         profileId: Int,

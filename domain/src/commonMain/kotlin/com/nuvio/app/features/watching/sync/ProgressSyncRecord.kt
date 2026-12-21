@@ -13,7 +13,7 @@ data class ProgressSyncRecord(
 )
 
 data class ProgressDeltaEvent(
-    val eventId: Long,
+    override val eventId: Long,
     val operation: String,
     val progressKey: String,
     val contentId: String = "",
@@ -24,4 +24,4 @@ data class ProgressDeltaEvent(
     val position: Long = 0L,
     val duration: Long = 0L,
     val lastWatched: Long = 0L,
-)
+) : HistoryDelta

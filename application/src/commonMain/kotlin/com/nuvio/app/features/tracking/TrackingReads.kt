@@ -20,7 +20,7 @@ data class TrackingLibrarySnapshot(
 /**
  * Provider-owned projection of remote library state into application models.
  *
- * Application repositories consume this port through [TrackingProviderRegistry]; provider DTOs,
+ * Application repositories consume this port through the tracking registry; provider DTOs,
  * list semantics, cache policy, and mutation details stay inside the provider package.
  */
 interface TrackingLibraryProvider {

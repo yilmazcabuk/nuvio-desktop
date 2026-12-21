@@ -1,7 +1,7 @@
 package com.nuvio.app.features.watching.sync
 
 data class WatchedDeltaEvent(
-    val eventId: Long,
+    override val eventId: Long,
     val operation: String,
     val contentId: String,
     val contentType: String,
@@ -9,4 +9,4 @@ data class WatchedDeltaEvent(
     val season: Int?,
     val episode: Int?,
     val watchedAt: Long,
-)
+) : HistoryDelta

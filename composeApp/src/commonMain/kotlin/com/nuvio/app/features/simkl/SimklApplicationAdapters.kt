@@ -189,8 +189,8 @@ object SimklProgressRepository {
     suspend fun removeProgress(entries: Collection<WatchProgressEntry>) {
         val sessionIds = entries.mapNotNullTo(linkedSetOf()) { entry ->
             entry.progressKey
+                ?.takeIf { it.startsWith(SIMKL_PLAYBACK_PROGRESS_KEY_PREFIX) }
                 ?.removePrefix(SIMKL_PLAYBACK_PROGRESS_KEY_PREFIX)
-                ?.takeIf { entry.progressKey.startsWith(SIMKL_PLAYBACK_PROGRESS_KEY_PREFIX) }
                 ?.toLongOrNull()
                 ?.takeIf { it > 0L }
         }

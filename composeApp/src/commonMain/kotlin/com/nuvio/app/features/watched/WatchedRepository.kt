@@ -1,5 +1,8 @@
 package com.nuvio.app.features.watched
 
+import com.nuvio.app.features.watching.sync.HistoryPull
+import com.nuvio.app.features.watching.sync.pullHistory
+import com.nuvio.app.features.watching.sync.HistoryPageSize
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
@@ -18,10 +21,8 @@ import com.nuvio.app.features.tracking.TrackingProviderId
 import com.nuvio.app.features.tracking.TrackingProviderRegistry
 import com.nuvio.app.features.tracking.TrackingSettingsRepository
 import com.nuvio.app.features.tracking.WatchProgressSource
-import com.nuvio.app.features.tracking.effectiveWatchProgressSource
 import com.nuvio.app.features.tracking.providerId
 import com.nuvio.app.features.watching.sync.SupabaseWatchedSyncAdapter
-import com.nuvio.app.features.watching.sync.WatchedDeltaEvent
 import com.nuvio.app.features.watching.sync.WatchedSyncAdapter
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -43,75 +44,6 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-internal enum class WatchedTrackerHistorySync {
-    Mirror,
-    Skip,
-}
-
-internal data class WatchedPushOutcome(
-    val nuvioSyncSucceeded: Boolean = false,
-    val succeededTrackerProviderIds: Set<TrackingProviderId> = emptySet(),
-)
-
-internal fun shouldMirrorWatchedMarkToTrackers(
-    sync: WatchedTrackerHistorySync,
-    hasConnectedTracker: Boolean,
-): Boolean = sync == WatchedTrackerHistorySync.Mirror && hasConnectedTracker
-
-internal data class WatchedSourceOperation(
-    val source: WatchProgressSource,
-    val generation: Long,
-)
-
-internal fun isWatchedSourceOperationCurrent(
-    operation: WatchedSourceOperation,
-    activeSource: WatchProgressSource,
-    activeGeneration: Long,
-): Boolean = operation.source == activeSource && operation.generation == activeGeneration
-
-internal fun watchedItemsForSource(
-    source: WatchProgressSource,
-    nuvioItems: Collection<WatchedItem>,
-    providerItems: Map<TrackingProviderId, Collection<WatchedItem>>,
-): Collection<WatchedItem> = source.providerId
-    ?.let { providerId -> providerItems[providerId].orEmpty() }
-    ?: nuvioItems
-
-internal fun shouldAcknowledgeNuvioWatchedPush(
-    source: WatchProgressSource,
-    outcome: WatchedPushOutcome,
-): Boolean = source.providerId == null && outcome.nuvioSyncSucceeded
-
-internal fun replaceWatchedItemsForSource(
-    source: WatchProgressSource,
-    nuvioItems: MutableMap<String, WatchedItem>,
-    providerItems: MutableMap<TrackingProviderId, MutableMap<String, WatchedItem>>,
-    replacement: Map<String, WatchedItem>,
-) {
-    val target = source.providerId
-        ?.let { providerId -> providerItems.getOrPut(providerId, ::mutableMapOf) }
-        ?: nuvioItems
-    target.clear()
-    target.putAll(replacement)
-}
-
-internal suspend fun <T> watchedProviderRefreshOrNull(
-    refresh: suspend () -> T,
-    onFailure: (Throwable) -> Unit,
-): T? = try {
-    refresh()
-} catch (error: CancellationException) {
-    throw error
-} catch (error: Throwable) {
-    onFailure(error)
-    null
-}
-
-internal fun extraWatchedKeysChanged(
-    previous: Set<String>?,
-    current: Set<String>,
-): Boolean = previous.orEmpty() != current
-
 private const val maxRestorableWatchedPayloadChars = 4 * 1024 * 1024
 
 internal fun shouldRestoreWatchedPayload(payloadLength: Int): Boolean =
@@ -124,10 +56,6 @@ object WatchedRepository {
         val sourceOperation: WatchedSourceOperation,
     )
 
-    private const val watchedItemsPageSize = 900
-    private const val watchedItemsDeltaPageSize = 900
-    private const val watchedDeltaOperationUpsert = "upsert"
-    private const val watchedDeltaOperationDelete = "delete"
     private const val watchedDiagnosticSampleLimit = 10
 
     private val accountScopeLock = SynchronizedObject()
@@ -423,51 +351,13 @@ object WatchedRepository {
                     profileId = profileId,
                     resetDeltaState = true,
                 )
-            } ?: if (forceSnapshot) {
-                refreshNuvioSnapshot(
-                    operation = operation,
-                    profileId = profileId,
-                )
-            } else {
-                pullSupabaseDeltaFromServer(
-                    operation = operation,
-                    profileId = profileId,
-                )
-            }
+            } ?: pullNuvioHistory(operation, profileId, forceSnapshot)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
             log.e(error) { "Failed to refresh watched items from $effectiveSource" }
             false
         }
-    }
-
-    private suspend fun refreshNuvioSnapshot(
-        operation: WatchedRefreshOperation,
-        profileId: Int,
-    ): Boolean {
-        val cursorBeforeSnapshot = try {
-            syncAdapter.getDeltaCursor(profileId)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Throwable) {
-            null
-        }
-        if (!isActiveOperation(operation)) return false
-
-        val applied = pullSnapshotFromAdapter(
-            adapter = syncAdapter,
-            operation = operation,
-            profileId = profileId,
-            resetDeltaState = cursorBeforeSnapshot == null,
-        )
-        if (!applied || !isActiveOperation(operation)) return false
-        if (cursorBeforeSnapshot != null) {
-            deltaCursorEventId = cursorBeforeSnapshot
-            deltaInitialized = true
-            persist()
-        }
-        return true
     }
 
     private suspend fun pullSnapshotFromAdapter(
@@ -478,7 +368,7 @@ object WatchedRepository {
     ): Boolean {
         val serverItems = adapter.pull(
             profileId = profileId,
-            pageSize = watchedItemsPageSize,
+            pageSize = HistoryPageSize,
         )
         val fullyWatchedSeriesKeys = adapter.pullFullyWatchedSeriesKeys(profileId)
         val extraWatchedKeys = adapter.pullExtraWatchedKeys(profileId)
@@ -544,179 +434,37 @@ object WatchedRepository {
         return true
     }
 
-    private suspend fun pullSupabaseDeltaFromServer(
+    private suspend fun pullNuvioHistory(
         operation: WatchedRefreshOperation,
         profileId: Int,
+        forceSnapshot: Boolean,
     ): Boolean {
-        if (!isActiveOperation(operation)) return false
-        if (!deltaInitialized) {
-            val cursorBeforeSnapshot = try {
-                syncAdapter.getDeltaCursor(profileId)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Throwable) {
-                null
-            }
-            if (!isActiveOperation(operation)) return false
-            if (cursorBeforeSnapshot == null) {
-                return pullSnapshotFromAdapter(
-                    adapter = syncAdapter,
-                    operation = operation,
-                    profileId = profileId,
-                    resetDeltaState = true,
-                )
-            }
-            val applied = pullSnapshotFromAdapter(
-                adapter = syncAdapter,
-                operation = operation,
-                profileId = profileId,
-                resetDeltaState = false,
-            )
-            if (!applied || !isActiveOperation(operation)) return false
-            deltaCursorEventId = cursorBeforeSnapshot
-            deltaInitialized = true
-            persist()
-            return true
-        }
-
-        var cursor = deltaCursorEventId
-        var changed = false
-
-        while (true) {
-            val events = syncAdapter.pullDelta(
-                profileId = profileId,
-                sinceEventId = cursor,
-                limit = watchedItemsDeltaPageSize,
-            )
-            if (!isActiveOperation(operation)) return false
-            if (events.isEmpty()) break
-
-            itemsStore.update { nuvioItems, _, dirtyNuvioKeys, _ ->
-                applyWatchedDeltaEvents(
-                    targetItems = nuvioItems,
-                    dirtyKeys = dirtyNuvioKeys,
-                    events = events,
-                )
-            }
-            cursor = maxOf(cursor, events.maxOf { it.eventId })
-            deltaCursorEventId = cursor
-            deltaInitialized = true
-            changed = true
-
-            if (events.size < watchedItemsDeltaPageSize) break
-        }
-
-        if (!isActiveOperation(operation)) return false
-        nuvioHasLoaded = true
-        val remoteReadinessChanged = !nuvioHasLoadedRemote
-        nuvioHasLoadedRemote = true
-        if (changed || remoteReadinessChanged) {
-            publish()
-        }
-        if (changed) {
-            persist()
+        val result = syncAdapter.pullHistory(
+            profileId = profileId,
+            initialCursor = deltaCursorEventId.takeIf { deltaInitialized && !forceSnapshot },
+            isActive = { isActiveOperation(operation) },
+            applySnapshot = { reset -> pullSnapshotFromAdapter(syncAdapter, operation, profileId, reset) },
+            applyChanges = { events ->
+                itemsStore.update { nuvioItems, _, dirtyNuvioKeys, _ ->
+                    val summary = applyWatchedDeltaEvents(nuvioItems, dirtyNuvioKeys, events)
+                    log.i { "Applied watched changes profile=$profileId events=${events.size} result=$summary" }
+                }
+                true
+            },
+            updateCursor = { cursor, afterSnapshot ->
+                deltaCursorEventId = cursor
+                deltaInitialized = true
+                if (afterSnapshot) persist()
+            },
+        ) ?: return false
+        if (result is HistoryPull.Changes) {
+            nuvioHasLoaded = true
+            val remoteReadinessChanged = !nuvioHasLoadedRemote
+            nuvioHasLoadedRemote = true
+            if (result.changed || remoteReadinessChanged) publish()
+            if (result.changed) persist()
         }
         return true
-    }
-
-    private fun applyWatchedDeltaEvents(
-        targetItems: MutableMap<String, WatchedItem>,
-        dirtyKeys: MutableSet<String>,
-        events: Collection<WatchedDeltaEvent>,
-    ) {
-        var upsertCount = 0
-        var deleteCount = 0
-        var removedCount = 0
-        var removedByFallbackKeyCount = 0
-        var preservedDirtyCount = 0
-        var acknowledgedDirtyCount = 0
-        var ignoredCount = 0
-
-        events.forEach { event ->
-            val key = watchedItemKey(event.contentType, event.contentId, event.season, event.episode)
-            when (event.operation.lowercase()) {
-                watchedDeltaOperationUpsert -> {
-                    upsertCount += 1
-                    val remoteItem = WatchedItem(
-                        id = event.contentId,
-                        type = event.contentType,
-                        name = event.title,
-                        season = event.season,
-                        episode = event.episode,
-                        markedAtEpochMs = normalizeWatchedMarkedAtEpochMs(event.watchedAt),
-                    )
-                    val localItem = targetItems[key]?.normalizedMarkedAt()
-                    if (
-                        key in dirtyKeys &&
-                        localItem != null &&
-                        remoteItem.markedAtEpochMs < localItem.markedAtEpochMs
-                    ) {
-                        preservedDirtyCount += 1
-                    } else {
-                        targetItems[key] = remoteItem
-                        if (dirtyKeys.remove(key)) {
-                            acknowledgedDirtyCount += 1
-                        }
-                    }
-                }
-                watchedDeltaOperationDelete -> {
-                    deleteCount += 1
-                    val matchingKey = if (key in targetItems) {
-                        key
-                    } else {
-                        findWatchedItemStableDeleteKey(
-                            targetItems = targetItems,
-                            contentId = event.contentId,
-                            contentType = event.contentType,
-                            season = event.season,
-                            episode = event.episode,
-                        )
-                    }
-                    if (matchingKey == null) {
-                        return@forEach
-                    }
-                    if (matchingKey in dirtyKeys) {
-                        preservedDirtyCount += 1
-                        return@forEach
-                    }
-                    val removedItem = targetItems.remove(matchingKey)
-                    if (removedItem != null) {
-                        removedCount += 1
-                        if (matchingKey != key) {
-                            removedByFallbackKeyCount += 1
-                        }
-                    }
-                }
-                else -> {
-                    ignoredCount += 1
-                }
-            }
-        }
-
-        log.i {
-            "Applied watched delta events total=${events.size} upserts=$upsertCount deletes=$deleteCount " +
-                "removed=$removedCount removedByFallbackKey=$removedByFallbackKeyCount " +
-                "preservedDirty=$preservedDirtyCount acknowledgedDirty=$acknowledgedDirtyCount " +
-                "ignored=$ignoredCount"
-        }
-    }
-
-    private fun findWatchedItemStableDeleteKey(
-        targetItems: Map<String, WatchedItem>,
-        contentId: String,
-        contentType: String,
-        season: Int?,
-        episode: Int?,
-    ): String? = targetItems.entries.firstOrNull { (_, item) ->
-        item.id == contentId &&
-            watchedDeleteTypesCompatible(remoteType = contentType, localType = item.type) &&
-            item.season == season &&
-            item.episode == episode
-    }?.key
-
-    private fun watchedDeleteTypesCompatible(remoteType: String, localType: String): Boolean {
-        if (remoteType.equals(localType, ignoreCase = true)) return true
-        return remoteType.isEpisodicType() && localType.isEpisodicType()
     }
 
     private fun itemsForSourceSnapshot(source: WatchProgressSource): List<WatchedItem> =
@@ -1096,6 +844,16 @@ object WatchedRepository {
      */
     fun baseFullyWatchedSeriesKeys(): Set<String> = fullyWatchedSeriesKeysForSource(activeSource)
 
+    private val historyWrites = WriteWatchedHistory(
+        nuvio = { syncAdapter },
+        trackers = TrackingProviderRegistry::connectedWatchedProviders,
+        isServerItem = ServerWatched::isServerItem,
+        markServer = ServerWatched::apply,
+        onFailure = { provider, error ->
+            log.e(error) { "Failed to update watched history for ${provider?.storageId ?: "Nuvio Sync"}" }
+        },
+    )
+
     private fun pushMarksToServer(
         items: Collection<WatchedItem>,
         trackerHistorySync: WatchedTrackerHistorySync,
@@ -1107,7 +865,7 @@ object WatchedRepository {
         accountScopeSnapshot().launch {
             runCatching {
                 if (items.isEmpty()) return@runCatching
-                val outcome = pushToTargetsForSource(
+                val outcome = historyWrites.push(
                     profileId = profileId,
                     items = items,
                     trackerHistorySync = trackerHistorySync,
@@ -1135,7 +893,7 @@ object WatchedRepository {
         accountScopeSnapshot().launch {
             runCatching {
                 if (items.isEmpty()) return@runCatching
-                deleteFromTargetsForSource(
+                historyWrites.delete(
                     profileId = profileId,
                     items = items,
                     source = source,
@@ -1218,7 +976,7 @@ object WatchedRepository {
                             refresh = {
                                 adapter.pull(
                                     profileId = currentProfileId,
-                                    pageSize = watchedItemsPageSize,
+                                    pageSize = HistoryPageSize,
                                 )
                             },
                             onFailure = { error ->
@@ -1326,75 +1084,6 @@ object WatchedRepository {
         if (changed) persist()
     }
 
-    private suspend fun pushToTargetsForSource(
-        profileId: Int,
-        items: Collection<WatchedItem>,
-        trackerHistorySync: WatchedTrackerHistorySync,
-        source: WatchProgressSource,
-    ): WatchedPushOutcome {
-        val (serverItems, items) = items.partition(ServerWatched::isServerItem)
-        if (trackerHistorySync == WatchedTrackerHistorySync.Mirror) ServerWatched.apply(serverItems, played = true)
-        if (items.isEmpty()) return WatchedPushOutcome(nuvioSyncSucceeded = true)
-        var nuvioSyncSucceeded = false
-        val succeededTrackerProviderIds = linkedSetOf<TrackingProviderId>()
-        if (source.providerId == null) {
-            try {
-                syncAdapter.push(profileId = profileId, items = items)
-                nuvioSyncSucceeded = true
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                log.e(error) { "Failed to push watched items to Nuvio Sync" }
-            }
-        }
-
-        if (trackerHistorySync == WatchedTrackerHistorySync.Mirror) {
-            TrackingProviderRegistry.connectedWatchedProviders().forEach { provider ->
-                try {
-                    provider.push(profileId = profileId, items = items)
-                    succeededTrackerProviderIds += provider.providerId
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Throwable) {
-                    log.e(error) { "Failed to push watched items to ${provider.providerId.storageId}" }
-                }
-            }
-        }
-        return WatchedPushOutcome(
-            nuvioSyncSucceeded = nuvioSyncSucceeded,
-            succeededTrackerProviderIds = succeededTrackerProviderIds,
-        )
-    }
-
-    private suspend fun deleteFromTargetsForSource(
-        profileId: Int,
-        items: Collection<WatchedItem>,
-        source: WatchProgressSource,
-    ) {
-        val (serverItems, items) = items.partition(ServerWatched::isServerItem)
-        ServerWatched.apply(serverItems, played = false)
-        if (items.isEmpty()) return
-        if (source.providerId == null) {
-            try {
-                syncAdapter.delete(profileId = profileId, items = items)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                log.e(error) { "Failed to delete watched items from Nuvio Sync" }
-            }
-        }
-
-        TrackingProviderRegistry.connectedWatchedProviders().forEach { provider ->
-            try {
-                provider.delete(profileId = profileId, items = items)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                log.e(error) { "Failed to delete watched items from ${provider.providerId.storageId}" }
-            }
-        }
-    }
-
     private fun accountScopeSnapshot(): CoroutineScope =
         synchronized(accountScopeLock) {
             accountScope
@@ -1404,11 +1093,3 @@ object WatchedRepository {
         TrackingProviderRegistry.connectedWatchedProviders()
             .mapTo(linkedSetOf()) { provider -> provider.providerId }
 }
-
-internal fun effectiveWatchedSource(
-    requestedSource: WatchProgressSource,
-    connectedProviderIds: Set<TrackingProviderId>,
-): WatchProgressSource = effectiveWatchProgressSource(
-    requestedSource = requestedSource,
-    isProviderAuthenticated = { providerId -> providerId in connectedProviderIds },
-)

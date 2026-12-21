@@ -530,11 +530,13 @@ object TraktProgressRepository {
         if (!TraktAuthRepository.isAuthenticated.value) return
         val normalizedEntry = entry.normalizedCompletion()
         putOptimisticProgress(normalizedEntry)
-        if (normalizedEntry.isCompleted && normalizedEntry.seasonNumber != null && normalizedEntry.episodeNumber != null) {
+        val season = normalizedEntry.seasonNumber
+        val episode = normalizedEntry.episodeNumber
+        if (normalizedEntry.isCompleted && season != null && episode != null) {
             optimisticallyAddWatchedEpisode(
                 contentId = normalizedEntry.parentMetaId,
-                season = normalizedEntry.seasonNumber,
-                episode = normalizedEntry.episodeNumber,
+                season = season,
+                episode = episode,
             )
         }
         publishProgressState()

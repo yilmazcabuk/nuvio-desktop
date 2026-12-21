@@ -43,3 +43,9 @@ enum class LibrarySourceMode {
     SIMKL,
     MDBLIST,
 }
+
+data class LibrarySection(
+    val type: String,
+    val displayTitle: String,
+    val items: List<LibraryItem>,
+)
