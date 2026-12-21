@@ -84,9 +84,9 @@ class NuvioProfileApiTest {
 
     @Test
     fun nativeProfileCatalogsUsePublicStorageWithoutSupabaseMembership() {
-        val avatar = Json.decodeFromString<AvatarCatalogItem>(
+        val avatar = Json.decodeFromString<AvatarRecord>(
             """{"id":"sky-ember","display_name":"Ember","storage_path":"sky/ember.png","category":"Sky"}""",
-        )
+        ).toDomain()
         assertEquals("http://localhost:8080/v1/storage/avatars/sky/ember.png", server.avatarStorageUrl(avatar.storagePath))
         val legacy = server.copy(discoveryVersion = 1, apiVersion = null, publishableKey = "key")
         assertEquals(

@@ -5,7 +5,6 @@ import com.nuvio.app.core.network.ServerConfiguration
 import com.nuvio.app.core.network.ServerConfigurationRepository
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 
 @Serializable
 data class ProfilePushPayload(
@@ -18,19 +17,6 @@ data class ProfilePushPayload(
     @SerialName("avatar_url") val avatarUrl: String? = null,
     @SerialName("profile_background_id") val profileBackgroundId: String? = null,
     @SerialName("profile_background_url") val profileBackgroundUrl: String? = null,
-)
-
-@Serializable
-data class AvatarCatalogItem(
-    val id: String,
-    @SerialName("display_name") val displayName: String = "",
-    @SerialName("storage_path") val storagePath: String = "",
-    val category: String = "character",
-    @SerialName("sort_order") val sortOrder: Int = 0,
-    @SerialName("is_active") val isActive: Boolean = true,
-    @SerialName("bg_color") val bgColor: String? = null,
-    @Transient val localImageUrl: String? = null,
-    @Transient val memberOnly: Boolean = false,
 )
 
 fun parseHexColor(hex: String): Color {

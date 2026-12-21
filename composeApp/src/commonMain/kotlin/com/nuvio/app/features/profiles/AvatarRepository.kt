@@ -5,46 +5,67 @@ import com.nuvio.app.core.network.NuvioApi
 import com.nuvio.app.core.network.ServerConfiguration
 import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.network.SupabaseProvider
-import com.nuvio.app.features.membership.CosmeticEntitlement
 import com.nuvio.app.features.membership.MemberAccessRepository
 import com.nuvio.app.features.membership.MemberAssetStorage
+import com.nuvio.app.features.profiles.application.AvatarAssets
+import com.nuvio.app.features.profiles.application.AvatarSnapshot
+import com.nuvio.app.features.profiles.application.LoadAvatars
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
 import io.github.jan.supabase.storage.storage
-import kotlinx.coroutines.CancellationException
+import kotlin.time.Duration
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.TimeMark
-import kotlin.time.TimeSource
 
 private const val MemberAvatarBucket = "membership-profile-avatars"
-private val AvatarCatalogRefreshInterval = 15.minutes
 
 @Serializable
 private data class StoredAvatarCatalogPayload(
-    val items: List<AvatarCatalogItem> = emptyList(),
-    val memberItems: List<MemberAvatarCatalogItem> = emptyList(),
+    val items: List<AvatarRecord> = emptyList(),
+    val memberItems: List<MemberAvatarRecord> = emptyList(),
     val storageRoot: String? = null,
 )
 
 @Serializable
-private data class MemberAvatarCatalogItem(
+internal data class AvatarRecord(
+    val id: String,
+    @SerialName("display_name") val displayName: String = "",
+    @SerialName("storage_path") val storagePath: String = "",
+    val category: String = "character",
+    @SerialName("sort_order") val sortOrder: Int = 0,
+    @SerialName("is_active") val isActive: Boolean = true,
+    @SerialName("bg_color") val bgColor: String? = null,
+)
+
+internal fun AvatarRecord.toDomain() = AvatarCatalogItem(
+    id = id,
+    displayName = displayName,
+    storagePath = storagePath,
+    category = category,
+    sortOrder = sortOrder,
+    isActive = isActive,
+    bgColor = bgColor,
+)
+
+private fun AvatarCatalogItem.toWire() = AvatarRecord(
+    id = id,
+    displayName = displayName,
+    storagePath = storagePath,
+    category = category,
+    sortOrder = sortOrder,
+    isActive = isActive,
+    bgColor = bgColor,
+)
+
+@Serializable
+private data class MemberAvatarRecord(
     val id: String,
     @SerialName("display_name") val displayName: String,
     @SerialName("storage_path") val storagePath: String,
@@ -54,240 +75,105 @@ private data class MemberAvatarCatalogItem(
     @SerialName("asset_version") val assetVersion: Int,
 )
 
-internal fun availableAvatarCatalog(
-    standardCatalog: List<AvatarCatalogItem>,
-    memberCatalog: List<AvatarCatalogItem>,
-    hasMemberAccess: Boolean,
-): List<AvatarCatalogItem> = standardCatalog + if (hasMemberAccess) memberCatalog else emptyList()
+private fun MemberAvatarRecord.toDomain() = MemberAvatarCatalogItem(
+    id = id,
+    displayName = displayName,
+    storagePath = storagePath,
+    category = category,
+    sortOrder = sortOrder,
+    bgColor = bgColor,
+    assetVersion = assetVersion,
+)
+
+private fun MemberAvatarCatalogItem.toWire() = MemberAvatarRecord(
+    id = id,
+    displayName = displayName,
+    storagePath = storagePath,
+    category = category,
+    sortOrder = sortOrder,
+    bgColor = bgColor,
+    assetVersion = assetVersion,
+)
 
 object AvatarRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val log = Logger.withTag("AvatarRepository")
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-    private val _avatars = MutableStateFlow<List<AvatarCatalogItem>>(emptyList())
-    val avatars: StateFlow<List<AvatarCatalogItem>> = _avatars.asStateFlow()
+    private val assets = object : AvatarAssets {
+        override fun root(server: ServerConfiguration) = server.storageRootUrl
+        override fun publicUrl(server: ServerConfiguration, path: String) = server.avatarStorageUrl(path)
+        override suspend fun signedUrl(path: String, lifetime: Duration) =
+            SupabaseProvider.client.storage[MemberAvatarBucket].createSignedUrl(path, lifetime)
 
-    private var standardCatalog = emptyList<AvatarCatalogItem>()
-    private var memberCatalog = emptyList<AvatarCatalogItem>()
-    private var memberCatalogMetadata = emptyList<MemberAvatarCatalogItem>()
-    private var standardLoaded = false
-    private var catalogRoot: String? = null
-    private var accessObserverStarted = false
-    private var standardFetchInFlight: ServerConfiguration? = null
-    private var memberFetchInFlight = false
-    private var hasMemberAccess = false
-    private var lastStandardRefresh: TimeMark? = null
-    private var lastMemberRefresh: TimeMark? = null
-
-    suspend fun shareableImageUrl(profile: NuvioProfile): String? {
-        val server = ServerConfigurationRepository.active.value
-        normalizedAvatarUrl(profile.avatarUrl)?.let { url -> return url.takeIf { it.startsWith(server.storageRootUrl) } }
-        val avatar = profile.avatarId?.let { id -> avatars.value.firstOrNull { it.id == id } } ?: return null
-        if (!avatar.memberOnly) return avatar.storagePath.takeIf { it.isNotBlank() }?.let(server::avatarStorageUrl)
-        if (server.isNuvioApi) return null
-        return try {
-            SupabaseProvider.client.storage[MemberAvatarBucket].createSignedUrl(avatar.storagePath, 1.days)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            log.w(error) { "Unable to share supporter avatar ${avatar.id}" }
-            null
+        override fun loadCatalog(): AvatarSnapshot? {
+            val payload = AvatarStorage.loadPayload().orEmpty().trim()
+            if (payload.isEmpty()) return null
+            val stored = runCatching {
+                json.decodeFromString<StoredAvatarCatalogPayload>(payload)
+            }.getOrNull() ?: return null
+            return AvatarSnapshot(
+                stored.items.map(AvatarRecord::toDomain),
+                stored.memberItems.map(MemberAvatarRecord::toDomain),
+                stored.storageRoot,
+            )
         }
-    }
 
-    suspend fun fetchAvatars() {
-        hydrateFromCacheIfNeeded()
-        ensureMemberAccessObserver()
-        if (standardLoaded && standardCatalog.isNotEmpty()) {
-            publishCatalog()
-            return
+        override fun saveCatalog(snapshot: AvatarSnapshot) {
+            val stored = StoredAvatarCatalogPayload(
+                items = snapshot.items.map(AvatarCatalogItem::toWire),
+                memberItems = snapshot.memberItems.map(MemberAvatarCatalogItem::toWire),
+                storageRoot = snapshot.storageRoot,
+            )
+            AvatarStorage.savePayload(json.encodeToString(stored))
         }
-        fetchStandardCatalog()
-    }
 
-    suspend fun refreshAvatars(force: Boolean = false) {
-        hydrateFromCacheIfNeeded()
-        ensureMemberAccessObserver()
-        if (force || isRefreshDue(lastStandardRefresh)) {
-            fetchStandardCatalog()
-        }
-        if (hasMemberAccess && (force || isRefreshDue(lastMemberRefresh))) {
-            fetchMemberCatalog()
-        }
-    }
-
-    private fun isRefreshDue(lastRefresh: TimeMark?): Boolean =
-        lastRefresh == null || lastRefresh.elapsedNow() >= AvatarCatalogRefreshInterval
-
-    private fun hydrateFromCacheIfNeeded() {
-        val server = ServerConfigurationRepository.active.value
-        if (catalogRoot == server.storageRootUrl) return
-        catalogRoot = server.storageRootUrl
-        standardLoaded = false
-        standardCatalog = emptyList()
-        memberCatalog = emptyList()
-        memberCatalogMetadata = emptyList()
-        lastStandardRefresh = null
-        lastMemberRefresh = null
-        publishCatalog()
-
-        val payload = AvatarStorage.loadPayload().orEmpty().trim()
-        if (payload.isEmpty()) return
-
-        val stored = runCatching {
-            json.decodeFromString<StoredAvatarCatalogPayload>(payload)
-        }.getOrNull() ?: return
-        if (stored.storageRoot != catalogRoot && (stored.storageRoot != null || server.isNuvioApi)) return
-
-        standardCatalog = stored.items
-            .filter { it.isActive }
-            .sortedWith(compareBy({ it.category }, { it.sortOrder }))
-        memberCatalogMetadata = stored.memberItems
-        memberCatalog = memberCatalogMetadata
-            .mapNotNull(::loadCachedMemberAvatar)
-            .sortedWith(compareBy({ it.category }, { it.sortOrder }))
-        standardLoaded = standardCatalog.isNotEmpty()
-        publishCatalog()
-    }
-
-    private fun ensureMemberAccessObserver() {
-        if (accessObserverStarted) return
-        accessObserverStarted = true
-        MemberAccessRepository.ensureStarted()
-        hasMemberAccess = MemberAccessRepository.access.value.entitlements
-            .includes(CosmeticEntitlement.PROFILE_AVATARS)
-        publishCatalog()
-        if (hasMemberAccess) scope.launch { fetchMemberCatalog() }
-        scope.launch {
-            MemberAccessRepository.access.collectLatest { access ->
-                val nextAccess = access.entitlements.includes(CosmeticEntitlement.PROFILE_AVATARS)
-                if (nextAccess == hasMemberAccess) return@collectLatest
-                hasMemberAccess = nextAccess
-                if (nextAccess) {
-                    fetchMemberCatalog()
-                } else {
-                    publishCatalog()
-                }
-            }
-        }
-    }
-
-    private suspend fun fetchStandardCatalog() {
-        val server = ServerConfigurationRepository.active.value
-        if (standardFetchInFlight == server) return
-        standardFetchInFlight = server
-        try {
-            val items = if (server.isNuvioApi) {
-                json.decodeFromString<List<AvatarCatalogItem>>(
+        override suspend fun standardCatalog(server: ServerConfiguration): List<AvatarCatalogItem> {
+            val records = if (server.isNuvioApi) {
+                json.decodeFromString<List<AvatarRecord>>(
                     NuvioApi.request("GET", "/v1/avatars/catalog", authenticated = false, server = server),
                 )
             } else {
-                SupabaseProvider.client.postgrest.rpc("get_avatar_catalog").decodeList<AvatarCatalogItem>()
+                SupabaseProvider.client.postgrest.rpc("get_avatar_catalog").decodeList<AvatarRecord>()
             }
-            if (server != ServerConfigurationRepository.active.value) return
-            standardCatalog = items.filter { it.isActive }.sortedWith(
-                compareBy({ it.category }, { it.sortOrder }),
-            )
-            standardLoaded = true
-            lastStandardRefresh = TimeSource.Monotonic.markNow()
-            publishCatalog()
-            saveCachedCatalog()
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            log.e(error) { "Failed to fetch avatar catalog" }
-        } finally {
-            if (standardFetchInFlight == server) standardFetchInFlight = null
+            return records.map(AvatarRecord::toDomain)
         }
+
+        override suspend fun memberCatalog(): List<MemberAvatarCatalogItem> =
+            SupabaseProvider.client.postgrest.rpc("get_member_profile_avatar_catalog")
+                .decodeList<MemberAvatarRecord>().map(MemberAvatarRecord::toDomain)
+
+        override fun cachedAvatar(item: MemberAvatarCatalogItem) =
+            MemberAssetStorage.loadProfileAvatar(memberAvatarCacheKey(item))
+
+        override suspend fun download(item: MemberAvatarCatalogItem) =
+            SupabaseProvider.client.storage[MemberAvatarBucket].downloadAuthenticated(item.storagePath)
+
+        override fun saveAvatar(item: MemberAvatarCatalogItem, bytes: ByteArray) =
+            MemberAssetStorage.saveProfileAvatar(memberAvatarCacheKey(item), bytes)
     }
 
-    private suspend fun fetchMemberCatalog() {
-        val server = ServerConfigurationRepository.active.value
-        if (server.isNuvioApi || memberFetchInFlight) return
-        memberFetchInFlight = true
-        try {
-            val remote = SupabaseProvider.client.postgrest
-                .rpc("get_member_profile_avatar_catalog")
-                .decodeList<MemberAvatarCatalogItem>()
-            if (server != ServerConfigurationRepository.active.value) return
-            lastMemberRefresh = TimeSource.Monotonic.markNow()
-            memberCatalogMetadata = remote
-            saveCachedCatalog()
-            memberCatalog = coroutineScope {
-                remote.map { item ->
-                    async { loadMemberAvatar(item) }
-                }.awaitAll().filterNotNull()
-            }.sortedWith(compareBy({ it.category }, { it.sortOrder }))
-            publishCatalog()
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            log.w(error) { "Unable to load supporter avatar catalog" }
-        } finally {
-            memberFetchInFlight = false
-        }
-    }
+    private val loader: LoadAvatars = LoadAvatars(
+        scope = scope,
+        activeServer = { ServerConfigurationRepository.active.value },
+        observeMembership = {
+            MemberAccessRepository.ensureStarted()
+            MemberAccessRepository.access
+        },
+        assets = assets,
+        markNow = { TimeSource.Monotonic.markNow() },
+        report = { error, message -> log.w(error) { message } },
+    )
 
-    private suspend fun loadMemberAvatar(item: MemberAvatarCatalogItem): AvatarCatalogItem? {
-        if (ServerConfigurationRepository.active.value.isNuvioApi) return null
-        return try {
-            val cacheKey = memberAvatarCacheKey(item)
-            val localImageUrl = MemberAssetStorage.loadProfileAvatar(cacheKey)
-                ?: SupabaseProvider.client.storage[MemberAvatarBucket]
-                    .downloadAuthenticated(item.storagePath)
-                    .let { bytes -> MemberAssetStorage.saveProfileAvatar(cacheKey, bytes) }
-                ?: return null
-            item.toAvatarCatalogItem(localImageUrl)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            log.w(error) { "Unable to load supporter avatar ${item.id}" }
-            null
-        }
-    }
-
-    private fun loadCachedMemberAvatar(item: MemberAvatarCatalogItem): AvatarCatalogItem? {
-        val localImageUrl = MemberAssetStorage.loadProfileAvatar(memberAvatarCacheKey(item)) ?: return null
-        return item.toAvatarCatalogItem(localImageUrl)
-    }
+    val avatars = loader.avatars
+    suspend fun shareableImageUrl(profile: NuvioProfile) = loader.shareableImageUrl(profile)
+    suspend fun fetchAvatars() = loader.fetchAvatars()
+    suspend fun refreshAvatars(force: Boolean = false) = loader.refreshAvatars(force)
 
     private fun memberAvatarCacheKey(item: MemberAvatarCatalogItem): String {
         val extension = item.storagePath.substringAfterLast('.', "img")
             .takeIf { it.length in 2..5 && it.all(Char::isLetterOrDigit) }
             ?: "img"
         return "${item.id}-v${item.assetVersion}.$extension"
-    }
-
-    private fun MemberAvatarCatalogItem.toAvatarCatalogItem(localImageUrl: String): AvatarCatalogItem =
-        AvatarCatalogItem(
-            id = id,
-            displayName = displayName,
-            storagePath = storagePath,
-            category = category,
-            sortOrder = sortOrder,
-            bgColor = bgColor,
-            localImageUrl = localImageUrl,
-            memberOnly = true,
-        )
-
-    private fun saveCachedCatalog() {
-        AvatarStorage.savePayload(
-            json.encodeToString(
-                StoredAvatarCatalogPayload(
-                    items = standardCatalog,
-                    memberItems = memberCatalogMetadata,
-                    storageRoot = catalogRoot,
-                ),
-            ),
-        )
-    }
-
-    private fun publishCatalog() {
-        _avatars.value = availableAvatarCatalog(
-            standardCatalog = standardCatalog,
-            memberCatalog = memberCatalog,
-            hasMemberAccess = hasMemberAccess && !ServerConfigurationRepository.active.value.isNuvioApi,
-        )
     }
 }
