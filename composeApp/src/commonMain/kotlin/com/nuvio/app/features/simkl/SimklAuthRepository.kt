@@ -14,7 +14,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -332,45 +331,23 @@ object SimklAuthRepository : TrackingAuthProvider {
         userCode: String,
         generation: Long,
     ) {
-        val intervalSeconds = storedState.pendingPinIntervalSeconds?.coerceAtLeast(1) ?: 5
-        while (isCurrentPinAuthorization(userCode, generation)) {
-            if (isSimklPinAuthorizationExpired(
-                    expiresAtEpochMs = storedState.pendingPinExpiresAtEpochMs,
-                    nowEpochMs = SimklPlatformClock.nowEpochMs(),
-                )
-            ) {
-                expirePinAuthorization()
-                return
+        val result = pollSimklPin(
+            intervalSeconds = storedState.pendingPinIntervalSeconds,
+            isCurrent = { isCurrentPinAuthorization(userCode, generation) },
+            expiresAt = { storedState.pendingPinExpiresAtEpochMs },
+            now = SimklPlatformClock::nowEpochMs,
+            poll = { pollPinAuthorizationOnce(userCode) },
+            onPending = { publish(isLoading = false, error = null) },
+        )
+        when (result) {
+            is SimklPinPollResult.Authorized -> completePinAuthorization(result.accessToken, generation)
+            SimklPinPollResult.Gone -> expirePinAuthorization()
+            SimklPinPollResult.Failed -> {
+                clearPendingAuthorization()
+                persistMetadata()
+                publish(isLoading = false, error = SimklAuthError.TOKEN_EXCHANGE_FAILED)
             }
-
-            delay(intervalSeconds * 1_000L)
-            if (!isCurrentPinAuthorization(userCode, generation)) return
-            if (isSimklPinAuthorizationExpired(
-                    expiresAtEpochMs = storedState.pendingPinExpiresAtEpochMs,
-                    nowEpochMs = SimklPlatformClock.nowEpochMs(),
-                )
-            ) {
-                expirePinAuthorization()
-                return
-            }
-
-            when (val result = pollPinAuthorizationOnce(userCode)) {
-                is SimklPinPollResult.Authorized -> {
-                    completePinAuthorization(result.accessToken, generation)
-                    return
-                }
-                SimklPinPollResult.Pending -> publish(isLoading = false, error = null)
-                SimklPinPollResult.Gone -> {
-                    expirePinAuthorization()
-                    return
-                }
-                SimklPinPollResult.Failed -> {
-                    clearPendingAuthorization()
-                    persistMetadata()
-                    publish(isLoading = false, error = SimklAuthError.TOKEN_EXCHANGE_FAILED)
-                    return
-                }
-            }
+            SimklPinPollResult.Pending, null -> Unit
         }
     }
 

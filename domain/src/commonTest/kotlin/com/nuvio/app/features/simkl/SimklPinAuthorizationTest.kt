@@ -7,10 +7,22 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+private data class PinResponse(
+    override val result: String? = null,
+    val message: String? = null,
+    override val deviceCode: String? = null,
+    override val userCode: String? = null,
+    override val verificationUri: String? = null,
+    override val verificationUrl: String? = null,
+    override val expiresIn: Long? = null,
+    override val interval: Int? = null,
+    override val accessToken: String? = null,
+) : SimklPinFields
+
 class SimklPinAuthorizationTest {
     @Test
     fun `pin initialization uses documented code url interval and expiry`() {
-        val pending = SimklPinResponse(
+        val pending = PinResponse(
             result = "OK",
             deviceCode = "DEVICE_CODE",
             userCode = "ABCDE",
@@ -28,7 +40,7 @@ class SimklPinAuthorizationTest {
 
     @Test
     fun `pin initialization accepts the legacy verification url alias`() {
-        val pending = SimklPinResponse(
+        val pending = PinResponse(
             result = "OK",
             userCode = "FGHIJ",
             verificationUrl = "https://simkl.com/pin",
@@ -41,9 +53,9 @@ class SimklPinAuthorizationTest {
 
     @Test
     fun `invalid pin initialization responses are rejected`() {
-        assertNull(SimklPinResponse(result = "KO").toPendingAuthorization(0L))
+        assertNull(PinResponse(result = "KO").toPendingAuthorization(0L))
         assertNull(
-            SimklPinResponse(
+            PinResponse(
                 result = "OK",
                 userCode = "ABCDE",
             ).toPendingAuthorization(0L),
@@ -52,7 +64,7 @@ class SimklPinAuthorizationTest {
 
     @Test
     fun `pin polling follows documented response shapes`() {
-        val authorized = SimklPinResponse(
+        val authorized = PinResponse(
             result = "OK",
             accessToken = "token",
         ).toPollResult()
@@ -60,17 +72,17 @@ class SimklPinAuthorizationTest {
         assertEquals("token", assertIs<SimklPinPollResult.Authorized>(authorized).accessToken)
         assertEquals(
             SimklPinPollResult.Pending,
-            SimklPinResponse(result = "KO", message = "Authorization pending").toPollResult(),
+            PinResponse(result = "KO", message = "Authorization pending").toPollResult(),
         )
         assertEquals(
             SimklPinPollResult.Failed,
-            SimklPinResponse(result = "OK").toPollResult(),
+            PinResponse(result = "OK").toPollResult(),
         )
     }
 
     @Test
     fun `fresh code response stops polling the original code`() {
-        val result = SimklPinResponse(
+        val result = PinResponse(
             result = "OK",
             deviceCode = "DEVICE_CODE",
             userCode = "KLMNO",
