@@ -39,6 +39,42 @@ On Windows PowerShell:
 .\gradlew.bat :composeApp:run
 ```
 
+### Connect to a self-hosted server
+
+On the sign-in screen, open the server menu and enter the server URL, including
+`http://` for a local development server. Review the backend address before
+connecting. Discovery v1 uses Supabase. Discovery v2 selects the native Nuvio
+API when the server advertises `api_version` as `v1`. It needs no publishable key.
+
+For local development, start `nuvio-api` and add this line to the ignored
+`local.properties` in the repository root.
+
+```properties
+NUVIO_DESKTOP_SERVER_URL=http://localhost:8080
+```
+
+Run `:composeApp:run` as above. The first run reads `/.well-known/nuvio` and
+requires the advertised backend URL to match the configured loopback URL.
+Gradle uses a separate profile for this server. Remove the setting to return
+to the regular desktop profile. Packaged builds ignore this development setting.
+
+Native servers support email and device login, profiles, add-ons, plugins,
+library, watch history, playback progress, settings and watch parties. Collections,
+calendar data, media server connections and provider credentials stay on the device.
+
+To test the connection from PowerShell, run the following from the repository
+root with local signups enabled. This test creates a temporary local account
+and deletes it when finished.
+
+```powershell
+$env:NUVIO_LOCAL_API_TEST = "1"
+try {
+    .\gradlew.bat :composeApp:desktopTest --tests "*LocalNuvioApiTest" --rerun
+} finally {
+    Remove-Item Env:NUVIO_LOCAL_API_TEST
+}
+```
+
 ### Package the app
 
 Build a release package for the current host:
