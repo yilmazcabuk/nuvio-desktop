@@ -9,6 +9,7 @@ import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.features.streams.StreamAutoPlaySource
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.onEach
@@ -21,6 +22,11 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+
+/** Exercise the real search selection rules while keeping indexer requests under test control. */
+private fun mockSearchClient() = mockk<NewznabClient>().also { client ->
+    every { client.byId(any(), any(), any()) } answers { callOriginal() }
+}
 
 /** TMDB answers for a search; each test sets what it needs. */
 private class FakeMetadata(
@@ -83,7 +89,7 @@ class BuiltInUsenetServiceTest {
         val hydra = UsenetIndexer(id = "hydra", name = "Hydra", apiUrl = "https://hydra.test/api", fetchResultsLimit = 0)
         val direct = UsenetIndexer(id = "direct", name = "Direct", apiUrl = "https://direct.test/api", fetchResultsLimit = 100)
         val config = UsenetSourceConfiguration(enabled = true, maxResults = 1, providers = listOf(provider), indexers = listOf(hydra, direct))
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities()
         for (indexer in config.indexers) {
             coEvery { client.search(indexer, any(), any(), config.indexerResults(indexer)) } returns listOf(
@@ -101,7 +107,7 @@ class BuiltInUsenetServiceTest {
         val config = UsenetSourceConfiguration(enabled = true,
             providers = listOf(UsenetProvider(name = "News", host = "news.test", username = "user", password = "pass")),
             indexers = listOf(good, bad))
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         val metadata = FakeMetadata()
         coEvery { client.capabilities(good) } returns NewznabCapabilities()
         coEvery { client.capabilities(bad) } throws IllegalStateException("secret-api-key")
@@ -137,7 +143,7 @@ class BuiltInUsenetServiceTest {
         val first = UsenetIndexer(id = "a", name = "A", apiUrl = "https://a.test/api", priority = 1)
         val backup = UsenetIndexer(id = "c", name = "C", apiUrl = "https://c.test/api", priority = 2)
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(first, backup))
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities()
         coEvery { client.search(first, any(), any(), any()) } returns listOf(release(first, "Movie.2020.1080p-GRP"))
         coEvery { client.search(backup, any(), any(), any()) } returns
@@ -153,7 +159,7 @@ class BuiltInUsenetServiceTest {
     @Test fun `a whole Blu-ray carries its label, and every result its size`() = runTest {
         val indexer = UsenetIndexer(id = "a", name = "A", apiUrl = "https://a.test/api")
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(indexer))
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities()
         coEvery { client.search(indexer, any(), any(), any()) } returns listOf(
             UsenetRelease("Movie.2019.COMPLETE.UHD.BLURAY-GRP", "https://a.test/nzb/1", size = 60L shl 30, indexerId = "a", indexerName = "A"),
@@ -171,7 +177,7 @@ class BuiltInUsenetServiceTest {
     @Test fun `a release that failed for good goes last, labelled, and stays selectable`() = runTest {
         val indexer = UsenetIndexer(id = "a", name = "A", apiUrl = "https://a.test/api")
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(indexer))
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities()
         coEvery { client.search(indexer, any(), any(), any()) } returns
             listOf(release(indexer, "Movie.2020.2160p-GRP"), release(indexer, "Movie.2020.1080p-GRP"))
@@ -188,7 +194,7 @@ class BuiltInUsenetServiceTest {
     @Test fun `a release that played recently is listed first, labelled, when chosen`() = runTest {
         val indexer = UsenetIndexer(id = "a", name = "A", apiUrl = "https://a.test/api")
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(indexer), availableFirst = true)
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities()
         coEvery { client.search(indexer, any(), any(), any()) } returns
             listOf(release(indexer, "Movie.2020.2160p-GRP"), release(indexer, "Movie.2020.720p-GRP"))
@@ -208,7 +214,7 @@ class BuiltInUsenetServiceTest {
         val indexer = UsenetIndexer(id = "a", name = "A", apiUrl = "https://a.test/api")
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(indexer),
             maxSizeGb = 5, showReleaseNames = false)
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities()
         coEvery { client.search(indexer, any(), any(), any()) } returns listOf(
             UsenetRelease("Show.S01.1080p-GRP", "https://a.test/nzb/pack", size = 9L shl 30, indexerId = "a", indexerName = "A"))
@@ -224,7 +230,7 @@ class BuiltInUsenetServiceTest {
     @Test fun `a pack of several seasons shares its size among all their episodes`() = runTest {
         val indexer = UsenetIndexer(id = "a", name = "A", apiUrl = "https://a.test/api")
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(indexer), showReleaseNames = false)
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities()
         coEvery { client.search(indexer, any(), any(), any()) } returns listOf(
             UsenetRelease("Show.S01-S03.1080p-GRP", "https://a.test/nzb/pack", size = 34L shl 30, indexerId = "a", indexerName = "A"))
@@ -238,7 +244,7 @@ class BuiltInUsenetServiceTest {
     @Test fun `result names carry the resolution`() = runTest {
         val indexer = UsenetIndexer(id = "a", name = "A", apiUrl = "https://a.test/api")
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(indexer))
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities()
         coEvery { client.search(indexer, any(), any(), any()) } returns
             listOf(release(indexer, "Movie.2020.2160p-GRP"), release(indexer, "Movie.2020.720p-GRP"), release(indexer, "Movie.2020-GRP"))
@@ -251,7 +257,7 @@ class BuiltInUsenetServiceTest {
         val fast = UsenetIndexer(id = "a", name = "A", apiUrl = "https://a.test/api")
         val slow = UsenetIndexer(id = "b", name = "B", apiUrl = "https://b.test/api")
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(fast, slow))
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         var slowDelay = 2_000L
         coEvery { client.capabilities(any()) } returns NewznabCapabilities()
         coEvery { client.search(fast, any(), any(), any()) } returns listOf(release(fast, "Movie.2020.1080p-A"))
@@ -271,7 +277,7 @@ class BuiltInUsenetServiceTest {
     @Test fun `a slow season lookup never holds the list back`() = runTest {
         val indexer = UsenetIndexer(id = "a", name = "A", apiUrl = "https://a.test/api")
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(indexer), maxSizeGb = 5)
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities()
         coEvery { client.search(indexer, any(), any(), any()) } returns listOf(
             UsenetRelease("Show.S01.1080p-GRP", "https://a.test/nzb/pack", size = 9L shl 30, indexerId = "a", indexerName = "A"),
@@ -291,7 +297,7 @@ class BuiltInUsenetServiceTest {
     @Test fun `the list is arranged again when the episode count comes`() = runTest {
         val indexer = UsenetIndexer(id = "a", name = "A", apiUrl = "https://a.test/api")
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(indexer), maxSizeGb = 5)
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities()
         coEvery { client.search(indexer, any(), any(), any()) } returns listOf(
             UsenetRelease("Show.S01.1080p-GRP", "https://a.test/nzb/pack", size = 9L shl 30, indexerId = "a", indexerName = "A"),
@@ -309,7 +315,7 @@ class BuiltInUsenetServiceTest {
     @Test fun `results show their release name unless turned off`() = runTest {
         val indexer = UsenetIndexer(id = "a", name = "A", apiUrl = "https://a.test/api")
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(indexer))
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities()
         coEvery { client.search(indexer, any(), any(), any()) } returns listOf(
             UsenetRelease("Movie.2020.1080p-GRP", "https://a.test/nzb/1", size = 2L shl 30, indexerId = indexer.id, indexerName = indexer.name))
@@ -326,7 +332,7 @@ class BuiltInUsenetServiceTest {
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(indexer),
             ranking = StreamRankingSettings(StreamRankingPreset.BEST_QUALITY))
         val title = "The.Movie.2026.2160p.UHD.BluRay.REMUX.DV.HDR10Plus.HEVC.TrueHD.Atmos.7.1-FraMeSToR"
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities()
         coEvery { client.search(indexer, any(), any(), any()) } returns listOf(UsenetRelease(title, "https://a.test/nzb/1",
             size = 60L shl 30, publishedAt = System.currentTimeMillis() - 3 * 86_400_000L - 60_000, indexerId = "a", indexerName = "A"))
@@ -346,7 +352,7 @@ class BuiltInUsenetServiceTest {
         val indexer = UsenetIndexer(id = "a", name = "A", apiUrl = "https://a.test/api")
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(indexer),
             showReleaseNames = false)
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities()
         coEvery { client.search(indexer, any(), any(), any()) } returns listOf(
             UsenetRelease("Show.S01E02.1080p-GRP", "https://a.test/nzb/episode", size = 2L shl 30, indexerId = "a", indexerName = "A"),
@@ -365,7 +371,7 @@ class BuiltInUsenetServiceTest {
         val backup = UsenetIndexer(id = "c", name = "C", apiUrl = "https://c.test/api", priority = 2)
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(backup, first, shared),
             indexerFallback = true)
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities()
         coEvery { client.search(first, any(), any(), any()) } returns listOf(release(first))
         coEvery { client.search(shared, any(), any(), any()) } returns emptyList()
@@ -388,7 +394,7 @@ class BuiltInUsenetServiceTest {
         val ids = UsenetIndexer(id = "ids", name = "Ids", apiUrl = "https://ids.test/api")
         val titles = UsenetIndexer(id = "titles", name = "Titles", apiUrl = "https://titles.test/api")
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(titles, ids))
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(ids) } returns NewznabCapabilities()
         coEvery { client.capabilities(titles) } returns NewznabCapabilities(movieParams = setOf("q"))
         coEvery { client.search(ids, any(), any(), any()) } returns listOf(release(ids))
@@ -401,7 +407,7 @@ class BuiltInUsenetServiceTest {
     @Test fun `tvdb id is looked up for indexers that only search tv by tvdb`() = runTest {
         val tvdbOnly = UsenetIndexer(id = "tvdb", name = "Tvdb", apiUrl = "https://tvdb.test/api")
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(tvdbOnly))
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(tvdbOnly) } returns NewznabCapabilities(tvParams = setOf("tvdbid", "season", "ep"))
         coEvery { client.search(tvdbOnly, any(), any(), any()) } returns listOf(release(tvdbOnly, "Show.S01E02.1080p"))
         val metadata = FakeMetadata(title = { UsenetTitleMetadata(tmdbId = "1399", tvdbId = "121361") })
@@ -413,7 +419,7 @@ class BuiltInUsenetServiceTest {
     @Test fun `an indexer that needs ids or a title TMDB did not give fails visibly`() = runTest {
         val tvdbOnly = UsenetIndexer(id = "tvdb", name = "Tvdb", apiUrl = "https://tvdb.test/api")
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(tvdbOnly))
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(tvdbOnly) } returns NewznabCapabilities(tvParams = setOf("q", "tvdbid", "season", "ep"))
         // TMDB answered nothing usable, as without an API key.
         val results = BuiltInUsenetService(client, FakeMetadata(title = { UsenetTitleMetadata() }))
@@ -424,7 +430,7 @@ class BuiltInUsenetServiceTest {
     }
 
     @Test fun `disabled configuration never contacts indexers`() = runTest {
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         val service = BuiltInUsenetService(client, FakeMetadata())
         assertTrue(service.search(UsenetSourceConfiguration(), "movie", "tt123", null, null).toList().isEmpty())
         coVerify(exactly = 0) { client.capabilities(any()) }
@@ -433,7 +439,7 @@ class BuiltInUsenetServiceTest {
     @Test fun `an empty id search is asked again by title`() = runTest {
         val indexer = UsenetIndexer(id = "a", name = "A", apiUrl = "https://a.test/api")
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(indexer))
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities(movieParams = setOf("imdbid", "q"))
         coEvery { client.search(indexer, match { it.imdbId != null }, any(), any()) } returns emptyList()
         coEvery { client.search(indexer, match { it.imdbId == null }, any(), any()) } returns listOf(release(indexer, "The.Movie.2020.1080p"))
@@ -454,7 +460,7 @@ class BuiltInUsenetServiceTest {
     @Test fun `the original title is searched when the id and the title find nothing`() = runTest {
         val indexer = UsenetIndexer(id = "a", name = "A", apiUrl = "https://a.test/api")
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(indexer))
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities(movieParams = setOf("imdbid", "q"))
         coEvery { client.search(indexer, any(), any(), any()) } returns emptyList()
         coEvery { client.search(indexer, match { it.title == "La casa de papel" }, any(), any()) } returns
@@ -478,7 +484,7 @@ class BuiltInUsenetServiceTest {
     @Test fun `a movie's id results named after another film are dropped unless its names are unknown`() = runTest {
         val indexer = UsenetIndexer(id = "a", name = "A", apiUrl = "https://a.test/api")
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(indexer))
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities(movieParams = setOf("imdbid", "q"))
         coEvery { client.search(indexer, match { it.imdbId != null }, any(), any()) } returns listOf(
             release(indexer, "The.Lord.of.the.Rings.The.Two.Towers.2002.1080p"), release(indexer, "The.Ring.2002.1080p"))
@@ -500,7 +506,7 @@ class BuiltInUsenetServiceTest {
     @Test fun `a movie's release is its own binge group, so reusing the group opens it again`() = runTest {
         val indexer = UsenetIndexer(id = "a", name = "A", apiUrl = "https://a.test/api")
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(indexer))
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities()
         coEvery { client.search(indexer, any(), any(), any()) } returns listOf(
             release(indexer, "Movie.2020.2160p.WEB-DL-GRP"), release(indexer, "Movie.2020.1080p.BluRay-OTHER"))
@@ -518,7 +524,7 @@ class BuiltInUsenetServiceTest {
     private val animeIndexer = UsenetIndexer(id = "geek", name = "Geek", apiUrl = "https://geek.test/api")
     private val animeConfig = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(animeIndexer))
 
-    private fun animeClient(title: String): NewznabClient = mockk<NewznabClient>().also { client ->
+    private fun animeClient(title: String): NewznabClient = mockSearchClient().also { client ->
         coEvery { client.capabilities(any()) } returns NewznabCapabilities()
         coEvery { client.search(animeIndexer, any(), any(), any()) } returns listOf(
             UsenetRelease(title, "https://geek.test/nzb/1", indexerId = animeIndexer.id))
@@ -596,7 +602,7 @@ class BuiltInUsenetServiceTest {
     }
 
     @Test fun `a catalog episode nothing maps is not searched with the catalog's own numbers`() = runTest {
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities()
         // The real client sends nothing for a request without an ID or a title.
         coEvery { client.search(animeIndexer, any(), any(), any()) } returns emptyList()
@@ -632,7 +638,7 @@ class BuiltInUsenetServiceTest {
     @Test fun `a series' results of another series of its name are dropped once its metadata comes`() = runTest {
         val indexer = UsenetIndexer(id = "a", name = "A", apiUrl = "https://a.test/api")
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(indexer))
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities()
         coEvery { client.search(indexer, any(), any(), any()) } returns listOf(release(indexer, "Suits.2018.S01E02.1080p.NF.WEB-DL-TSRG"),
             release(indexer, "Suits.S01E02.1080p.BluRay-GERUDO"), release(indexer, "Suits.S01E02.2011.1080p.WEB-DL-DBTV"))
@@ -649,7 +655,7 @@ class BuiltInUsenetServiceTest {
     @Test fun `a series' bare names posted once only its namesake's episode was out are dropped`() = runTest {
         val indexer = UsenetIndexer(id = "a", name = "A", apiUrl = "https://a.test/api")
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(indexer))
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities()
         fun posted(title: String, day: String) = release(indexer, title)
             .copy(publishedAt = java.time.LocalDate.parse(day).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli())
@@ -686,7 +692,7 @@ class BuiltInUsenetServiceTest {
     @Test fun `a series' list never waits for its metadata and is arranged again when it comes`() = runTest {
         val indexer = UsenetIndexer(id = "a", name = "A", apiUrl = "https://a.test/api")
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(indexer))
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities()
         coEvery { client.search(indexer, any(), any(), any()) } returns listOf(release(indexer, "Suits.2018.S01E02.1080p.NF.WEB-DL-TSRG"),
             release(indexer, "Suits.S01E02.1080p.BluRay-GERUDO"))
@@ -710,7 +716,7 @@ class BuiltInUsenetServiceTest {
     @Test fun `an id search that found only another series of its name is asked again by title`() = runTest {
         val indexer = UsenetIndexer(id = "a", name = "A", apiUrl = "https://a.test/api")
         val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(indexer))
-        val client = mockk<NewznabClient>()
+        val client = mockSearchClient()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities(tvParams = setOf("imdbid", "q", "season", "ep"))
         // The indexer filed the American series' release under the Korean one's id, and answers after TMDB.
         coEvery { client.search(indexer, match { it.imdbId != null }, any(), any()) } coAnswers {
