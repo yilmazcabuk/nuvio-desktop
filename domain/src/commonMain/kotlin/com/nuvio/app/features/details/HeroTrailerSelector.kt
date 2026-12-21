@@ -1,6 +1,6 @@
 package com.nuvio.app.features.details
 
-internal fun selectHeroTrailer(trailers: List<MetaTrailer>): MetaTrailer? =
+fun selectHeroTrailer(trailers: List<MetaTrailer>): MetaTrailer? =
     trailers
         .asSequence()
         .filter { it.url != null || it.isPlayableYouTubeTrailerCandidate() }
@@ -16,7 +16,7 @@ internal fun selectHeroTrailer(trailers: List<MetaTrailer>): MetaTrailer? =
             ),
         )
 
-internal fun MetaTrailer.youtubePlaybackUrl(): String =
+fun MetaTrailer.youtubePlaybackUrl(): String =
     key.takeIf { it.startsWith("http://") || it.startsWith("https://") }
         ?: "https://www.youtube.com/watch?v=$key"
 

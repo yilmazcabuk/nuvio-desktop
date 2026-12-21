@@ -15,7 +15,7 @@ class EpisodeRatingsAlignmentTest {
             external(2, 1, "2020-06-01", 8.5),
         )
 
-        val result = alignEpisodeRatings(videos, external)
+        val result = alignEpisodeRatings(videos, external, today = isoEpochDay("2026-01-01"))
 
         assertEquals(mapOf((1 to 1) to 7.0, (1 to 2) to 7.5, (1 to 3) to 8.0, (2 to 1) to 8.5), result)
     }
@@ -40,7 +40,7 @@ class EpisodeRatingsAlignmentTest {
             external(3, 2, "2021-01-08", 8.1),
         )
 
-        val result = alignEpisodeRatings(videos, external)
+        val result = alignEpisodeRatings(videos, external, today = isoEpochDay("2026-01-01"))
 
         assertEquals(
             mapOf(
@@ -66,7 +66,7 @@ class EpisodeRatingsAlignmentTest {
             external(2, 3, "2020-04-15", 9.2),
         )
 
-        val result = alignEpisodeRatings(videos, external)
+        val result = alignEpisodeRatings(videos, external, today = isoEpochDay("2026-01-01"))
 
         assertEquals(mapOf((1 to 1) to 9.0, (1 to 2) to 9.1, (1 to 3) to 9.2), result)
     }
@@ -81,7 +81,7 @@ class EpisodeRatingsAlignmentTest {
             external(2, 2, null, 7.3),
         )
 
-        val result = alignEpisodeRatings(videos, external)
+        val result = alignEpisodeRatings(videos, external, today = isoEpochDay("2026-01-01"))
 
         assertEquals(mapOf((1 to 1) to 7.0, (1 to 2) to 7.1, (1 to 3) to 7.2, (1 to 4) to 7.3), result)
     }
@@ -96,7 +96,7 @@ class EpisodeRatingsAlignmentTest {
             external(2, 2, null, 7.3),
         )
 
-        val result = alignEpisodeRatings(videos, external)
+        val result = alignEpisodeRatings(videos, external, today = isoEpochDay("2026-01-01"))
 
         assertEquals(mapOf((1 to 1) to 7.0, (1 to 2) to 7.1, (2 to 1) to 7.2, (2 to 2) to 7.3), result)
     }
@@ -132,7 +132,7 @@ class EpisodeRatingsAlignmentTest {
             external(2, 2, "2020-01-16", 7.3),
         )
 
-        val result = alignEpisodeRatings(videos, external)
+        val result = alignEpisodeRatings(videos, external, today = isoEpochDay("2026-01-01"))
 
         assertEquals(mapOf((1 to 1) to 7.0, (1 to 2) to 7.1, (1 to 3) to 7.2), result)
     }
@@ -146,7 +146,7 @@ class EpisodeRatingsAlignmentTest {
             external(2, 1, "2020-01-08", 7.5),
         )
 
-        val result = alignEpisodeRatings(videos, external)
+        val result = alignEpisodeRatings(videos, external, today = isoEpochDay("2026-01-01"))
 
         assertEquals(mapOf((0 to 1) to 6.5, (1 to 1) to 7.0, (1 to 2) to 7.5), result)
     }
@@ -155,7 +155,7 @@ class EpisodeRatingsAlignmentTest {
     fun `missing videos keep external numbering`() {
         val external = listOf(external(1, 1, "2020-01-01", 7.0), external(2, 1, "2020-06-01", 8.0))
 
-        assertEquals(mapOf((1 to 1) to 7.0, (2 to 1) to 8.0), alignEpisodeRatings(emptyList(), external))
+        assertEquals(mapOf((1 to 1) to 7.0, (2 to 1) to 8.0), alignEpisodeRatings(emptyList(), external, today = isoEpochDay("2026-01-01")))
     }
 
     private fun video(season: Int, episode: Int, released: String?) = AddonEpisodeAirDate(

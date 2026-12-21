@@ -2,15 +2,14 @@ package com.nuvio.app.features.details
 
 import com.nuvio.app.core.time.isoEpochDay
 import com.nuvio.app.core.time.parseIsoCalendarDate
-import com.nuvio.app.features.library.LibraryClock
 
-internal data class AddonEpisodeAirDate(
+data class AddonEpisodeAirDate(
     val season: Int?,
     val episode: Int?,
     val released: String?,
 )
 
-internal data class ExternalEpisodeRating(
+data class ExternalEpisodeRating(
     val season: Int,
     val episode: Int,
     val airDate: String?,
@@ -24,12 +23,10 @@ private data class DatedEpisode(
     val rating: Double? = null,
 )
 
-private const val MILLIS_PER_DAY = 86_400_000L
-
-internal fun alignEpisodeRatings(
+fun alignEpisodeRatings(
     addonEpisodes: List<AddonEpisodeAirDate>,
     externalEpisodes: List<ExternalEpisodeRating>,
-    today: Long = LibraryClock.nowEpochMs() / MILLIS_PER_DAY,
+    today: Long,
 ): Map<Pair<Int, Int>, Double> {
     val byNumber = externalEpisodes
         .mapNotNull { episode -> episode.rating?.let { (episode.season to episode.episode) to it } }

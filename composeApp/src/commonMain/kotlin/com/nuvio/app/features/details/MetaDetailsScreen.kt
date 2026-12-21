@@ -832,13 +832,14 @@ fun MetaDetailsScreen(
                 val resolveTrailer: (MetaTrailer) -> Unit = remember(meta.id, trailerPlaybackMode, uriHandler) {
                     { trailer ->
                         val youtubeUrl = trailer.youtubePlaybackUrl()
+                        val directUrl = trailer.url
                         when {
                             trailerPlaybackMode == TrailerPlaybackMode.EXTERNAL ||
-                                (trailer.url == null && !AppFeaturePolicy.youTubeTrailerPlaybackEnabled) ->
+                                (directUrl == null && !AppFeaturePolicy.youTubeTrailerPlaybackEnabled) ->
                                 runCatching { uriHandler.openUri(youtubeUrl) }
-                            trailer.url != null -> {
+                            directUrl != null -> {
                                 selectedTrailer = trailer
-                                trailerPlaybackSource = TrailerPlaybackSource(videoUrl = trailer.url)
+                                trailerPlaybackSource = TrailerPlaybackSource(videoUrl = directUrl)
                                 trailerErrorMessage = null
                                 trailerLoading = false
                                 trailerRequestToken += 1
