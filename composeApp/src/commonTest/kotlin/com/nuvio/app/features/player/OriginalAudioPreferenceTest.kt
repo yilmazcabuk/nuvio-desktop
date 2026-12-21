@@ -4,7 +4,7 @@ import androidx.compose.ui.Modifier
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsUiState
 import com.nuvio.app.features.tmdb.TmdbEnrichment
-import com.nuvio.app.features.tmdb.TmdbMetadataService
+import com.nuvio.app.features.tmdb.applyTmdbEnrichment
 import com.nuvio.app.features.tmdb.TmdbSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -465,7 +465,7 @@ class OriginalAudioPreferenceTest {
         AudioTrack(1, "2", "Original", originalLanguage),
     )
 
-    private fun enrichedMeta() = TmdbMetadataService.applyEnrichment(
+    private fun enrichedMeta() = applyTmdbEnrichment(
         meta = MetaDetails(id = "tt-original-audio-test", type = "movie", name = "Test movie"),
         enrichment = TmdbEnrichment(
             localizedTitle = null,
