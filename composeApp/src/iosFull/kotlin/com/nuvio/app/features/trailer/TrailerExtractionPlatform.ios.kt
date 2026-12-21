@@ -12,11 +12,7 @@ import io.ktor.client.statement.request
 import io.ktor.http.HttpMethod
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import platform.Foundation.NSURLComponents
 import platform.Foundation.NSURLQueryItem
 
@@ -83,12 +79,10 @@ internal object TrailerExtractionPlatform {
         bestVideo: StreamCandidate?,
         bestAudio: StreamCandidate?,
     ): TrailerPlaybackSource? = withContext(Dispatchers.Default) {
-        val bestManifestHeight = bestManifest?.height ?: -1
-        val bestCombinedIsManifest = bestManifest != null &&
-            (bestProgressive == null || bestManifestHeight > bestProgressive.height)
+        val bestCombinedIsManifest = preferTrailerManifest(bestManifest?.height, bestProgressive?.height)
 
         val combinedUrl = if (bestCombinedIsManifest) {
-            bestManifest.manifestUrl
+            bestManifest?.manifestUrl
         } else {
             bestProgressive?.url
         }
@@ -106,33 +100,13 @@ internal object TrailerExtractionPlatform {
         if (!url.contains("googlevideo.com")) return url
 
         val mnParam = getQueryParameter(url, "mn") ?: return url
-        val servers = mnParam.split(',').map { it.trim() }.filter { it.isNotBlank() }
+        val servers = trailerServers(mnParam)
         if (servers.size < 2) return url
 
         val host = getHost(url) ?: return url
-        val candidates = mutableListOf(url)
-
-        servers.forEachIndexed { index, server ->
-            val altHost = host
-                .replaceFirst(Regex("^rr\\d+---"), "rr${index + 1}---")
-                .replaceFirst(Regex("sn-[a-z0-9]+-[a-z0-9]+"), server)
-            if (altHost != host) {
-                candidates += url.replace(host, altHost)
-            }
-        }
-
-        if (candidates.size == 1) return candidates.first()
-
-        return coroutineScope {
-            val probes = candidates.map { candidate ->
-                async {
-                    if (isUrlReachable(candidate)) candidate else null
-                }
-            }
-            withTimeoutOrNull(2_000L) {
-                probes.awaitAll().firstOrNull { !it.isNullOrBlank() }
-            } ?: url
-        }
+        val candidates = trailerProbeUrls(url, host, servers)
+        if (candidates.size == 1) return url
+        return probeTrailerInOrder(candidates, 2_000L, ::isUrlReachable)
     }
 
     private suspend fun isUrlReachable(url: String): Boolean {

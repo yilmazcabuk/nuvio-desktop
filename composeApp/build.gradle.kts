@@ -1355,6 +1355,7 @@ kotlin {
             kotlin.srcDir(project.file(androidDistributionSourceDir))
             if (androidDistribution == "full") {
                 kotlin.srcDir(fullCommonSourceDir)
+                kotlin.srcDir("src/jvmFullMain/kotlin")
             }
 
             dependencies {
@@ -1401,6 +1402,7 @@ kotlin {
             kotlin.srcDir("src/jvmSharedMain/kotlin")
             kotlin.srcDir(fullPluginSourceDir)
             kotlin.srcDir(fullTrailerSourceDir)
+            kotlin.srcDir("src/jvmFullMain/kotlin")
             kotlin.srcDir(
                 if (isWindowsHost) {
                     "src/windowsDesktopMain/kotlin"

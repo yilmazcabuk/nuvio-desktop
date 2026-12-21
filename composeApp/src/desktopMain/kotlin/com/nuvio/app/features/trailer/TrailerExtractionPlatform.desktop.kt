@@ -1,18 +1,11 @@
 package com.nuvio.app.features.trailer
 
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Dns
-import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.NetworkInterface
@@ -101,34 +94,7 @@ internal object TrailerExtractionPlatform {
         headers: Map<String, String>,
         body: String?,
         timeoutMillis: Long,
-    ): TrailerRequestResponse = withContext(Dispatchers.IO) {
-        val requestBuilder = Request.Builder()
-            .url(url)
-            .headers(buildHeaders(headers))
-
-        when (method.uppercase()) {
-            "POST" -> requestBuilder.post((body ?: "").toRequestBody())
-            "PUT" -> requestBuilder.put((body ?: "").toRequestBody())
-            "DELETE" -> requestBuilder.delete()
-            else -> requestBuilder.get()
-        }
-
-        httpClient.newBuilder()
-            .connectTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
-            .readTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
-            .writeTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
-            .build()
-            .newCall(requestBuilder.build())
-            .execute().use { response ->
-                TrailerRequestResponse(
-                    ok = response.isSuccessful,
-                    status = response.code,
-                    statusText = response.message,
-                    url = response.request.url.toString(),
-                    body = response.body?.string().orEmpty(),
-                )
-            }
-    }
+    ): TrailerRequestResponse = httpClient.requestTrailer(url, method, headers, body, timeoutMillis)
 
     suspend fun buildPlaybackSource(
         bestManifest: ManifestCandidate?,
@@ -136,12 +102,11 @@ internal object TrailerExtractionPlatform {
         bestVideo: StreamCandidate?,
         bestAudio: StreamCandidate?,
     ): TrailerPlaybackSource? = withContext(Dispatchers.IO) {
-        val bestCombinedIsManifest = bestManifest != null &&
-            (bestProgressive == null || bestManifest.height > bestProgressive.height)
+        val bestCombinedIsManifest = preferTrailerManifest(bestManifest?.height, bestProgressive?.height)
         val preferManifestPlayback = bestManifest != null &&
             (bestVideo == null || (bestManifest.height >= bestVideo.height && !com.nuvio.app.isWindows))
         val combinedUrl = if (bestCombinedIsManifest) {
-            bestManifest.manifestUrl
+            bestManifest?.manifestUrl
         } else {
             bestProgressive?.url
         }
@@ -207,52 +172,16 @@ internal object TrailerExtractionPlatform {
             diagnostic("probe failed host=unknown reason=invalid_url")
             return null
         }
-        val servers = parsedUrl.queryParameter("mn")
-            ?.split(',')
-            ?.map { it.trim() }
-            ?.filter { it.isNotBlank() }
-            .orEmpty()
-        val host = parsedUrl.host
-        val candidates = buildList {
-            add(url)
-            servers.forEachIndexed { index, server ->
-                val alternateHost = host
-                    .replaceFirst(Regex("^rr\\d+---"), "rr${index + 1}---")
-                    .replaceFirst(Regex("sn-[a-z0-9]+-[a-z0-9]+"), server)
-                if (alternateHost != host) {
-                    add(parsedUrl.newBuilder().host(alternateHost).build().toString())
-                }
-            }
+        val servers = trailerServers(parsedUrl.queryParameter("mn"))
+        val candidates = trailerProbeUrls(url, parsedUrl.host, servers) { host ->
+            parsedUrl.newBuilder().host(host).build().toString()
         }.distinct()
-
-        if (candidates.size == 1) {
-            val selected = candidates.first().takeIf(::isUrlReachable)
-            diagnostic(
-                "probe ${if (selected != null) "ok" else "failed"} ${describeUrl(url)} candidates=1",
-            )
-            return selected
-        }
-
-        val result = CompletableDeferred<String>()
-        val probeScope = CoroutineScope(Dispatchers.IO)
-        candidates.forEach { candidate ->
-            probeScope.launch {
-                if (isUrlReachable(candidate)) {
-                    result.complete(candidate)
-                }
-            }
-        }
-
-        return try {
-            val selected = withTimeoutOrNull(4_000L) { result.await() }
-            diagnostic(
-                "probe ${if (selected != null) "ok" else "failed"} ${describeUrl(url)} candidates=${candidates.size}" +
-                    selected?.let { " selectedHost=${it.toHttpUrlOrNull()?.host ?: "unknown"}" }.orEmpty(),
-            )
-            selected
-        } finally {
-            probeScope.cancel()
-        }
+        val selected = firstReachableTrailer(candidates, 4_000L, ::isUrlReachable)
+        diagnostic(
+            "probe ${if (selected != null) "ok" else "failed"} ${describeUrl(url)} candidates=${candidates.size}" +
+                selected?.let { " selectedHost=${it.toHttpUrlOrNull()?.host ?: "unknown"}" }.orEmpty(),
+        )
+        return selected
     }
 
     private fun isUrlReachable(url: String): Boolean = runCatching {
@@ -268,7 +197,7 @@ internal object TrailerExtractionPlatform {
         ranges.all { (rangeStart, rangeEnd) ->
             val request = Request.Builder()
                 .url(url)
-                .headers(buildHeaders(defaultHeaders))
+                .headers(trailerHeaders(defaultHeaders))
                 .header("Range", "bytes=$rangeStart-$rangeEnd")
                 .get()
                 .build()
@@ -286,16 +215,4 @@ internal object TrailerExtractionPlatform {
         }
     }.getOrDefault(false)
 
-    private fun buildHeaders(source: Map<String, String>): Headers {
-        val headers = Headers.Builder()
-        source.forEach { (name, value) ->
-            if (!name.equals("Accept-Encoding", ignoreCase = true)) {
-                headers.add(name, value)
-            }
-        }
-        if (source.keys.none { it.equals("User-Agent", ignoreCase = true) }) {
-            headers.add("User-Agent", defaultHeaders.getValue("user-agent"))
-        }
-        return headers.build()
-    }
 }
