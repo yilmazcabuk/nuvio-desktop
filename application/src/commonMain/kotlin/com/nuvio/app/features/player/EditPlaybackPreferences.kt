@@ -33,14 +33,14 @@ class EditPlaybackPreferences(private val store: PlaybackPreferenceStore) {
     fun subtitleDelay(videoId: String): Int = store.loadSubtitleDelayMs(videoId) ?: 0
 
     fun setSubtitleDelay(videoId: String, delayMs: Int): Int =
-        delayMs.coerceIn(SUBTITLE_DELAY_MIN_MS, SUBTITLE_DELAY_MAX_MS).also {
+        boundedSubtitleDelayMs(delayMs).also {
             store.saveSubtitleDelayMs(videoId, it)
         }
 
     fun audioDelay(outputKey: String): Int = store.loadAudioDelayMs(outputKey) ?: 0
 
     fun setAudioDelay(outputKey: String?, delayMs: Int): Int =
-        delayMs.coerceIn(AUDIO_DELAY_MIN_MS, AUDIO_DELAY_MAX_MS).also {
+        boundedAudioDelayMs(delayMs).also {
             if (outputKey != null) store.saveAudioDelayMs(outputKey, it)
         }
 

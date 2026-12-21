@@ -17,10 +17,6 @@ import kotlinx.serialization.json.buildJsonObject
 
 internal expect object PlayerSettingsStorage : PlayerSettingsPreferences
 
-internal enum class PlayerPreferencePlatform { ANDROID, IOS, DESKTOP }
-
-private enum class SyncMode { REPLACE, LOCAL, IMPORT_ONLY, CLEAR_ONLY }
-
 private class SettingType<T : Any>(
     val read: PlatformPreferences.(String) -> T?,
     val write: PlatformPreferences.(String, T) -> Unit,
@@ -60,17 +56,16 @@ internal open class PlayerSettingsPreferences(
     protected val store: PlatformPreferences = PlatformPreferences("nuvio_player_settings"),
 ) {
     private val desktop = platform == PlayerPreferencePlatform.DESKTOP
-    private val ios = platform == PlayerPreferencePlatform.IOS
     private val syncFields = mutableListOf<Setting<*>>()
 
     private inner class Setting<T : Any>(
         val key: String,
         val type: SettingType<T>,
-        val sync: SyncMode = SyncMode.REPLACE,
+        val sync: PlayerSettingSync = PlayerSettingSync.REPLACE,
         val supported: Boolean = true,
     ) {
         init {
-            if (sync != SyncMode.LOCAL) syncFields.add(this)
+            if (sync != PlayerSettingSync.LOCAL) syncFields.add(this)
         }
 
         val scopedKey: String get() = ProfileScopedKey.of(key)
@@ -91,14 +86,14 @@ internal open class PlayerSettingsPreferences(
 
     fun exportToSyncPayload(): JsonObject = buildJsonObject {
         for (field in syncFields) {
-            if (field.sync == SyncMode.REPLACE) field.encode()?.let { put(field.key, it) }
+            if (field.sync.export) field.encode()?.let { put(field.key, it) }
         }
     }
 
     fun replaceFromSyncPayload(payload: JsonObject) {
-        store.removeAll(syncFields.filter { it.sync != SyncMode.IMPORT_ONLY }.map { it.scopedKey })
+        store.removeAll(syncFields.filter { it.sync.clearBeforeRestore }.map { it.scopedKey })
         for (field in syncFields) {
-            if (field.sync != SyncMode.CLEAR_ONLY) field.restore(payload)
+            if (field.sync.restore) field.restore(payload)
         }
     }
 
@@ -107,16 +102,11 @@ internal open class PlayerSettingsPreferences(
     fun loadPendingExternalPlayback(): String? = store.getString(pendingExternalPlaybackKey)
     fun savePendingExternalPlayback(value: String?) = store.putString(pendingExternalPlaybackKey, value)
 
-    // Older desktop clients cleared these settings during replacement without syncing them.
-    private val bufferSync = if (desktop) SyncMode.CLEAR_ONLY else SyncMode.LOCAL
-    private val externalAppSync = if (desktop) SyncMode.LOCAL else SyncMode.REPLACE
-    private val libassStyleSync = if (desktop) SyncMode.REPLACE else SyncMode.LOCAL
-
-    private val playbackBrightness = Setting("playback_brightness", decimal, SyncMode.LOCAL)
+    private val playbackBrightness = Setting("playback_brightness", decimal, PlayerSettingSync.LOCAL)
     fun loadPlaybackBrightness(): Float? = playbackBrightness.load()
     fun savePlaybackBrightness(level: Float) = playbackBrightness.save(level)
 
-    private val useLegacyPlayerLayout = Setting("use_legacy_player_layout", boolean, SyncMode.LOCAL)
+    private val useLegacyPlayerLayout = Setting("use_legacy_player_layout", boolean, PlayerSettingSync.LOCAL)
     fun loadUseLegacyPlayerLayout(): Boolean? = useLegacyPlayerLayout.load()
     fun saveUseLegacyPlayerLayout(enabled: Boolean) = useLegacyPlayerLayout.save(enabled)
 
@@ -153,7 +143,7 @@ internal open class PlayerSettingsPreferences(
     fun saveTouchGesturesEnabled(enabled: Boolean) = touchGesturesEnabled.save(enabled)
 
     private val externalPlayerEnabled =
-        Setting(if (desktop) "desktop_external_player_enabled" else "external_player_enabled", boolean, externalAppSync)
+        Setting(if (desktop) "desktop_external_player_enabled" else "external_player_enabled", boolean, platform.externalAppSync)
     fun loadExternalPlayerEnabled(): Boolean? = externalPlayerEnabled.load()
     fun saveExternalPlayerEnabled(enabled: Boolean) = externalPlayerEnabled.save(enabled)
 
@@ -162,16 +152,16 @@ internal open class PlayerSettingsPreferences(
     fun saveExternalPlayerForwardSubtitles(enabled: Boolean) = externalPlayerForwardSubtitles.save(enabled)
 
     private val externalPlayerSendSkipSegments =
-        Setting("external_player_send_skip_segments", boolean, if (ios) SyncMode.CLEAR_ONLY else SyncMode.REPLACE)
+        Setting("external_player_send_skip_segments", boolean, platform.externalSkipSegmentsSync)
     fun loadExternalPlayerSendSkipSegments(): Boolean? = externalPlayerSendSkipSegments.load()
     fun saveExternalPlayerSendSkipSegments(enabled: Boolean) = externalPlayerSendSkipSegments.save(enabled)
 
     private val externalPlayerId =
-        Setting(if (desktop) "desktop_external_player_id" else "external_player_id", optionalText, externalAppSync)
+        Setting(if (desktop) "desktop_external_player_id" else "external_player_id", optionalText, platform.externalAppSync)
     fun loadExternalPlayerId(): String? = externalPlayerId.load()
     fun saveExternalPlayerId(playerId: String?) = externalPlayerId.save(playerId)
 
-    private val customPlayerPath = Setting("desktop_custom_player_path", optionalText, SyncMode.LOCAL)
+    private val customPlayerPath = Setting("desktop_custom_player_path", optionalText, PlayerSettingSync.LOCAL)
     fun loadCustomPlayerPath(): String? = customPlayerPath.load()
     fun saveCustomPlayerPath(path: String?) = customPlayerPath.save(path)
 
@@ -245,7 +235,7 @@ internal open class PlayerSettingsPreferences(
     fun saveSubtitleShowOnlyPreferredLanguages(enabled: Boolean) = subtitleShowOnlyPreferredLanguages.save(enabled)
 
     private val addonSubtitleStartupMode =
-        Setting("addon_subtitle_startup_mode", text, if (desktop) SyncMode.REPLACE else SyncMode.LOCAL)
+        Setting("addon_subtitle_startup_mode", text, platform.desktopSubtitleSync)
     fun loadAddonSubtitleStartupMode(): String? = addonSubtitleStartupMode.load()
     fun saveAddonSubtitleStartupMode(mode: String) = addonSubtitleStartupMode.save(mode)
 
@@ -345,54 +335,48 @@ internal open class PlayerSettingsPreferences(
     fun loadTunnelingEnabled(): Boolean? = tunnelingEnabled.load()
     fun saveTunnelingEnabled(enabled: Boolean) = tunnelingEnabled.save(enabled)
 
-    private val exoNativeMemoryEnabled = Setting("exo_native_memory_enabled", boolean, bufferSync)
+    private val exoNativeMemoryEnabled = Setting("exo_native_memory_enabled", boolean, platform.bufferSync)
     fun loadExoNativeMemoryEnabled(): Boolean? = exoNativeMemoryEnabled.load()
     fun saveExoNativeMemoryEnabled(enabled: Boolean) = exoNativeMemoryEnabled.save(enabled)
 
-    private val vodCacheEnabled = Setting("vod_cache_enabled", boolean, bufferSync)
+    private val vodCacheEnabled = Setting("vod_cache_enabled", boolean, platform.bufferSync)
     fun loadVodCacheEnabled(): Boolean? = vodCacheEnabled.load()
     fun saveVodCacheEnabled(enabled: Boolean) = vodCacheEnabled.save(enabled)
 
-    private val vodCacheSizeMode = Setting("vod_cache_size_mode", text, bufferSync)
+    private val vodCacheSizeMode = Setting("vod_cache_size_mode", text, platform.bufferSync)
     fun loadVodCacheSizeMode(): String? = vodCacheSizeMode.load()
     fun saveVodCacheSizeMode(mode: String) = vodCacheSizeMode.save(mode)
 
-    private val vodCacheSizeMb = Setting("vod_cache_size_mb", integer, bufferSync)
+    private val vodCacheSizeMb = Setting("vod_cache_size_mb", integer, platform.bufferSync)
     fun loadVodCacheSizeMb(): Int? = vodCacheSizeMb.load()
-    fun saveVodCacheSizeMb(sizeMb: Int) = vodCacheSizeMb.save(
-        if (platform == PlayerPreferencePlatform.ANDROID) {
-            sizeMb.coerceIn(VodCacheSizing.MIN_SIZE_MB, VodCacheSizing.MAX_SIZE_MB)
-        } else {
-            sizeMb
-        },
-    )
+    fun saveVodCacheSizeMb(sizeMb: Int) = vodCacheSizeMb.save(platform.vodCacheSizeMb(sizeMb))
 
-    private val bufferEngineEnabled = Setting("buffer_engine_enabled", boolean, bufferSync)
+    private val bufferEngineEnabled = Setting("buffer_engine_enabled", boolean, platform.bufferSync)
     fun loadBufferEngineEnabled(): Boolean? = bufferEngineEnabled.load()
     fun saveBufferEngineEnabled(enabled: Boolean) = bufferEngineEnabled.save(enabled)
 
-    private val minBufferMs = Setting("min_buffer_ms", integer, bufferSync)
+    private val minBufferMs = Setting("min_buffer_ms", integer, platform.bufferSync)
     fun loadMinBufferMs(): Int? = minBufferMs.load()
     fun saveMinBufferMs(value: Int) = minBufferMs.save(value)
 
-    private val maxBufferMs = Setting("max_buffer_ms", integer, bufferSync)
+    private val maxBufferMs = Setting("max_buffer_ms", integer, platform.bufferSync)
     fun loadMaxBufferMs(): Int? = maxBufferMs.load()
     fun saveMaxBufferMs(value: Int) = maxBufferMs.save(value)
 
-    private val bufferForPlaybackMs = Setting("buffer_for_playback_ms", integer, bufferSync)
+    private val bufferForPlaybackMs = Setting("buffer_for_playback_ms", integer, platform.bufferSync)
     fun loadBufferForPlaybackMs(): Int? = bufferForPlaybackMs.load()
     fun saveBufferForPlaybackMs(value: Int) = bufferForPlaybackMs.save(value)
 
     private val bufferForPlaybackAfterRebufferMs =
-        Setting("buffer_for_playback_after_rebuffer_ms", integer, bufferSync)
+        Setting("buffer_for_playback_after_rebuffer_ms", integer, platform.bufferSync)
     fun loadBufferForPlaybackAfterRebufferMs(): Int? = bufferForPlaybackAfterRebufferMs.load()
     fun saveBufferForPlaybackAfterRebufferMs(value: Int) = bufferForPlaybackAfterRebufferMs.save(value)
 
-    private val backBufferDurationMs = Setting("back_buffer_duration_ms", integer, bufferSync)
+    private val backBufferDurationMs = Setting("back_buffer_duration_ms", integer, platform.bufferSync)
     fun loadBackBufferDurationMs(): Int? = backBufferDurationMs.load()
     fun saveBackBufferDurationMs(value: Int) = backBufferDurationMs.save(value)
 
-    private val targetBufferSizeMb = Setting("target_buffer_size_mb", integer, bufferSync)
+    private val targetBufferSizeMb = Setting("target_buffer_size_mb", integer, platform.bufferSync)
     fun loadTargetBufferSizeMb(): Int? = targetBufferSizeMb.load()
     fun saveTargetBufferSizeMb(value: Int) = targetBufferSizeMb.save(value)
 
@@ -444,12 +428,12 @@ internal open class PlayerSettingsPreferences(
     fun loadAnimeSkipClientId(): String? = animeSkipClientId.load()
     fun saveAnimeSkipClientId(clientId: String) = animeSkipClientId.save(clientId)
 
-    private val introDbApiKey = Setting("introdb_api_key", text, SyncMode.IMPORT_ONLY)
+    private val introDbApiKey = Setting("introdb_api_key", text, PlayerSettingSync.IMPORT_ONLY)
     fun loadIntroDbApiKey(): String? = introDbApiKey.load()
     fun saveIntroDbApiKey(apiKey: String) = introDbApiKey.save(apiKey)
 
     private val introSubmitEnabled =
-        Setting("intro_submit_enabled", boolean, if (ios) SyncMode.LOCAL else SyncMode.IMPORT_ONLY)
+        Setting("intro_submit_enabled", boolean, platform.introSubmitSync)
     fun loadIntroSubmitEnabled(): Boolean? = introSubmitEnabled.load()
     fun saveIntroSubmitEnabled(enabled: Boolean) = introSubmitEnabled.save(enabled)
 
@@ -497,19 +481,21 @@ internal open class PlayerSettingsPreferences(
     fun loadStillWatchingEpisodeThreshold(): Int? = stillWatchingEpisodeThreshold.load()
     fun saveStillWatchingEpisodeThreshold(threshold: Int) = stillWatchingEpisodeThreshold.save(threshold)
 
-    private val useLibass = Setting("use_libass", boolean, supported = !ios)
+    private val useLibass = Setting("use_libass", boolean, supported = platform.supportsLibassSettings)
     fun loadUseLibass(): Boolean? = useLibass.load()
     fun saveUseLibass(enabled: Boolean) = useLibass.save(enabled)
 
-    private val libassRenderType = Setting("libass_render_type", text, supported = !ios)
+    private val libassRenderType = Setting("libass_render_type", text, supported = platform.supportsLibassSettings)
     fun loadLibassRenderType(): String? = libassRenderType.load()
     fun saveLibassRenderType(renderType: String) = libassRenderType.save(renderType)
 
-    private val libassRenderScale = Setting("libass_render_scale", text, libassStyleSync, supported = !ios)
+    private val libassRenderScale =
+        Setting("libass_render_scale", text, platform.desktopSubtitleSync, supported = platform.supportsLibassSettings)
     fun loadLibassRenderScale(): String? = libassRenderScale.load()
     fun saveLibassRenderScale(scale: String) = libassRenderScale.save(scale)
 
-    private val libassRenderMode = Setting("libass_render_mode", text, libassStyleSync, supported = !ios)
+    private val libassRenderMode =
+        Setting("libass_render_mode", text, platform.desktopSubtitleSync, supported = platform.supportsLibassSettings)
     fun loadLibassRenderMode(): String? = libassRenderMode.load()
     fun saveLibassRenderMode(mode: String) = libassRenderMode.save(mode)
 

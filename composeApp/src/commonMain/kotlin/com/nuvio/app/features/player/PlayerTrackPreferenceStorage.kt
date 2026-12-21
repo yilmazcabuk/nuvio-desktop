@@ -40,13 +40,7 @@ internal open class PlayerTrackPreferences(
             audioName = loadString(audioNameKey, id),
             audioTrackId = loadString(audioTrackIdKey, id),
         )
-        // Desktop requires a track identifier or label. Mobile also accepts a lone forced flag.
-        val empty = if (platform == PlayerPreferencePlatform.DESKTOP) {
-            PersistedPlayerTrackPreference(subtitleIsForced = preference.subtitleIsForced)
-        } else {
-            PersistedPlayerTrackPreference()
-        }
-        return preference.takeUnless { it == empty }
+        return platform.selectedTracks(preference)
     }
 
     fun save(contentId: String, preference: PersistedPlayerTrackPreference) {
@@ -81,7 +75,7 @@ internal open class PlayerTrackPreferences(
         val id = videoId.normalizedStorageId() ?: return
         store.putInt(
             scopedKey(subtitleDelayMsKey, id),
-            delayMs.coerceIn(SUBTITLE_DELAY_MIN_MS, SUBTITLE_DELAY_MAX_MS),
+            boundedSubtitleDelayMs(delayMs),
         )
     }
 
@@ -93,11 +87,8 @@ internal open class PlayerTrackPreferences(
     fun saveAudioDelayMs(audioOutputKey: String, delayMs: Int) {
         val id = audioOutputKey.normalizedStorageId() ?: return
         val key = scopedKey(audioDelayMsKey, id)
-        if (delayMs == 0 && platform != PlayerPreferencePlatform.DESKTOP) {
-            store.remove(key)
-        } else {
-            store.putInt(key, delayMs.coerceIn(AUDIO_DELAY_MIN_MS, AUDIO_DELAY_MAX_MS))
-        }
+        val value = platform.audioDelayPreference(delayMs)
+        if (value == null) store.remove(key) else store.putInt(key, value)
     }
 
     private fun loadString(field: String, contentId: String): String? =
