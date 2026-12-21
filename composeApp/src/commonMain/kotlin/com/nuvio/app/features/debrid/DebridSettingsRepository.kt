@@ -363,7 +363,7 @@ object DebridSettingsRepository {
     }
 
     private fun saveStreamPreferences() {
-        DebridSettingsStorage.saveStreamPreferences(json.encodeToString(streamPreferences.normalized()))
+        DebridSettingsStorage.saveStreamPreferences(json.encodeToString(DebridStreamPreferencesSerializer, streamPreferences.normalized()))
     }
 
     private inline fun <reified T : Enum<T>> enumValueOrDefault(value: String?, default: T): T =
@@ -372,7 +372,7 @@ object DebridSettingsRepository {
     private fun parseStreamPreferences(value: String?): DebridStreamPreferences? {
         if (value.isNullOrBlank()) return null
         return try {
-            json.decodeFromString<DebridStreamPreferences>(value).normalized()
+            json.decodeFromString(DebridStreamPreferencesSerializer, value).normalized()
         } catch (_: SerializationException) {
             null
         } catch (_: IllegalArgumentException) {
@@ -395,148 +395,3 @@ object DebridSettingsRepository {
         }
     }
 }
-
-internal fun DebridStreamPreferences.normalized(): DebridStreamPreferences =
-    copy(
-        maxResults = normalizeDebridStreamMaxResults(maxResults),
-        maxPerResolution = maxPerResolution.coerceIn(0, 100),
-        maxPerQuality = maxPerQuality.coerceIn(0, 100),
-        sizeMinGb = sizeMinGb.coerceIn(0, 100),
-        sizeMaxGb = sizeMaxGb.coerceIn(0, 100),
-        preferredResolutions = preferredResolutions.ifEmpty { DebridStreamResolution.defaultOrder },
-        requiredResolutions = requiredResolutions,
-        excludedResolutions = excludedResolutions,
-        preferredQualities = preferredQualities.ifEmpty { DebridStreamQuality.defaultOrder },
-        requiredQualities = requiredQualities,
-        excludedQualities = excludedQualities,
-        preferredVisualTags = preferredVisualTags.ifEmpty { DebridStreamVisualTag.defaultOrder },
-        requiredVisualTags = requiredVisualTags,
-        excludedVisualTags = excludedVisualTags,
-        preferredAudioTags = preferredAudioTags.ifEmpty { DebridStreamAudioTag.defaultOrder },
-        requiredAudioTags = requiredAudioTags,
-        excludedAudioTags = excludedAudioTags,
-        preferredAudioChannels = preferredAudioChannels.ifEmpty { DebridStreamAudioChannel.defaultOrder },
-        requiredAudioChannels = requiredAudioChannels,
-        excludedAudioChannels = excludedAudioChannels,
-        preferredEncodes = preferredEncodes.ifEmpty { DebridStreamEncode.defaultOrder },
-        requiredEncodes = requiredEncodes,
-        excludedEncodes = excludedEncodes,
-        preferredLanguages = preferredLanguages,
-        requiredLanguages = requiredLanguages,
-        excludedLanguages = excludedLanguages,
-        requiredReleaseGroups = requiredReleaseGroups.map { it.trim() }.filter { it.isNotBlank() }.distinct(),
-        excludedReleaseGroups = excludedReleaseGroups.map { it.trim() }.filter { it.isNotBlank() }.distinct(),
-        sortCriteria = sortCriteria,
-    )
-
-private fun legacyStreamPreferences(
-    maxResults: Int,
-    sortMode: DebridStreamSortMode,
-    minimumQuality: DebridStreamMinimumQuality,
-    dolbyVisionFilter: DebridStreamFeatureFilter,
-    hdrFilter: DebridStreamFeatureFilter,
-    codecFilter: DebridStreamCodecFilter,
-): DebridStreamPreferences =
-    DebridStreamPreferences(
-        maxResults = normalizeDebridStreamMaxResults(maxResults),
-        sortCriteria = sortCriteriaForLegacyMode(sortMode),
-        requiredResolutions = resolutionsForMinimumQuality(minimumQuality),
-    )
-        .applyDolbyVisionFilter(dolbyVisionFilter)
-        .applyHdrFilter(hdrFilter)
-        .applyCodecFilter(codecFilter)
-        .normalized()
-
-private fun DebridStreamPreferences.applyDolbyVisionFilter(
-    filter: DebridStreamFeatureFilter,
-): DebridStreamPreferences =
-    when (filter) {
-        DebridStreamFeatureFilter.ANY -> copy(
-            requiredVisualTags = requiredVisualTags - dolbyVisionTags.toSet(),
-            excludedVisualTags = excludedVisualTags - dolbyVisionTags.toSet(),
-        )
-        DebridStreamFeatureFilter.EXCLUDE -> copy(
-            requiredVisualTags = requiredVisualTags - dolbyVisionTags.toSet(),
-            excludedVisualTags = (excludedVisualTags + dolbyVisionTags).distinct(),
-        )
-        DebridStreamFeatureFilter.ONLY -> copy(
-            requiredVisualTags = (requiredVisualTags + dolbyVisionTags).distinct(),
-            excludedVisualTags = excludedVisualTags - dolbyVisionTags.toSet(),
-        )
-    }
-
-private fun DebridStreamPreferences.applyHdrFilter(
-    filter: DebridStreamFeatureFilter,
-): DebridStreamPreferences =
-    when (filter) {
-        DebridStreamFeatureFilter.ANY -> copy(
-            requiredVisualTags = requiredVisualTags - hdrTags.toSet(),
-            excludedVisualTags = excludedVisualTags - hdrTags.toSet(),
-        )
-        DebridStreamFeatureFilter.EXCLUDE -> copy(
-            requiredVisualTags = requiredVisualTags - hdrTags.toSet(),
-            excludedVisualTags = (excludedVisualTags + hdrTags).distinct(),
-        )
-        DebridStreamFeatureFilter.ONLY -> copy(
-            requiredVisualTags = (requiredVisualTags + hdrTags).distinct(),
-            excludedVisualTags = excludedVisualTags - hdrTags.toSet(),
-        )
-    }
-
-private fun DebridStreamPreferences.applyCodecFilter(
-    filter: DebridStreamCodecFilter,
-): DebridStreamPreferences =
-    copy(
-        requiredEncodes = when (filter) {
-            DebridStreamCodecFilter.ANY -> emptyList()
-            DebridStreamCodecFilter.H264 -> listOf(DebridStreamEncode.AVC)
-            DebridStreamCodecFilter.HEVC -> listOf(DebridStreamEncode.HEVC)
-            DebridStreamCodecFilter.AV1 -> listOf(DebridStreamEncode.AV1)
-        },
-    )
-
-private fun resolutionsForMinimumQuality(quality: DebridStreamMinimumQuality): List<DebridStreamResolution> =
-    DebridStreamResolution.defaultOrder.filter {
-        it.value >= quality.minResolution && it != DebridStreamResolution.UNKNOWN
-    }
-
-private fun sortCriteriaForLegacyMode(mode: DebridStreamSortMode): List<DebridStreamSortCriterion> =
-    when (mode) {
-        DebridStreamSortMode.DEFAULT -> DebridStreamSortCriterion.originalOrder
-        DebridStreamSortMode.QUALITY_DESC -> listOf(
-            DebridStreamSortCriterion(DebridStreamSortKey.RESOLUTION, DebridStreamSortDirection.DESC),
-            DebridStreamSortCriterion(DebridStreamSortKey.QUALITY, DebridStreamSortDirection.DESC),
-            DebridStreamSortCriterion(DebridStreamSortKey.SIZE, DebridStreamSortDirection.DESC),
-        )
-        DebridStreamSortMode.SIZE_DESC -> listOf(DebridStreamSortCriterion(DebridStreamSortKey.SIZE, DebridStreamSortDirection.DESC))
-        DebridStreamSortMode.SIZE_ASC -> listOf(DebridStreamSortCriterion(DebridStreamSortKey.SIZE, DebridStreamSortDirection.ASC))
-    }
-
-private fun legacyModeForSortCriteria(criteria: List<DebridStreamSortCriterion>): DebridStreamSortMode {
-    val normalized = criteria.map { it.key to it.direction }
-    val bestQuality = DebridStreamSortCriterion.defaultOrder.map { it.key to it.direction }
-    fun legacySignature(mode: DebridStreamSortMode) = sortCriteriaForLegacyMode(mode).map { it.key to it.direction }
-    return when {
-        normalized.isEmpty() -> DebridStreamSortMode.DEFAULT
-        normalized == bestQuality -> DebridStreamSortMode.QUALITY_DESC
-        normalized == legacySignature(DebridStreamSortMode.QUALITY_DESC) -> DebridStreamSortMode.QUALITY_DESC
-        normalized == legacySignature(DebridStreamSortMode.SIZE_DESC) -> DebridStreamSortMode.SIZE_DESC
-        normalized == legacySignature(DebridStreamSortMode.SIZE_ASC) -> DebridStreamSortMode.SIZE_ASC
-        else -> DebridStreamSortMode.DEFAULT
-    }
-}
-
-private val dolbyVisionTags = listOf(
-    DebridStreamVisualTag.DV,
-    DebridStreamVisualTag.DV_ONLY,
-    DebridStreamVisualTag.HDR_DV,
-)
-
-private val hdrTags = listOf(
-    DebridStreamVisualTag.HDR,
-    DebridStreamVisualTag.HDR10,
-    DebridStreamVisualTag.HDR10_PLUS,
-    DebridStreamVisualTag.HLG,
-    DebridStreamVisualTag.HDR_ONLY,
-    DebridStreamVisualTag.HDR_DV,
-)

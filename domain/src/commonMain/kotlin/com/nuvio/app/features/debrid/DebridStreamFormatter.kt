@@ -18,7 +18,7 @@ class DebridStreamFormatter(
     ): StreamItem = format(stream, settings, facts = null)
 
     /** [facts] are the ones computed while filtering; without them they are computed here. */
-    internal fun format(
+    fun format(
         stream: StreamItem,
         settings: DebridSettings,
         facts: DebridStreamFacts?,

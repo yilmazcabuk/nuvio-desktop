@@ -3,8 +3,6 @@ package com.nuvio.app.features.debrid
 import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.StreamDebridCacheState
 import com.nuvio.app.features.streams.StreamItem
-import kotlinx.atomicfu.locks.SynchronizedObject
-import kotlinx.atomicfu.locks.synchronized
 
 object DebridStreamPresentation {
     private val formatter = DebridStreamFormatter()
@@ -41,11 +39,11 @@ object DebridStreamPresentation {
     fun rendersBadges(stream: StreamItem, settings: DebridSettings): Boolean =
         settings.canResolvePlayableLinks && stream.isManagedDebridStream
 
-    internal fun applyPreferences(streams: List<StreamItem>, settings: DebridSettings): List<StreamItem> =
+    fun applyPreferences(streams: List<StreamItem>, settings: DebridSettings): List<StreamItem> =
         applyPreferencesWithFacts(streams, settings).map { it.first }
 
     /** Same as [applyPreferences], but keeps each stream's facts so callers don't recompute them. */
-    internal fun applyPreferencesWithFacts(
+    fun applyPreferencesWithFacts(
         streams: List<StreamItem>,
         settings: DebridSettings,
     ): List<Pair<StreamItem, DebridStreamFacts>> {
@@ -64,7 +62,7 @@ object DebridStreamPresentation {
         return applyLimits(orderedStreams, preferences)
     }
 
-    internal val StreamItem.isManagedDebridStream: Boolean
+    val StreamItem.isManagedDebridStream: Boolean
         get() {
             val status = debridCacheStatus
             return isAddonDebridCandidate && (isDirectDebridStream || (
@@ -164,9 +162,7 @@ object DebridStreamPresentation {
     }
 }
 
-internal object DebridStreamMetadata {
-    private val tokenRegexLock = SynchronizedObject()
-    private val tokenRegexCache = HashMap<String, Regex>()
+object DebridStreamMetadata {
     private val dolbyVisionRegex = Regex("(^|[^a-z0-9])(dv|dovi|dolby[ ._-]?vision)([^a-z0-9]|\$)")
     private val hdrRegex = Regex("(^|[^a-z0-9])(hdr|hdr10|hdr10plus|hdr10\\+|hlg)([^a-z0-9]|\$)")
     private val releaseGroupRegex = Regex("-([a-z0-9][a-z0-9._]{1,24})($|\\.)", RegexOption.IGNORE_CASE)
@@ -441,12 +437,13 @@ internal object DebridStreamMetadata {
 
     /** The receiver must already be lowercase: every caller builds its text with lowercase(). */
     private fun String.hasToken(token: String): Boolean {
-        val regex = synchronized(tokenRegexLock) {
-            tokenRegexCache.getOrPut(token) {
-                Regex("(^|[^a-z0-9])${Regex.escape(token.lowercase())}([^a-z0-9]|\$)")
-            }
+        fun Char?.isWord() = this != null && (this in 'a'..'z' || this in '0'..'9')
+        var start = indexOf(token)
+        while (start >= 0) {
+            if (!getOrNull(start - 1).isWord() && !getOrNull(start + token.length).isWord()) return true
+            start = indexOf(token, start + 1)
         }
-        return regex.containsMatchIn(this)
+        return false
     }
 
     private fun String.isDolbyVisionToken(): Boolean {
@@ -517,7 +514,7 @@ internal object DebridStreamMetadata {
     }
 }
 
-internal data class DebridStreamFacts(
+data class DebridStreamFacts(
     val resolution: DebridStreamResolution,
     val quality: DebridStreamQuality,
     val visualTags: List<DebridStreamVisualTag>,
