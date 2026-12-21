@@ -1,10 +1,11 @@
 package com.nuvio.app.features.mdblist
 
+import com.nuvio.app.features.tracking.TrackingExternalIds
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watched.watchedItemKeys
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 
-internal class MdbListProgressProjection(snapshot: MdbListSyncSnapshot) {
+class MdbListProgressProjection(snapshot: MdbListSyncSnapshot) {
     private val mediaIndex = MdbListMediaIndex(snapshot)
     private val droppedById = snapshot.dropped.flatMap { record ->
         mediaIndex.resolve(MdbListItemType.SHOW, record.ids).ids.aliases().map { it to record.season }
@@ -134,9 +135,17 @@ internal class MdbListProgressProjection(snapshot: MdbListSyncSnapshot) {
     }
 }
 
-internal val MdbListItemType.contentType: String
+val MdbListItemType.contentType: String
     get() = if (this == MdbListItemType.MOVIE) "movie" else "series"
 
-internal fun MdbListMedia.sourceUrl(type: MdbListItemType): String? =
+fun MdbListMedia.sourceUrl(type: MdbListItemType): String? =
     ids.mdblist?.takeIf { it.matches(Regex("[A-Za-z0-9_-]+")) }
         ?.let { "https://mdblist.com/${if (type == MdbListItemType.MOVIE) "movie" else "show"}/$it" }
+
+fun TrackingExternalIds.toMdbListIds(): MdbListIds? = MdbListIds(
+    imdb = imdb?.takeIf { it.matches(Regex("tt[0-9]+")) },
+    tmdb = tmdb?.takeIf { it > 0L },
+    tvdb = tvdb?.toLongOrNull()?.takeIf { it > 0L },
+    trakt = trakt?.takeIf { it > 0L },
+    mdblist = mdblist?.takeIf(String::isNotBlank)
+).takeIf { it.aliases().isNotEmpty() }

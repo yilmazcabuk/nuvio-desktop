@@ -3,17 +3,6 @@ package com.nuvio.app.features.mdblist
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-enum class MdbListAuthError {
-    MISSING_CLIENT_ID,
-    INVALID_RESPONSE,
-    INSUFFICIENT_SCOPE,
-    CODE_EXPIRED,
-    ACCESS_DENIED,
-    AUTHORIZATION_REVOKED
-}
-
-data class MdbListAuthScope(val profileId: Int, val generation: Long)
-
 @Serializable
 data class MdbListDeviceSession(
     val userCode: String,
@@ -63,8 +52,6 @@ sealed interface MdbListDevicePollResult {
     data object Expired : MdbListDevicePollResult
     data object Denied : MdbListDevicePollResult
 }
-
-class MdbListAuthException(val error: MdbListAuthError) : Exception(error.name)
 
 @Serializable
 internal data class MdbListStoredAuth(

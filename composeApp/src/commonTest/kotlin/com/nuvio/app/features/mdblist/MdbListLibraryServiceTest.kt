@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.Json
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -100,7 +99,7 @@ class MdbListLibraryServiceTest {
         service.refresh(TrackingRefreshIntent.USER_INITIATED)
         assertEquals(listOf("/lists/user", "/watchlist/items", "/lists/7/items", "/external/lists/user", "/lists/liked"), h.http.engine.requests.map { it.path })
         assertEquals("false", h.http.engine.requests.first().query["unified"])
-        val persisted = Json.decodeFromString<MdbListSyncSnapshot>(h.storage.profiles.getValue(1))
+        val persisted = MdbListSnapshotCodec.decode(h.storage.profiles.getValue(1))
         assertEquals(h.repository.currentSnapshot()!!.library, persisted.library)
         assertEquals(listOf("Shawshank"), service.items.first().map { it.name })
         assertEquals(2, service.tabs.first().size)
@@ -454,7 +453,7 @@ class MdbListLibraryServiceTest {
         h.repository.ensureLoaded()
         assertEquals(84L, h.repository.currentSnapshot()?.accountId)
         assertEquals(null, h.repository.currentSnapshot()?.library)
-        val old = Json.decodeFromString<MdbListSyncSnapshot>(h.storage.profiles.getValue(1))
+        val old = MdbListSnapshotCodec.decode(h.storage.profiles.getValue(1))
         assertEquals("v1", old.library!!.lists.single().updatedAt)
     }
 

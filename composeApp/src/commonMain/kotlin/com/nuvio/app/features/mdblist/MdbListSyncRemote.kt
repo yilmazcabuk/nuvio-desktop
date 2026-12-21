@@ -1,14 +1,5 @@
 package com.nuvio.app.features.mdblist
 
-interface MdbListSyncRemote {
-    suspend fun activities(): MdbListActivities
-    suspend fun watched(): List<MdbListWatchedRecord>
-    suspend fun journal(since: String): MdbListPage<MdbListJournalRecord>
-    suspend fun playback(): List<MdbListPlayback>
-    suspend fun dropped(): List<MdbListDroppedRecord>
-    suspend fun ratings(): List<MdbListRatingRecord>
-}
-
 class MdbListHttpSyncRemote(
     private val api: MdbListApiClient,
     private val scope: MdbListAuthScope

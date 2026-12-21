@@ -5,7 +5,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
-internal suspend fun <T> MdbListSyncRepository.write(
+suspend fun <T> MdbListSyncRepository.write(
     scope: MdbListAuthScope,
     buckets: Set<MdbListSyncBucket>,
     block: suspend (MdbListSyncSnapshot) -> Pair<MdbListSyncSnapshot, T>

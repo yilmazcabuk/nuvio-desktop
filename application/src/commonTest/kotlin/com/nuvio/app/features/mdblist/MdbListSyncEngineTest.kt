@@ -1,6 +1,6 @@
 package com.nuvio.app.features.mdblist
 
-import io.ktor.utils.io.errors.IOException
+import kotlin.test.assertFailsWith
 import kotlinx.coroutines.test.runTest
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -28,7 +28,7 @@ class MdbListSyncEngineTest {
         val previous = snapshot()
         val remote = Remote()
 
-        val result = MdbListSyncEngine(remote).synchronize(previous)
+        val result = MdbListSyncEngine(remote) { 0L }.synchronize(previous)
 
         assertEquals(listOf("activities"), remote.calls)
         assertSame(previous.watched, result.watched)
@@ -39,7 +39,7 @@ class MdbListSyncEngineTest {
     @Test
     fun `unrelated library activity never triggers a history or playback request`() = runTest {
         val remote = Remote().apply { activities = activities.copy(values = activities.values + ("watchlisted_at" to TIME)) }
-        MdbListSyncEngine(remote).synchronize(snapshot())
+        MdbListSyncEngine(remote) { 0L }.synchronize(snapshot())
         assertEquals(listOf("activities"), remote.calls)
     }
 
@@ -50,7 +50,7 @@ class MdbListSyncEngineTest {
             journal = MdbListPage(listOf(change(1, removed = true), change(2)))
         }
 
-        val result = MdbListSyncEngine(remote).synchronize(snapshot())
+        val result = MdbListSyncEngine(remote) { 0L }.synchronize(snapshot())
 
         assertEquals(listOf("activities", "journal:$TIME"), remote.calls)
         assertEquals(listOf(2L), result.watched.map { it.media.ids.tmdb })
@@ -62,7 +62,7 @@ class MdbListSyncEngineTest {
     fun `playback and dropped invalidations refresh only their own buckets`() = runTest {
         for ((key, expected) in listOf("paused_at" to "playback", "episode_paused_at" to "playback", "dropped_at" to "dropped")) {
             val remote = Remote().apply { activities = activities.copy(values = activities.values + (key to TIME)) }
-            val result = MdbListSyncEngine(remote).synchronize(snapshot())
+            val result = MdbListSyncEngine(remote) { 0L }.synchronize(snapshot())
             assertEquals(listOf("activities", expected), remote.calls)
             assertEquals(1, result.watched.size)
         }
@@ -72,7 +72,7 @@ class MdbListSyncEngineTest {
     fun `expired or future watermarks use complete snapshots without journal replay`() = runTest {
         for (watermark in listOf(null, "2026-08-01T00:00:00Z", "2026-09-07T00:00:00Z")) {
             val remote = Remote()
-            MdbListSyncEngine(remote).synchronize(snapshot().copy(watermark = watermark))
+            MdbListSyncEngine(remote) { 0L }.synchronize(snapshot().copy(watermark = watermark))
             assertEquals(listOf("activities", "watched", "playback", "dropped"), remote.calls)
         }
     }
@@ -84,7 +84,7 @@ class MdbListSyncEngineTest {
             journal = MdbListPage(emptyList(), requiresFullSync = true)
             watched = listOf(movie(2))
         }
-        val result = MdbListSyncEngine(remote).synchronize(snapshot())
+        val result = MdbListSyncEngine(remote) { 0L }.synchronize(snapshot())
         assertEquals(listOf("activities", "journal:$TIME", "watched"), remote.calls)
         assertEquals(listOf(2L), result.watched.map { it.media.ids.tmdb })
     }
@@ -94,7 +94,7 @@ class MdbListSyncEngineTest {
         val original = snapshot().copy(isInitialized = false)
         val remote = Remote().apply { watched = listOf(movie(2)); failPlayback = true }
 
-        expectMdbListFailure<IOException> { MdbListSyncEngine(remote).synchronize(original) }
+        assertFailsWith<IllegalStateException> { MdbListSyncEngine(remote) { 0L }.synchronize(original) }
 
         assertEquals(listOf(movie()), original.watched)
         assertEquals(TIME, original.watermark)
@@ -150,7 +150,7 @@ class MdbListSyncEngineTest {
         override suspend fun journal(since: String) = journal.also { calls += "journal:$since" }
         override suspend fun playback(): List<MdbListPlayback> {
             calls += "playback"
-            if (failPlayback) throw IOException("Offline")
+            if (failPlayback) error("Offline")
             return emptyList()
         }
         override suspend fun dropped() = emptyList<MdbListDroppedRecord>().also { calls += "dropped" }

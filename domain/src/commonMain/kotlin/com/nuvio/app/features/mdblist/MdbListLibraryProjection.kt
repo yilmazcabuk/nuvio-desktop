@@ -3,7 +3,7 @@ package com.nuvio.app.features.mdblist
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LibraryMembershipLookup
 
-internal class MdbListLibraryProjection(snapshot: MdbListLibrarySnapshot) {
+class MdbListLibraryProjection(snapshot: MdbListLibrarySnapshot) {
     val entries: List<LibraryItem>
     private val identities = mutableMapOf<Pair<MdbListItemType, String>, String>()
     private val entriesByIdentity: Map<String, LibraryItem>
@@ -62,10 +62,16 @@ internal class MdbListLibraryProjection(snapshot: MdbListLibrarySnapshot) {
     fun membership(id: String, type: String): Set<String> = memberships[mdbListLibraryType(type) to id].orEmpty()
 }
 
-internal fun MdbListLibrarySnapshot.savedMembershipLookup(): LibraryMembershipLookup {
+fun MdbListLibrarySnapshot.savedMembershipLookup(): LibraryMembershipLookup {
     val projection = MdbListLibraryProjection(visible())
     val savedListKeys = lists.mapTo(mutableSetOf(MDBLIST_WATCHLIST_KEY)) { it.key }
     return LibraryMembershipLookup { itemId, itemType ->
         projection.membership(itemId, itemType).any { it in savedListKeys }
     }
+}
+
+fun mdbListLibraryType(type: String): MdbListItemType? = when (type.lowercase()) {
+    "movie" -> MdbListItemType.MOVIE
+    "show", "series", "tv", "anime" -> MdbListItemType.SHOW
+    else -> null
 }

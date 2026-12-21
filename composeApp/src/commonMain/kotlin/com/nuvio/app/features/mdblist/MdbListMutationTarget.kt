@@ -1,6 +1,5 @@
 package com.nuvio.app.features.mdblist
 
-import com.nuvio.app.features.tracking.TrackingExternalIds
 import com.nuvio.app.features.tracking.TrackingMediaKind
 import com.nuvio.app.features.tracking.TrackingMediaReference
 import kotlinx.serialization.json.JsonObject
@@ -75,14 +74,6 @@ internal fun MdbListSyncSnapshot.mutationTarget(reference: TrackingMediaReferenc
         scrobbleCoordinatesResolved = episode?.usesTvdbSeasonMapping != true || known != null
     )
 }
-
-internal fun TrackingExternalIds.toMdbListIds(): MdbListIds? = MdbListIds(
-    imdb = imdb?.takeIf { it.matches(Regex("tt[0-9]+")) },
-    tmdb = tmdb?.takeIf { it > 0L },
-    tvdb = tvdb?.toLongOrNull()?.takeIf { it > 0L },
-    trakt = trakt?.takeIf { it > 0L },
-    mdblist = mdblist?.takeIf(String::isNotBlank)
-).takeIf { it.aliases().isNotEmpty() }
 
 internal fun MdbListIds.requestIds(): JsonObject = buildJsonObject {
     imdb?.let { put("imdb", it) }

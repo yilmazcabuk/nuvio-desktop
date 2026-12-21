@@ -1,6 +1,6 @@
 package com.nuvio.app.features.mdblist
 
-internal class MdbListMediaIndex(snapshot: MdbListSyncSnapshot) {
+class MdbListMediaIndex(snapshot: MdbListSyncSnapshot) {
     private val byAlias = mutableMapOf<Pair<Boolean, String>, MdbListMedia>()
 
     init {
@@ -21,7 +21,7 @@ internal class MdbListMediaIndex(snapshot: MdbListSyncSnapshot) {
             ?.let { it.copy(ids = it.ids.merged(ids)) } ?: MdbListMedia(ids)
 }
 
-internal fun MdbListSyncSnapshot.normalizeMedia(): MdbListSyncSnapshot {
+fun MdbListSyncSnapshot.normalizeMedia(): MdbListSyncSnapshot {
     val index = MdbListMediaIndex(this)
     return copy(
         watched = watched.map { it.copy(media = index.resolve(it.type, it.media.ids)) }

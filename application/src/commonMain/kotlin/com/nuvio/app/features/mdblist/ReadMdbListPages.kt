@@ -8,8 +8,6 @@ data class MdbListPage<T>(
     val requiresFullSync: Boolean = false
 )
 
-class MdbListDecodingException : Exception("MDBList returned an incomplete response")
-
 data class MdbListPagePosition(val cursor: String? = null, val offset: Int? = null)
 
 /** A journal requires cursor pagination and can invalidate all pages already received. */

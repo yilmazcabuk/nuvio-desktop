@@ -6,7 +6,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 
 internal const val MDBLIST_TEST_TIME = "2026-09-06T00:00:00Z"
 
@@ -70,7 +69,7 @@ internal class MdbListSyncTestHarness(coroutineScope: CoroutineScope) {
     ) { remote }
 
     fun seed(snapshot: MdbListSyncSnapshot = snapshot(), profileId: Int = 1) {
-        storage.profiles[profileId] = Json.encodeToString(snapshot)
+        storage.profiles[profileId] = MdbListSnapshotCodec.encode(snapshot)
     }
 
     fun snapshot(accountId: Long = 42) = MdbListSyncSnapshot(

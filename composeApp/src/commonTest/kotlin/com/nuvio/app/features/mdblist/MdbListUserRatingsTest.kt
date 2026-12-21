@@ -83,7 +83,7 @@ class MdbListUserRatingsTest {
         val remote = MdbListTestSyncRemote().apply {
             ratings = listOf(MdbListRatingRecord(MdbListItemType.MOVIE, MdbListMedia(MdbListIds(tmdb = 1)), 8.0, TIME))
         }
-        val engine = MdbListSyncEngine(remote)
+        val engine = MdbListSyncEngine(remote) { 0L }
         val base = MdbListSyncSnapshot(42, activities = remote.activities, watermark = MDBLIST_TEST_TIME, isInitialized = true)
 
         val disabled = engine.synchronize(base.copy(ratings = remote.ratings), includeRatings = false)

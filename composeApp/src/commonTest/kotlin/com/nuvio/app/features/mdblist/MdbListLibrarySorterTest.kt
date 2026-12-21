@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.Json
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -56,7 +55,7 @@ class MdbListLibrarySorterTest {
         assertEquals(listOf("desc", "asc"), h.http.engine.requests.map { it.query["order"] })
         assertTrue(h.http.engine.requests.all { it.query["sort"] == "added" && it.query["unified"] == "true" })
         val restored = MdbListSyncTestHarness(backgroundScope)
-        restored.seed(Json.decodeFromString<MdbListSyncSnapshot>(h.storage.profiles.getValue(1)))
+        restored.seed(MdbListSnapshotCodec.decode(h.storage.profiles.getValue(1)))
         restored.repository.ensureLoaded()
         assertEquals(expected.reversed(), restored.libraryService(backgroundScope).listSorter
             .observeAddedOrder(MDBLIST_TEST_LIST_KEY, true).first())
@@ -227,7 +226,7 @@ class MdbListLibrarySorterTest {
         expectMdbListFailure<CancellationException> {
             h.libraryService(backgroundScope).listSorter.observeAddedOrder(MDBLIST_TEST_LIST_KEY, true).first()
         }
-        val old = Json.decodeFromString<MdbListSyncSnapshot>(h.storage.profiles.getValue(1))
+        val old = MdbListSnapshotCodec.decode(h.storage.profiles.getValue(1))
         assertTrue(old.library!!.addedOrders.isEmpty())
         assertFalse(h.storage.profiles.containsKey(2))
     }

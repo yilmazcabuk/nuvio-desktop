@@ -630,15 +630,6 @@ object TraktEpisodeMappingService {
     }
 }
 
-// ── Data classes ────────────────────────────────────────────────────────
-
-data class EpisodeMappingEntry(
-    val season: Int,
-    val episode: Int,
-    val title: String? = null,
-    val videoId: String? = null,
-)
-
 // ── Trakt API DTOs for seasons endpoint ─────────────────────────────────
 
 @Serializable

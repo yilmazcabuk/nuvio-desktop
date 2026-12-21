@@ -9,7 +9,6 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.Json
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -88,7 +87,7 @@ class MdbListLibraryWriterTest {
         assertTrue(library.itemsByList.getValue(MDBLIST_TEST_LIST_KEY).isEmpty())
         assertTrue(library.invalidated)
         assertEquals(2, h.http.engine.requests.size)
-        assertEquals(library, Json.decodeFromString<MdbListSyncSnapshot>(h.storage.profiles.getValue(1)).library)
+        assertEquals(library, MdbListSnapshotCodec.decode(h.storage.profiles.getValue(1)).library)
     }
 
     @Test

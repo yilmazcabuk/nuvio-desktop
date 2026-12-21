@@ -1,8 +1,5 @@
 package com.nuvio.app.features.mdblist
 
-import kotlinx.serialization.Serializable
-
-@Serializable
 data class MdbListIds(
     val imdb: String? = null,
     val tmdb: Long? = null,
@@ -38,7 +35,6 @@ data class MdbListIds(
     }
 }
 
-@Serializable
 data class MdbListMedia(
     val ids: MdbListIds,
     val title: String? = null,
@@ -53,10 +49,8 @@ data class MdbListMedia(
     )
 }
 
-@Serializable
 enum class MdbListItemType { MOVIE, SHOW, SEASON, EPISODE }
 
-@Serializable
 data class MdbListWatchedRecord(
     val type: MdbListItemType,
     val media: MdbListMedia,
@@ -71,7 +65,6 @@ data class MdbListWatchedRecord(
         get() = "$type:${media.ids.key}:${season ?: -1}:${episode ?: -1}"
 }
 
-@Serializable
 data class MdbListPlayback(
     val id: Long?,
     val type: MdbListItemType,
@@ -86,7 +79,6 @@ data class MdbListPlayback(
     val runtimeMinutes: Int? = null
 )
 
-@Serializable
 data class MdbListRatingRecord(
     val type: MdbListItemType,
     val media: MdbListMedia,
@@ -98,10 +90,8 @@ data class MdbListRatingRecord(
     val episodeTvdbId: Long? = null
 )
 
-@Serializable
 data class MdbListDroppedRecord(val ids: MdbListIds, val season: Int? = null)
 
-@Serializable
 data class MdbListActivities(
     override val values: Map<String, String?>,
     val serverTime: String,
@@ -119,7 +109,6 @@ data class MdbListJournalRecord(
     val episodeTvdbId: Long? = null
 )
 
-@Serializable
 data class MdbListSyncSnapshot(
     val accountId: Long,
     val watched: List<MdbListWatchedRecord> = emptyList(),
@@ -134,5 +123,4 @@ data class MdbListSyncSnapshot(
     val ratings: List<MdbListRatingRecord>? = null
 )
 
-@Serializable
 enum class MdbListSyncBucket { WATCHED, PLAYBACK, DROPPED, RATINGS }

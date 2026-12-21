@@ -138,9 +138,3 @@ private fun decodeLibraryItem(row: JsonObject, bucket: MdbListItemType? = null):
 private fun mdbListListedAt(value: String): Long = runCatching { mdbListTimestamp(value) }
     .recoverCatching { Instant.parse("${value.take(10)}T00:00:00Z").toEpochMilliseconds() }
     .getOrDefault(0)
-
-internal fun mdbListLibraryType(type: String): MdbListItemType? = when (type.lowercase()) {
-    "movie" -> MdbListItemType.MOVIE
-    "show", "series", "tv", "anime" -> MdbListItemType.SHOW
-    else -> null
-}

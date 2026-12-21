@@ -2,9 +2,18 @@ package com.nuvio.app.features.mdblist
 
 import kotlinx.coroutines.CancellationException
 
+interface MdbListSyncRemote {
+    suspend fun activities(): MdbListActivities
+    suspend fun watched(): List<MdbListWatchedRecord>
+    suspend fun journal(since: String): MdbListPage<MdbListJournalRecord>
+    suspend fun playback(): List<MdbListPlayback>
+    suspend fun dropped(): List<MdbListDroppedRecord>
+    suspend fun ratings(): List<MdbListRatingRecord>
+}
+
 class MdbListSyncEngine(
     private val remote: MdbListSyncRemote,
-    private val now: () -> Long = { kotlin.time.Clock.System.now().toEpochMilliseconds() }
+    private val now: () -> Long
 ) {
     suspend fun synchronize(previous: MdbListSyncSnapshot, includeRatings: Boolean = false): MdbListSyncSnapshot {
         val activities = remote.activities()
@@ -56,38 +65,4 @@ class MdbListSyncEngine(
         )
         return if (watched === previous.watched && playback === previous.playback) next else next.normalizeMedia()
     }
-}
-
-internal fun applyMdbListJournal(
-    snapshot: MdbListSyncSnapshot,
-    journal: List<MdbListJournalRecord>
-): List<MdbListWatchedRecord> {
-    val index = MdbListMediaIndex(snapshot)
-    journal.forEach { index.add(it.type, MdbListMedia(it.ids)) }
-    val records = snapshot.watched.associateByTo(linkedMapOf()) { record ->
-        record.copy(media = index.resolve(record.type, record.media.ids)).key
-    }
-    journal.sortedBy { mdbListTimestamp(it.actionAt) }.forEach { change ->
-        val media = index.resolve(change.type, change.ids)
-        val record = MdbListWatchedRecord(
-            type = change.type,
-            media = media,
-            watchedAt = change.watchedAt ?: change.actionAt,
-            season = change.season,
-            episode = change.episode,
-            episodeTmdbId = change.episodeTmdbId,
-            episodeTvdbId = change.episodeTvdbId
-        )
-        if (change.removed) {
-            records.remove(record.key)
-        } else {
-            val previous = records[record.key]
-            records[record.key] = record.copy(
-                episodeTitle = previous?.episodeTitle,
-                episodeTmdbId = record.episodeTmdbId ?: previous?.episodeTmdbId,
-                episodeTvdbId = record.episodeTvdbId ?: previous?.episodeTvdbId
-            )
-        }
-    }
-    return records.values.toList()
 }

@@ -4,13 +4,12 @@ import com.nuvio.app.features.tracking.LibraryListPrivacy
 import com.nuvio.app.features.tracking.TrackingLibraryTab
 import com.nuvio.app.features.tracking.TrackingLibraryTabKind
 import com.nuvio.app.features.tracking.TrackingProviderId
-import kotlinx.serialization.Serializable
 
 private val movieContentTypes = setOf("movie")
 private val showContentTypes = setOf("series", "show", "tv", "anime")
 
 /** Bumped when list items are requested in a different order, so cached lists are downloaded again. */
-internal const val MDBLIST_ITEMS_ORDER = 1
+const val MDBLIST_ITEMS_ORDER = 1
 
 /** A list Nuvio only reads, synced on its own so a failure keeps the cached copy. */
 interface MdbListReadOnlyList {
@@ -18,7 +17,6 @@ interface MdbListReadOnlyList {
     val updatedAt: String?
 }
 
-@Serializable
 data class MdbListLibraryList(
     val id: Long,
     val name: String,
@@ -40,7 +38,6 @@ data class MdbListLibraryList(
     )
 }
 
-@Serializable
 data class MdbListDynamicList(
     val id: Long,
     val name: String,
@@ -62,7 +59,6 @@ data class MdbListDynamicList(
     )
 }
 
-@Serializable
 data class MdbListExternalList(
     val id: Long,
     val name: String,
@@ -84,7 +80,6 @@ data class MdbListExternalList(
     )
 }
 
-@Serializable
 data class MdbListLikedList(
     val id: Long,
     val name: String,
@@ -106,7 +101,6 @@ data class MdbListLikedList(
     )
 }
 
-@Serializable
 data class MdbListLibraryItem(
     val type: MdbListItemType,
     val media: MdbListMedia,
@@ -120,13 +114,11 @@ data class MdbListLibraryItem(
     fun matches(other: MdbListLibraryItem): Boolean = type == other.type && media.ids.matches(other.media.ids)
 }
 
-@Serializable
 data class MdbListLibraryOrderItem(
     val type: MdbListItemType,
     val ids: MdbListIds
 )
 
-@Serializable
 data class MdbListLibrarySnapshot(
     val lists: List<MdbListLibraryList> = emptyList(),
     val itemsByList: Map<String, List<MdbListLibraryItem>> = emptyMap(),
