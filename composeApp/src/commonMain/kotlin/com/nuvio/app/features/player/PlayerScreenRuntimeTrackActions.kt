@@ -100,13 +100,11 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
         }
         PersistedSubtitleSelectionType.ADDON -> {
             if (!isUserExplicitSubtitleSelection) {
-                val storedItemId = preference.addonSubtitleItemId?.trim()
-                val belongsToCurrentItem = storedItemId.isNullOrBlank() || storedItemId == subtitlePreferenceItemId
                 val persistedUrl = persistedAddonSubtitleUrlForItem(
                     preference = preference,
                     itemId = subtitlePreferenceItemId,
                 )
-                if (belongsToCurrentItem && persistedUrl != null) {
+                if (persistedUrl != null) {
                     selectedAddonSubtitleId = preference.addonSubtitleId ?: persistedUrl
                     selectedSubtitleIndex = -1
                     useCustomSubtitles = true
@@ -115,19 +113,16 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
                     }
                     preferredSubtitleSelectionApplied = true
                     isUserExplicitSubtitleSelection = true
-                } else if (belongsToCurrentItem) {
+                } else {
                     val fetchKey = addonSubtitleFetchKey.takeUnless {
                         activeSourceUrl.startsWith("file:") && externalSubtitles.isNotEmpty()
                     }
                     if (fetchKey != null && autoFetchedAddonSubtitlesForKey != fetchKey) return false
 
                     val subtitle = findPersistedAddonSubtitle(addonSubtitles, preference)
-                    val canRestoreWhileLoading = subtitle != null && (
-                        subtitle.url == preference.addonSubtitleUrl ||
-                            preference.addonSubtitleAddonName.isNullOrBlank() ||
-                            subtitle.addonName.equals(preference.addonSubtitleAddonName, ignoreCase = true)
-                        )
-                    if (isLoadingAddonSubtitles && !canRestoreWhileLoading) return false
+                    if (isLoadingAddonSubtitles && !canRestoreAddonSubtitleWhileLoading(subtitle, preference)) {
+                        return false
+                    }
                     if (subtitle != null) {
                         selectedAddonSubtitleId = subtitle.selectionKey
                         selectedSubtitleIndex = -1
@@ -140,10 +135,6 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
                         selectedSubtitleIndex = -1
                         useCustomSubtitles = false
                     }
-                } else {
-                    selectedAddonSubtitleId = null
-                    selectedSubtitleIndex = -1
-                    useCustomSubtitles = false
                 }
             }
         }
