@@ -820,7 +820,7 @@ object WatchProgressRepository {
         progressProvider?.applyOptimisticProgress(entry)
         publish()
         if (persist) persist()
-        if (entry.needsRemoteMetadataEnrichment() && !isMetadataEnrichmentBackedOff(entry)) {
+        if (enrichment.shouldResolve(entry)) {
             resolveRemoteMetadata()
         }
         if (syncRemote) {

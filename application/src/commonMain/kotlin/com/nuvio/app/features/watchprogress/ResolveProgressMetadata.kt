@@ -30,10 +30,10 @@ class ResolveProgressMetadata(
 ) {
     private val metadataEnrichmentAttempts = mutableMapOf<String, Int>()
 
-    private fun isMetadataEnrichmentBackedOff(entry: WatchProgressEntry): Boolean =
-        lock.locked {
+    fun shouldResolve(entry: WatchProgressEntry): Boolean =
+        entry.needsRemoteMetadataEnrichment() && lock.locked {
             val attempts = metadataEnrichmentAttempts[entry.videoId] ?: 0
-            attempts >= WATCH_PROGRESS_METADATA_ENRICHMENT_MAX_ATTEMPTS
+            attempts < WATCH_PROGRESS_METADATA_ENRICHMENT_MAX_ATTEMPTS
         }
 
     private fun recordMetadataEnrichmentFailure(entries: List<WatchProgressEntry>) {
@@ -59,8 +59,7 @@ class ResolveProgressMetadata(
 
     fun pending(entries: List<WatchProgressEntry>): Map<WatchProgressMetadataKey, List<WatchProgressEntry>> {
         val missingMetadataEntries = entries
-            .filter(WatchProgressEntry::needsRemoteMetadataEnrichment)
-            .filterNot { entry -> isMetadataEnrichmentBackedOff(entry) }
+            .filter(::shouldResolve)
         val entriesToResolve = missingMetadataEntries.continueWatchingEntries(
             limit = WATCH_PROGRESS_METADATA_RESOLUTION_LIMIT,
         )
