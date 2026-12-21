@@ -10,6 +10,15 @@ class WatchingPoliciesTest {
     private val show = WatchingContentRef(type = "series", id = "show")
 
     @Test
+    fun continueWatchingExcludesCloudAndFutureNextUpButKeepsActivePlayback() {
+        val context = testReleaseContext("2026-06-15")
+        assertFalse(canMarkContinueWatching(true, false, null, context))
+        assertFalse(canMarkContinueWatching(false, true, "2026-06-16", context))
+        assertTrue(canMarkContinueWatching(false, false, "2026-06-16", context))
+        assertTrue(canMarkContinueWatching(false, true, "2026-06-15", context))
+    }
+
+    @Test
     fun isReleasedByUsesExactInstantForZonedTimestamps() {
         val exactEpochMs = 1_768_489_200_000L // 2026-01-15T15:00:00Z
 

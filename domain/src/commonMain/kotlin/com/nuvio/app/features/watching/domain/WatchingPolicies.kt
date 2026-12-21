@@ -51,6 +51,13 @@ fun isReleasedBy(
     available: Boolean = true,
 ): Boolean = available && releaseContext.hasAired(releasedDate) != false
 
+fun canMarkContinueWatching(
+    isCloudFile: Boolean,
+    isNextUp: Boolean,
+    releasedDate: String?,
+    releaseContext: EpisodeReleaseContext,
+): Boolean = !isCloudFile && (!isNextUp || isReleasedBy(releaseContext, releasedDate))
+
 internal fun shouldSurfaceNextEpisode(
     watchedSeasonNumber: Int?,
     candidateSeasonNumber: Int?,
