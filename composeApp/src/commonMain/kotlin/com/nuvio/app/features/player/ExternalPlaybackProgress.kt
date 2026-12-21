@@ -6,9 +6,6 @@ import com.nuvio.app.features.addons.AddonPlayerEventTarget
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.tracking.TrackingScrobbleAction
 import com.nuvio.app.features.tracking.TrackingScrobbleCoordinator
-import com.nuvio.app.features.tracking.TrackingScrobbleEvent
-import com.nuvio.app.features.tracking.buildTrackingMediaReference
-import com.nuvio.app.features.watching.domain.isShortPlaceholderDuration
 import com.nuvio.app.features.watchprogress.WatchProgressPlaybackSession
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 
@@ -34,45 +31,10 @@ internal fun PlayerLaunch.externalPlaybackSession(): WatchProgressPlaybackSessio
     lastSourceUrl = sourceUrl,
 )
 
-internal suspend fun recordExternalPlaybackProgress(
-    result: ExternalPlaybackResult,
-    fallbackSession: WatchProgressPlaybackSession?,
-) {
-    val session = result.playbackSession ?: fallbackSession ?: return
-    // A completed playback may carry no position at all (MX Player), so only drop position-less
-    // results that were not reported as played to the end.
-    if (result.positionMs <= 0L && result.endedByUser) return
-    val durationMs = result.durationMs
-    if (durationMs != null && isShortPlaceholderDuration(durationMs)) return
-    WatchProgressRepository.upsertPlaybackProgress(
-        session = session,
-        snapshot = PlayerPlaybackSnapshot(
-            isLoading = false,
-            isPlaying = false,
-            isEnded = !result.endedByUser,
-            durationMs = durationMs ?: 0L,
-            positionMs = result.positionMs,
-        ),
-    )
-    if (durationMs != null && durationMs > 0L) {
-        sendExternalPlaybackEvent(
-            session = session,
-            action = TrackingScrobbleAction.STOP,
-            positionMs = if (result.endedByUser) result.positionMs else durationMs,
-            durationMs = durationMs,
-        )
-    }
-}
-
-internal suspend fun sendExternalPlaybackEvent(
-    session: WatchProgressPlaybackSession,
-    action: TrackingScrobbleAction,
-    positionMs: Long,
-    durationMs: Long,
-    seek: Boolean = false,
-) {
-    if (session.profileId != ProfileRepository.activeProfileId || durationMs <= 0L) return
-    if (!seek) {
+private val playback = RecordExternalPlayback(
+    activeProfileId = { ProfileRepository.activeProfileId },
+    save = { session, snapshot -> WatchProgressRepository.upsertPlaybackProgress(session, snapshot) },
+    notifyAddon = { session, action, positionMs, durationMs ->
         AddonEventDispatcher.player(
             target = AddonPlayerEventTarget(type = session.contentType, videoId = session.videoId),
             action = when (action) {
@@ -83,24 +45,20 @@ internal suspend fun sendExternalPlaybackEvent(
             currentTimeMs = positionMs,
             durationMs = durationMs,
         )
-    }
-    val media = buildTrackingMediaReference(
-        contentType = session.parentMetaType,
-        parentMetaId = session.parentMetaId,
-        videoId = session.videoId,
-        title = session.title,
-        seasonNumber = session.seasonNumber,
-        episodeNumber = session.episodeNumber,
-        episodeTitle = session.episodeTitle,
-    )
-    if (!media.hasResolvableIdentity) return
-    val event = TrackingScrobbleEvent(
-        media = media,
-        progressPercent = (positionMs.toDouble() / durationMs * 100).coerceIn(0.0, 100.0),
-    )
-    if (seek) {
-        TrackingScrobbleCoordinator.scrobbleSeek(session.profileId, action, event)
-    } else {
-        TrackingScrobbleCoordinator.scrobble(session.profileId, action, event)
-    }
-}
+    },
+    scrobble = TrackingScrobbleCoordinator::scrobble,
+    scrobbleSeek = TrackingScrobbleCoordinator::scrobbleSeek,
+)
+
+internal suspend fun recordExternalPlaybackProgress(
+    result: ExternalPlaybackResult,
+    fallbackSession: WatchProgressPlaybackSession?,
+) = playback.recordExternalPlaybackProgress(result, fallbackSession)
+
+internal suspend fun sendExternalPlaybackEvent(
+    session: WatchProgressPlaybackSession,
+    action: TrackingScrobbleAction,
+    positionMs: Long,
+    durationMs: Long,
+    seek: Boolean = false,
+) = playback.sendExternalPlaybackEvent(session, action, positionMs, durationMs, seek)
