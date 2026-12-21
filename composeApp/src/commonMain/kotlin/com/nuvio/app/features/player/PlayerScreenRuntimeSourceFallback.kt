@@ -215,12 +215,7 @@ internal fun nextSourceFallbackCandidate(
     debridEnabled: Boolean = DebridSettingsRepository.snapshot().canResolvePlayableLinks,
     activeResolverProviderId: String? = DebridSettingsRepository.snapshot().activeResolverProviderId,
 ): StreamItem? {
-    val untried = streams.filterNot { stream ->
-        val key = stream.playerSourceIdentityKey()
-        (key != null && key in triedKeys) ||
-            (failedInfoHash != null && stream.addonId == failedAddonId &&
-                stream.p2pInfoHash.equals(failedInfoHash, ignoreCase = true))
-    }
+    val untried = untriedPlayerSources(streams, triedKeys, failedAddonId, failedInfoHash)
     return StreamAutoPlaySelector.evaluateAutoPlayStream(
         streams = untried,
         mode = settings.streamAutoPlayMode,

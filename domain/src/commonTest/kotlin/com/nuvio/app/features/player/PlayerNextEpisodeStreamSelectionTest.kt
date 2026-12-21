@@ -3,7 +3,6 @@ package com.nuvio.app.features.player
 import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamItem
-import com.nuvio.app.features.streams.StreamsUiState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -16,7 +15,7 @@ class PlayerNextEpisodeStreamSelectionTest {
             selectAfterDelay = { streams -> streams.firstOrNull { it.behaviorHints.bingeGroup == "current" } },
             selectPreferred = { streams -> streams.firstOrNull { it.behaviorHints.bingeGroup == "current" } },
         )
-        val partialState = StreamsUiState(
+        val partialState = NextEpisodeStreams(
             groups = listOf(
                 AddonStreamGroup("Fast", "fast", listOf(unrelated)),
                 AddonStreamGroup("Current", "current", emptyList(), isLoading = true),
@@ -27,7 +26,7 @@ class PlayerNextEpisodeStreamSelectionTest {
         assertEquals(NextEpisodeStreamSelectionDecision.Waiting, coordinator.onStreamsChanged(partialState))
         assertEquals(NextEpisodeStreamSelectionDecision.Waiting, coordinator.onSelectionDelayElapsed(partialState))
 
-        val completedState = StreamsUiState(
+        val completedState = NextEpisodeStreams(
             groups = listOf(
                 AddonStreamGroup("Fast", "fast", listOf(unrelated)),
                 AddonStreamGroup("Current", "current", listOf(matching)),
@@ -47,7 +46,7 @@ class PlayerNextEpisodeStreamSelectionTest {
             selectAfterDelay = { streams -> streams.firstOrNull { it.behaviorHints.bingeGroup == "current" } },
             selectPreferred = { streams -> streams.firstOrNull { it.behaviorHints.bingeGroup == "current" } },
         )
-        val partialState = StreamsUiState(
+        val partialState = NextEpisodeStreams(
             groups = listOf(
                 AddonStreamGroup("Current", "current", listOf(matching)),
                 AddonStreamGroup("Slow", "slow", emptyList(), isLoading = true),
@@ -68,7 +67,7 @@ class PlayerNextEpisodeStreamSelectionTest {
             selectAfterDelay = { streams -> streams.firstOrNull { it.behaviorHints.bingeGroup == "current" } },
             selectPreferred = { streams -> streams.firstOrNull { it.behaviorHints.bingeGroup == "current" } },
         )
-        val completedState = StreamsUiState(
+        val completedState = NextEpisodeStreams(
             groups = listOf(AddonStreamGroup("Fast", "fast", listOf(unrelated))),
         )
 

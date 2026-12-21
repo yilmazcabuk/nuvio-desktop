@@ -14,17 +14,14 @@ import com.nuvio.app.features.player.skip.NextEpisodeInfo
 import com.nuvio.app.features.player.skip.PlayerNextEpisodeRules
 import com.nuvio.app.features.streams.StreamAutoPlayMode
 import com.nuvio.app.features.streams.StreamAutoPlaySelector
-import com.nuvio.app.features.streams.StreamAutoPlaySource
+import com.nuvio.app.features.streams.StreamsUiState
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.features.watching.domain.isShortPlaceholderDuration
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 internal fun PlayerScreenRuntime.isAtNextEpisodeThreshold(): Boolean {
     if (playbackSnapshotKey != activePlaybackKey || playbackSnapshot.isLoading ||
@@ -33,27 +30,16 @@ internal fun PlayerScreenRuntime.isAtNextEpisodeThreshold(): Boolean {
     ) return false
     // Preload: trigger source fetch before the button appears
     if (playerSettingsUiState.preloadNextEpisodeSources && !nextEpisodePreloadTriggered && nextEpisodeInfo != null && !isNetworkOffline()) {
-        val preloadLeadMs = maxOf(playerSettingsUiState.streamAutoPlayTimeoutSeconds.toLong() * 1_000L, 10_000L)
-            .coerceAtMost(30_000L)
-        val shouldPreloadByCard = PlayerNextEpisodeRules.shouldShowNextEpisodeCard(
-            positionMs = playbackSnapshot.positionMs + preloadLeadMs,
-            durationMs = playbackSnapshot.durationMs,
-            skipIntervals = skipIntervals,
-            thresholdMode = playerSettingsUiState.nextEpisodeThresholdMode,
-            thresholdPercent = playerSettingsUiState.nextEpisodeThresholdPercent,
-            thresholdMinutesBeforeEnd = playerSettingsUiState.nextEpisodeThresholdMinutesBeforeEnd,
-        )
-        val shouldPreloadByEnd = playbackSnapshot.durationMs > 0L &&
-            (playbackSnapshot.durationMs - playbackSnapshot.positionMs) <= preloadLeadMs
-        val postCreditsSkipStartMs = PlayerNextEpisodeRules.postCreditsSkipStartMs(
-            skipIntervals = skipIntervals,
-            durationMs = playbackSnapshot.durationMs,
-        )
-        val shouldPreloadByPostCreditsSkip = postCreditsSkipStartMs != null &&
-            playbackSnapshot.positionMs + preloadLeadMs >= postCreditsSkipStartMs
-        if (shouldPreloadByCard || shouldPreloadByEnd || shouldPreloadByPostCreditsSkip) {
-            preloadNextEpisodeSources()
-        }
+        if (shouldPreloadNextEpisode(
+                positionMs = playbackSnapshot.positionMs,
+                durationMs = playbackSnapshot.durationMs,
+                timeoutSeconds = playerSettingsUiState.streamAutoPlayTimeoutSeconds,
+                skipIntervals = skipIntervals,
+                thresholdMode = playerSettingsUiState.nextEpisodeThresholdMode,
+                thresholdPercent = playerSettingsUiState.nextEpisodeThresholdPercent,
+                thresholdMinutesBeforeEnd = playerSettingsUiState.nextEpisodeThresholdMinutesBeforeEnd,
+            )
+        ) preloadNextEpisodeSources()
     }
     return playbackSnapshot.isEnded || PlayerNextEpisodeRules.shouldShowNextEpisodeCard(
         positionMs = playbackSnapshot.positionMs,
@@ -92,9 +78,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
     onCountdownChanged: (Int?) -> Unit,
     onNextEpisodeCardVisibleChanged: (Boolean) -> Unit,
 ): Job? {
-    val nextVideoId = nextEpisodeInfo?.videoId ?: return null
-    val nextVideo = allEpisodes.firstOrNull { video -> video.id == nextVideoId } ?: return null
-    if (nextEpisodeInfo.hasAired != true) return null
+    val nextVideo = nextAiredVideo(nextEpisodeInfo, allEpisodes) ?: return null
 
     val downloadedNextEpisode = DownloadsRepository.findPlayableDownload(
         parentMetaId = parentMetaId,
@@ -116,229 +100,93 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
     onCountdownChanged(null)
 
     val type = contentType ?: parentMetaType
-    val shouldAutoSelectInManualMode =
-        settings.streamAutoPlayMode == StreamAutoPlayMode.MANUAL &&
-            (
-                settings.streamAutoPlayNextEpisodeEnabled ||
-                    settings.streamAutoPlayPreferBingeGroup
-                )
-
-    val bingeGroupOnlyManualMode =
-        shouldAutoSelectInManualMode &&
-            (!settings.streamAutoPlayNextEpisodeEnabled ||
-                !settings.streamAutoPlayNextEpisodeFallbackEnabled) &&
-            settings.streamAutoPlayPreferBingeGroup
-
-    val effectiveMode = if (shouldAutoSelectInManualMode) {
-        StreamAutoPlayMode.FIRST_STREAM
-    } else {
-        settings.streamAutoPlayMode
-    }
-    val effectiveSource = if (shouldAutoSelectInManualMode) {
-        StreamAutoPlaySource.ALL_SOURCES
-    } else {
-        settings.streamAutoPlaySource
-    }
-    val effectiveSelectedAddons = if (shouldAutoSelectInManualMode) {
-        emptySet()
-    } else {
-        settings.streamAutoPlaySelectedAddons
-    }
-    val effectiveSelectedPlugins = if (shouldAutoSelectInManualMode) {
-        emptySet()
-    } else {
-        settings.streamAutoPlaySelectedPlugins
-    }
-    val effectiveRegex = if (shouldAutoSelectInManualMode) {
-        ""
-    } else {
-        settings.streamAutoPlayRegex
-    }
-    val preferredBingeGroup = if (settings.streamAutoPlayPreferBingeGroup) {
-        currentStreamBingeGroup
-    } else {
-        null
-    }
-
+    val playback = NextEpisodePlayback(
+        mode = settings.streamAutoPlayMode,
+        source = settings.streamAutoPlaySource,
+        selectedAddons = settings.streamAutoPlaySelectedAddons,
+        selectedPlugins = settings.streamAutoPlaySelectedPlugins,
+        regex = settings.streamAutoPlayRegex,
+        autoPlayNext = settings.streamAutoPlayNextEpisodeEnabled,
+        allowNextFallback = settings.streamAutoPlayNextEpisodeFallbackEnabled,
+        preferBingeGroup = settings.streamAutoPlayPreferBingeGroup,
+        bingeGroup = currentStreamBingeGroup,
+    )
+    val sources = PlayerEpisodeSources(type, parentMetaId, nextVideo, settings)
     return launch {
-        // Connectivity may have dropped between the request and the actual search.
         if (isNetworkOffline()) {
             onSearchingChanged(false)
             return@launch
         }
+        val selected = prepareNextEpisode(
+            sources = sources,
+            playback = playback,
+            timeoutSeconds = settings.streamAutoPlayTimeoutSeconds,
+            maxFallbackSources = if (settings.streamAutoPlayFallbackActive) settings.streamAutoPlayFallbackMaxSources else 0,
+            onFailure = { result -> result.toastMessage()?.let { NuvioToastController.show(it) } },
+        )
+        onSearchingChanged(false)
+        if (selected == null) {
+            if (playback.mode == StreamAutoPlayMode.MANUAL) onNextEpisodeCardVisibleChanged(false)
+            onManualSelectionRequired(nextVideo)
+            if (playback.mode != StreamAutoPlayMode.MANUAL) onNextEpisodeCardVisibleChanged(false)
+            return@launch
+        }
+        val stream = selected.stream
+        onSourceNameChanged((stream.name?.takeIf { it.isNotBlank() } ?: stream.addonName).trim())
+        countDownNextEpisode(onCountdownChanged)
+        onEpisodeStreamSelected(stream, nextVideo, selected.tried)
+        onNextEpisodeCardVisibleChanged(false)
+        onCountdownChanged(null)
+        onSourceNameChanged(null)
+    }
+}
 
+private fun StreamsUiState.nextEpisodeStreams() = NextEpisodeStreams(groups, isAnyLoading)
+
+private class PlayerEpisodeSources(
+    private val type: String,
+    private val parentMetaId: String,
+    private val video: MetaVideo,
+    private val settings: PlayerSettingsUiState,
+) : NextEpisodeSources<DirectDebridPlayableResult> {
+    override val updates = PlayerStreamsRepository.episodeStreamsState.map { it.nextEpisodeStreams() }
+    override fun current() = PlayerStreamsRepository.episodeStreamsState.value.nextEpisodeStreams()
+
+    override fun load(forceRefresh: Boolean) {
         PlayerStreamsRepository.loadEpisodeStreams(
             type = type,
             parentMetaId = parentMetaId,
-            videoId = nextVideo.id,
-            season = nextVideo.season,
-            episode = nextVideo.episode,
+            videoId = video.id,
+            season = video.season,
+            episode = video.episode,
+            forceRefresh = forceRefresh,
         )
-
-        if (effectiveMode == StreamAutoPlayMode.MANUAL) {
-            onSearchingChanged(false)
-            onNextEpisodeCardVisibleChanged(false)
-            onManualSelectionRequired(nextVideo)
-            return@launch
-        }
-
-        val installedAddonNames = AddonRepository.uiState.value.addons
-            .enabledAddons()
-            .map { it.displayTitle }
-            .toSet() + UsenetPlayback.autoPlayAddonNames()
-        val debridSettings = DebridSettingsRepository.snapshot()
-
-        val timeoutSeconds = settings.streamAutoPlayTimeoutSeconds
-        var autoSelectTriggered = false
-        var selectedStream: StreamItem? = null
-        val autoSelectSettled = CompletableDeferred<Unit>()
-
-        fun settleAutoSelect() {
-            if (!autoSelectSettled.isCompleted) {
-                autoSelectSettled.complete(Unit)
-            }
-        }
-
-        fun selectStream(stream: StreamItem) {
-            autoSelectTriggered = true
-            selectedStream = stream
-            settleAutoSelect()
-        }
-
-        fun finishWithoutSelection() {
-            autoSelectTriggered = true
-            settleAutoSelect()
-        }
-
-        fun trySelectStream(streams: List<StreamItem>): StreamItem? =
-            StreamAutoPlaySelector.selectAutoPlayStream(
-                streams = streams,
-                mode = effectiveMode,
-                regexPattern = effectiveRegex,
-                source = effectiveSource,
-                installedAddonNames = installedAddonNames,
-                selectedAddons = effectiveSelectedAddons,
-                selectedPlugins = effectiveSelectedPlugins,
-                preferredBingeGroup = preferredBingeGroup,
-                preferBingeGroupInSelection = settings.streamAutoPlayPreferBingeGroup,
-                bingeGroupOnly = bingeGroupOnlyManualMode,
-                debridEnabled = debridSettings.canResolvePlayableLinks,
-                activeResolverProviderId = debridSettings.activeResolverProviderId,
-            )
-
-        fun tryBingeGroupOnly(streams: List<StreamItem>): StreamItem? {
-            if (preferredBingeGroup == null || !settings.streamAutoPlayPreferBingeGroup) return null
-            return StreamAutoPlaySelector.selectAutoPlayStream(
-                streams = streams,
-                mode = effectiveMode,
-                regexPattern = effectiveRegex,
-                source = effectiveSource,
-                installedAddonNames = installedAddonNames,
-                selectedAddons = effectiveSelectedAddons,
-                selectedPlugins = effectiveSelectedPlugins,
-                preferredBingeGroup = preferredBingeGroup,
-                preferBingeGroupInSelection = true,
-                bingeGroupOnly = true,
-                debridEnabled = debridSettings.canResolvePlayableLinks,
-                activeResolverProviderId = debridSettings.activeResolverProviderId,
-            )
-        }
-
-        val selectionCoordinator = NextEpisodeStreamSelectionCoordinator(
-            selectAfterDelay = ::trySelectStream,
-            selectPreferred = ::tryBingeGroupOnly,
-        )
-
-        fun applySelectionDecision(decision: NextEpisodeStreamSelectionDecision) {
-            if (autoSelectTriggered) return
-            when (decision) {
-                is NextEpisodeStreamSelectionDecision.Selected -> selectStream(decision.stream)
-                NextEpisodeStreamSelectionDecision.ManualSelection -> finishWithoutSelection()
-                NextEpisodeStreamSelectionDecision.Waiting -> Unit
-            }
-        }
-
-        val innerJob = launch {
-            PlayerStreamsRepository.episodeStreamsState.collectLatest { state ->
-                applySelectionDecision(selectionCoordinator.onStreamsChanged(state))
-            }
-        }
-
-        val timeoutMs = timeoutSeconds * 1_000L
-        val isBoundedTimeout = timeoutSeconds in 1..30
-
-        if (isBoundedTimeout) {
-            withTimeoutOrNull(timeoutMs) { autoSelectSettled.await() }
-        }
-        applySelectionDecision(
-            selectionCoordinator.onSelectionDelayElapsed(PlayerStreamsRepository.episodeStreamsState.value),
-        )
-        val completed = withTimeoutOrNull(NEXT_EPISODE_HARD_TIMEOUT_MS) { autoSelectSettled.await() }
-        innerJob.cancel()
-        if (completed == null && !autoSelectTriggered) {
-            val allStreams = PlayerStreamsRepository.episodeStreamsState.value.groups.flatMap { it.streams }
-            trySelectStream(allStreams)?.let(::selectStream) ?: finishWithoutSelection()
-        }
-
-        // A debrid result that cannot be played (expired, no longer cached, a failed resolve) moves
-        // on to the next source auto selection would pick when falling back is on, the way the
-        // stream screen does. Only the last failure is shown.
-        val resolveRun = selectedStream?.let { stream ->
-            resolveWithSourceFallback<StreamItem, StreamItem, DirectDebridPlayableResult>(
-                first = stream,
-                identity = { it.playerSourceIdentityKey() },
-                maxSources = if (settings.streamAutoPlayFallbackActive) settings.streamAutoPlayFallbackMaxSources else 0,
-                resolve = { candidate ->
-                    when (
-                        val result = DirectDebridPlaybackResolver.resolveToPlayableStream(
-                            candidate,
-                            nextVideo.season,
-                            nextVideo.episode,
-                        )
-                    ) {
-                        is DirectDebridPlayableResult.Success -> PlayerSourceResolveAttempt.Resolved(result.stream)
-                        else -> PlayerSourceResolveAttempt.Failed(result)
-                    }
-                },
-                nextCandidate = { failed, triedKeys ->
-                    nextSourceFallbackCandidate(
-                        streams = PlayerStreamsRepository.episodeStreamsState.value.groups.flatMap { it.streams },
-                        settings = settings,
-                        triedKeys = triedKeys,
-                        failedAddonId = failed.addonId,
-                        failedInfoHash = failed.p2pInfoHash,
-                    )
-                },
-            )
-        }
-        resolveRun?.failure?.let { result ->
-            result.toastMessage()?.let { NuvioToastController.show(it) }
-            PlayerStreamsRepository.loadEpisodeStreams(
-                type = type,
-                parentMetaId = parentMetaId,
-                videoId = nextVideo.id,
-                season = nextVideo.season,
-                episode = nextVideo.episode,
-                forceRefresh = true,
-            )
-        }
-        val selected = resolveRun?.resolved
-        onSearchingChanged(false)
-        if (selected != null) {
-            onSourceNameChanged((selected.name?.takeIf { it.isNotBlank() } ?: selected.addonName).trim())
-            for (i in 3 downTo 1) {
-                onCountdownChanged(i)
-                delay(1000)
-            }
-            onEpisodeStreamSelected(selected, nextVideo, resolveRun.tried)
-            onNextEpisodeCardVisibleChanged(false)
-            onCountdownChanged(null)
-            onSourceNameChanged(null)
-        } else {
-            onManualSelectionRequired(nextVideo)
-            onNextEpisodeCardVisibleChanged(false)
-        }
     }
+
+    override fun coordinator(playback: NextEpisodePlayback): NextEpisodeStreamSelectionCoordinator {
+        val addons = AddonRepository.uiState.value.addons.enabledAddons().map { it.displayTitle }.toSet()
+        val debrid = DebridSettingsRepository.snapshot()
+        return playback.coordinator(
+            rules = StreamAutoPlaySelector,
+            installedAddonNames = addons + UsenetPlayback.autoPlayAddonNames(),
+            debridEnabled = debrid.canResolvePlayableLinks,
+            resolverProviderId = debrid.activeResolverProviderId,
+        )
+    }
+
+    override suspend fun resolve(stream: StreamItem): PlayerSourceResolveAttempt<StreamItem, DirectDebridPlayableResult> =
+        when (val result = DirectDebridPlaybackResolver.resolveToPlayableStream(stream, video.season, video.episode)) {
+            is DirectDebridPlayableResult.Success -> PlayerSourceResolveAttempt.Resolved(result.stream)
+            else -> PlayerSourceResolveAttempt.Failed(result)
+        }
+
+    override fun nextCandidate(failed: StreamItem, triedKeys: Set<String>) = nextSourceFallbackCandidate(
+        streams = current().streams,
+        settings = settings,
+        triedKeys = triedKeys,
+        failedAddonId = failed.addonId,
+        failedInfoHash = failed.p2pInfoHash,
+    )
 }
 
 internal fun PlayerScreenRuntime.preloadNextEpisodeSources() {
