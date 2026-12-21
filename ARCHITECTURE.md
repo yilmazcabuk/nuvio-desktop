@@ -29,6 +29,20 @@ An interface that a workflow needs from the outside world is called a port. The 
 - [SearchCatalogs](application/src/commonMain/kotlin/com/nuvio/app/features/search/application/SearchCatalogs.kt) handles cancellation and ordered partial results. [SearchCatalogAdapter](composeApp/src/commonMain/kotlin/com/nuvio/app/features/search/SearchCatalogAdapter.kt) knows how to query installed add-ons.
 - [PullLibraryChanges](application/src/commonMain/kotlin/com/nuvio/app/features/library/application/PullLibraryChanges.kt) obtains the cursor before a snapshot and replays subsequent edits. The app supplies the selected transport and commits results to the active profile.
 
+## Finding a feature boundary
+
+| Feature | Rules and workflow | App responsibilities |
+| --- | --- | --- |
+| Profile sync | [ProfileSync](application/src/commonMain/kotlin/com/nuvio/app/core/sync/ProfileSync.kt) orders prerequisites, runs independent pulls concurrently and coalesces overlapping requests. | Choose the active account and supply provider calls. |
+| Catalogs and home | [LoadCatalog](application/src/commonMain/kotlin/com/nuvio/app/features/catalog/LoadCatalog.kt) shares pending requests. [Home row loading](application/src/commonMain/kotlin/com/nuvio/app/features/home/CompleteHomeRows.kt) fills remaining results. | Convert add-on responses, manage caches and render rows. |
+| Downloads | [DownloadTransfer](domain/src/commonMain/kotlin/com/nuvio/app/features/downloads/DownloadTransfer.kt) defines transfer state. [TransferDownloads](application/src/commonMain/kotlin/com/nuvio/app/features/downloads/TransferDownloads.kt) owns attempts, retries and cancellation. | Map stored items, start platform tasks and resolve local files. |
+| Watch parties | [PartySync](domain/src/commonMain/kotlin/com/nuvio/app/features/party/PartySync.kt) resolves drift and elects a coordinator. [CoordinatePartyPlayback](application/src/commonMain/kotlin/com/nuvio/app/features/party/CoordinatePartyPlayback.kt) handles waits and timeouts. | Encode network messages, manage the connection and supply time sources. |
+| Media servers | [LibraryIndex](domain/src/commonMain/kotlin/com/nuvio/app/features/servers/LibraryIndex.kt) checks identifiers and dates. [Title lookup](application/src/commonMain/kotlin/com/nuvio/app/features/servers/FindServerTitles.kt) queries libraries and reads index pages. | Map provider responses, store credentials and cache results. |
+| Watch history | [EditWatchHistory](application/src/commonMain/kotlin/com/nuvio/app/features/watching/application/EditWatchHistory.kt) coordinates updates. [ProgressSourceTransitions](application/src/commonMain/kotlin/com/nuvio/app/features/watchprogress/ProgressSourceTransitions.kt) cancels superseded refreshes. | Connect storage, catalog metadata and provider adapters. |
+| Membership and settings | [VerifyMemberAccess](application/src/commonMain/kotlin/com/nuvio/app/features/membership/VerifyMemberAccess.kt) scopes verification to the active account. [ChangeAppIcon](application/src/commonMain/kotlin/com/nuvio/app/features/settings/ChangeAppIcon.kt) applies the selection and reacts to access changes. | Read cached grants and invoke platform icon APIs. |
+
+When splitting a Kotlin file across modules, give files with top-level functions or properties distinct names within the same package. On the JVM, two files named `Example.kt` can both produce `ExampleKt.class`, hiding one module's methods at runtime.
+
 ## Verification
 
 Use the Gradle wrapper from the repository root. On Windows use `.\gradlew.bat` in place of `./gradlew`.
@@ -40,4 +54,4 @@ Use the Gradle wrapper from the repository root. On Windows use `.\gradlew.bat` 
 
 The first command exercises the inner modules with fakes and deterministic inputs. The second includes their tests and the desktop UI and adapter tests. To filter a test by name, select the Gradle module containing its source. See the [local API instructions](README.md#connect-to-a-self-hosted-server) for the opt-in live test.
 
-Compiling the app runs `:checkArchitecture`. It checks imports in the shared domain and application modules and flags direct HTTP, Supabase and database imports in screen, dialog, content and banner files. Gradle's module classpaths prevent the inner modules from linking to app code. During review, also check that callers pass domain values across the boundary and keep platform-specific decisions in adapters.
+Compiling the app runs `:checkArchitecture`. It checks imports in the shared domain and application modules and flags direct HTTP, Supabase and database imports in screen, dialog, content, banner, page and view model files. Gradle's module classpaths prevent the inner modules from linking to app code. [ModuleClassesTest](composeApp/src/desktopTest/kotlin/com/nuvio/app/architecture/ModuleClassesTest.kt) checks the compiled desktop modules for duplicate JVM classes. During review, also check that callers pass domain values across the boundary and keep platform-specific decisions in adapters.
