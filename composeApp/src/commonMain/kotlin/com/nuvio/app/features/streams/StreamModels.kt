@@ -6,13 +6,6 @@ import com.nuvio.app.features.usenet.UsenetRepository
 fun StreamItem.isSelectableForPlayback(debridEnabled: Boolean): Boolean =
     isSelectableForPlayback(debridEnabled, AppFeaturePolicy.p2pEnabled, isUsenet && UsenetRepository.isSupported)
 
-enum class StreamsEmptyStateReason {
-    NoAddonsInstalled,
-    NoCompatibleAddons,
-    NoStreamsFound,
-    StreamFetchFailed,
-}
-
 data class StreamsUiState(
     val requestToken: String? = null,
     val autoPlayDecided: Boolean = false,

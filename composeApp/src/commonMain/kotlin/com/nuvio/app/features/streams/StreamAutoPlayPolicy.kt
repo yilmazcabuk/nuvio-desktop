@@ -7,16 +7,9 @@ object StreamAutoPlayPolicy {
         if (settings.streamReuseLastLinkEnabled) return true
         if (settings.streamAutoPlayReuseBingeGroup && settings.streamAutoPlayPreferBingeGroup) return true
 
-        return when (settings.streamAutoPlayMode) {
-            StreamAutoPlayMode.MANUAL -> false
-            StreamAutoPlayMode.FIRST_STREAM -> true
-            StreamAutoPlayMode.REGEX_MATCH -> isRegexSelectionConfigured(settings.streamAutoPlayRegex)
-        }
+        return shouldStartDirectPlayback(false, settings.streamAutoPlayMode, settings.streamAutoPlayRegex, null)
     }
 
-    fun isRegexSelectionConfigured(regexPattern: String): Boolean {
-        val pattern = regexPattern.trim()
-        if (pattern.isEmpty() || !pattern.any { it.isLetterOrDigit() }) return false
-        return runCatching { Regex(pattern, RegexOption.IGNORE_CASE) }.isSuccess
-    }
+    fun isRegexSelectionConfigured(regexPattern: String): Boolean =
+        com.nuvio.app.features.streams.isRegexSelectionConfigured(regexPattern)
 }
