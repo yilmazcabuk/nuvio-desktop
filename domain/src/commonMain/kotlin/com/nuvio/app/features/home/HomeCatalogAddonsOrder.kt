@@ -1,6 +1,6 @@
 package com.nuvio.app.features.home
 
-internal fun followAddonsOrderKeys(
+fun followAddonsOrderKeys(
     addonKeys: List<String>,
     collectionKeys: List<String>,
     referenceOrderKeys: List<String>,
@@ -38,7 +38,7 @@ internal fun followAddonsOrderKeys(
     return moveCollectionsToAddonBoundaries(result, collectionKeySet, ownerOf)
 }
 
-internal fun moveCollectionAcrossAddonBlock(
+fun moveCollectionAcrossAddonBlock(
     order: List<String>,
     key: String,
     direction: Int,
@@ -71,7 +71,7 @@ internal fun moveCollectionAcrossAddonBlock(
     }
 }
 
-internal fun dragCollectionOverAddonBlock(
+fun dragCollectionOverAddonBlock(
     order: List<String>,
     key: String,
     targetKey: String,

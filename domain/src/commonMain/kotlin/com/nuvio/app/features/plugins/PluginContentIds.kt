@@ -1,6 +1,6 @@
 package com.nuvio.app.features.plugins
 
-internal fun pluginContentId(
+fun pluginContentId(
     videoId: String,
     season: Int?,
     episode: Int?,

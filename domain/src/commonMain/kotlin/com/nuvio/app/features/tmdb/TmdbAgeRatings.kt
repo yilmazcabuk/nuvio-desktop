@@ -11,7 +11,7 @@ private val languageDefaultRegions = mapOf(
     "zh" to "CN",
 )
 
-internal fun preferredAgeRatingRegions(normalizedLanguage: String): List<String> {
+fun preferredAgeRatingRegions(normalizedLanguage: String): List<String> {
     val languageCode = normalizedLanguage.substringBefore("-").lowercase()
     val region = normalizedLanguage.substringAfter("-", "").uppercase().takeIf { it.length == 2 }
         ?: languageDefaultRegions[languageCode]

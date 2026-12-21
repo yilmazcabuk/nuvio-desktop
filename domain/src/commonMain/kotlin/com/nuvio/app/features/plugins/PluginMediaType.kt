@@ -1,7 +1,13 @@
 package com.nuvio.app.features.plugins
 
+fun normalizePluginType(value: String): String =
+    when (value.lowercase()) {
+        "series", "show", "other" -> "tv"
+        else -> value.lowercase()
+    }
+
 /** Restore the declared episodic JS type after the TMDB bridge has mapped series to tv. */
-internal fun jsPluginMediaType(
+fun jsPluginMediaType(
     mediaType: String,
     supportedTypes: List<String>,
     season: Int?,
