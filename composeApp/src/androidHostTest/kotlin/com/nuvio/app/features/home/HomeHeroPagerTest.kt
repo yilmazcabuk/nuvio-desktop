@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
@@ -78,10 +79,12 @@ class HomeHeroPagerTest {
         val intermediateTitle = (1..6)
             .map { hasText("Hero $it") }
             .reduce { matcher, next -> matcher or next }
+        // The pager precomposes transparent neighbors while scrolling. Check visibility on every frame.
+        val visible = SemanticsMatcher("is visible") { it.computeEffectiveAlpha() > 0f }
         repeat(100) {
             compose.mainClock.advanceTimeByFrame()
-            compose.onAllNodes(intermediateTitle).assertCountEquals(0)
+            compose.onAllNodes(intermediateTitle and visible).assertCountEquals(0)
         }
-        compose.onNodeWithText("Hero $expectedIndex").assertIsDisplayed()
+        compose.onNode(hasText("Hero $expectedIndex") and visible).assertIsDisplayed()
     }
 }
