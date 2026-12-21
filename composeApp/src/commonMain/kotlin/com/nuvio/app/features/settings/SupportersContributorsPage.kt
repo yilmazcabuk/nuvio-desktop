@@ -54,15 +54,9 @@ import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioSurfaceCard
-import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.membership.MembershipOverviewRepository
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.json.Json
-import kotlin.math.roundToInt
 import nuvio.composeapp.generated.resources.*
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 private enum class CommunityTab {
@@ -71,197 +65,6 @@ private enum class CommunityTab {
 }
 
 private const val PatreonMembershipUrl = "https://www.patreon.com/settings/memberships"
-
-private data class CommunityUiState(
-    val selectedTab: CommunityTab = CommunityTab.Contributors,
-    val isContributorsLoading: Boolean = false,
-    val hasLoadedContributors: Boolean = false,
-    val contributors: List<CommunityContributor> = emptyList(),
-    val contributorsErrorMessage: String? = null,
-    val donationProgress: DonationProgress? = null,
-    val isSupportersLoading: Boolean = false,
-    val hasLoadedSupporters: Boolean = false,
-    val supporters: List<CommunitySupporter> = emptyList(),
-    val supportersErrorMessage: String? = null,
-)
-
-@Serializable
-private data class ContributionsResponseDto(
-    val contributors: List<ContributionDto> = emptyList(),
-)
-
-@Serializable
-private data class ContributionDto(
-    val name: String? = null,
-    val avatar: String? = null,
-    val profile: String? = null,
-    val total: Int? = null,
-)
-
-@Serializable
-private data class DonationsResponseDto(
-    val monthlyGoal: DonationMonthlyGoalDto? = null,
-)
-
-@Serializable
-private data class DonationMonthlyGoalDto(
-    val progressPercent: Double? = null,
-    val monthLabel: String? = null,
-)
-
-@Serializable
-private data class SupportersWallResponseDto(
-    val top: SupportersWallGroupDto = SupportersWallGroupDto(),
-)
-
-@Serializable
-private data class SupportersWallGroupDto(
-    val members: List<SupporterMemberDto> = emptyList(),
-)
-
-@Serializable
-private data class SupporterMemberDto(
-    val displayName: String? = null,
-    val avatarUrl: String? = null,
-    val membershipLevel: String? = null,
-    val supporterSince: String? = null,
-)
-
-internal data class CommunityContributor(
-    val login: String,
-    val avatarUrl: String?,
-    val profileUrl: String?,
-    val totalContributions: Int,
-)
-
-internal data class CommunitySupporter(
-    val key: String,
-    val name: String,
-    val avatarUrl: String?,
-    val membershipLevel: String,
-    val supporterSince: String?,
-)
-
-internal data class DonationProgress(
-    val progressPercent: Int,
-)
-
-internal data class SupportersResult(
-    val supporters: List<CommunitySupporter>,
-    val progress: DonationProgress?,
-)
-
-private object SupportersContributorsRepository {
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
-
-    suspend fun getContributors(): Result<List<CommunityContributor>> = runCatching {
-        val contributionsUrl = CommunityConfig.CONTRIBUTIONS_URL.trim()
-        check(contributionsUrl.isNotBlank()) {
-            getString(Res.string.community_error_unable_load_contributors)
-        }
-
-        val response = httpRequestRaw(
-            method = "GET",
-            url = contributionsUrl,
-            headers = emptyMap(),
-            body = "",
-        )
-        if (response.status !in 200..299) {
-            error(getString(Res.string.community_error_contributors_request_failed))
-        }
-
-        json.decodeFromString<ContributionsResponseDto>(response.body)
-            .contributors
-            .mapNotNull(::normalizeContributor)
-            .sortedWith(
-                compareByDescending<CommunityContributor> { it.totalContributions }
-                    .thenBy { it.login.lowercase() },
-            )
-    }
-
-    suspend fun getSupporters(): Result<SupportersResult> = runCatching {
-        val wallUrl = CommunityConfig.SUPPORTERS_WALL_URL.trim()
-        check(wallUrl.isNotBlank()) {
-            getString(Res.string.community_supporters_not_configured)
-        }
-
-        val response = httpRequestRaw(
-            method = "GET",
-            url = wallUrl,
-            headers = emptyMap(),
-            body = "",
-        )
-        if (response.status !in 200..299) {
-            error(getString(Res.string.community_error_supporters_request_failed))
-        }
-
-        val supporters = json.decodeFromString<SupportersWallResponseDto>(response.body)
-            .top
-            .members
-            .mapNotNull { member ->
-                val name = member.displayName?.trim().orEmpty()
-                if (name.isBlank()) return@mapNotNull null
-
-                CommunitySupporter(
-                    key = "${name.lowercase()}-${member.supporterSince.orEmpty()}",
-                    name = name,
-                    avatarUrl = member.avatarUrl?.trim()?.takeIf { it.isNotBlank() },
-                    membershipLevel = member.membershipLevel?.trim()?.takeIf { it.isNotBlank() }
-                        ?: "SUPPORTER",
-                    supporterSince = member.supporterSince?.trim()?.takeIf { it.isNotBlank() },
-                )
-            }
-            .mapIndexed { index, supporter ->
-                supporter.copy(key = "${supporter.key}#$index")
-            }
-
-        SupportersResult(
-            supporters = supporters,
-            progress = if (AppFeaturePolicy.donationProgressEnabled) getDonationProgress() else null,
-        )
-    }
-
-    private suspend fun getDonationProgress(): DonationProgress? = runCatching {
-        val baseUrl = CommunityConfig.DONATIONS_BASE_URL.trim().removeSuffix("/")
-        if (baseUrl.isBlank()) return@runCatching null
-
-        val response = httpRequestRaw(
-            method = "GET",
-            url = "$baseUrl/api/donations?view=recent",
-            headers = emptyMap(),
-            body = "",
-        )
-        if (response.status !in 200..299) return@runCatching null
-
-        json.decodeFromString<DonationsResponseDto>(response.body)
-            .monthlyGoal
-            ?.progressPercent
-            ?.toDonationProgressPercent()
-            ?.let { percent -> DonationProgress(progressPercent = percent) }
-    }.getOrNull()
-
-    private fun normalizeContributor(dto: ContributionDto): CommunityContributor? {
-        val login = dto.name?.trim().orEmpty()
-        val contributions = dto.total ?: 0
-        if (login.isBlank() || contributions <= 0) return null
-
-        return CommunityContributor(
-            login = login,
-            avatarUrl = dto.avatar?.trim()?.takeIf { it.isNotBlank() },
-            profileUrl = dto.profile?.trim()?.takeIf { it.isNotBlank() },
-            totalContributions = contributions,
-        )
-    }
-
-    private fun Double.toDonationProgressPercent(): Int? {
-        if (isNaN()) return null
-        return when {
-            this >= 100.0 -> 100
-            this <= 0.0 -> 0
-            else -> roundToInt().coerceIn(0, 99)
-        }
-    }
-}
 
 @Composable
 fun SupportersContributorsSettingsScreen(
@@ -297,84 +100,36 @@ private fun SupportersContributorsBody(
     val donateUrl = remember { CommunityConfig.DONATIONS_DONATE_URL.trim().removeSuffix("/") }
     val donationsConfigured = remember { CommunityConfig.DONATIONS_BASE_URL.trim().isNotBlank() }
     val donateConfigured = donateUrl.isNotBlank()
-    val contributorsErrorFallback = stringResource(Res.string.community_error_unable_load_contributors)
-    val supportersErrorFallback = stringResource(Res.string.community_error_unable_load_supporters)
     val membershipState by remember {
         MembershipOverviewRepository.ensureStarted()
         MembershipOverviewRepository.state
     }.collectAsStateWithLifecycle()
 
-    var uiState by remember { mutableStateOf(CommunityUiState()) }
+    val loader = remember { CommunityDataSource.loader() }
+    val contributors by loader.contributorsState.collectAsStateWithLifecycle()
+    val supporters by loader.supportersState.collectAsStateWithLifecycle()
+    val contributorsError = when (contributors.error) {
+        null -> null
+        CommunityError.RequestFailed -> stringResource(Res.string.community_error_contributors_request_failed)
+        else -> stringResource(Res.string.community_error_unable_load_contributors)
+    }
+    val supportersError = when (supporters.error) {
+        null -> null
+        CommunityError.RequestFailed -> stringResource(Res.string.community_error_supporters_request_failed)
+        CommunityError.NotConfigured -> stringResource(Res.string.community_supporters_not_configured)
+        CommunityError.Unavailable -> stringResource(Res.string.community_error_unable_load_supporters)
+    }
+    var selectedTab by remember { mutableStateOf(CommunityTab.Contributors) }
     var selectedContributor by remember { mutableStateOf<CommunityContributor?>(null) }
     var selectedSupporter by remember { mutableStateOf<CommunitySupporter?>(null) }
 
-    fun loadContributors(force: Boolean) {
-        if (uiState.isContributorsLoading) return
-        if (!force && uiState.hasLoadedContributors) return
-        scope.launch {
-            uiState = uiState.copy(
-                isContributorsLoading = true,
-                contributorsErrorMessage = null,
-            )
-            SupportersContributorsRepository.getContributors()
-                .onSuccess { contributors ->
-                    uiState = uiState.copy(
-                        isContributorsLoading = false,
-                        hasLoadedContributors = true,
-                        contributors = contributors,
-                        contributorsErrorMessage = null,
-                    )
-                }
-                .onFailure { error ->
-                    uiState = uiState.copy(
-                        isContributorsLoading = false,
-                        hasLoadedContributors = false,
-                        contributors = emptyList(),
-                        contributorsErrorMessage = error.message ?: contributorsErrorFallback,
-                    )
-                }
-        }
+    LaunchedEffect(loader) {
+        launch { loader.loadContributors() }
+        launch { loader.loadSupporters() }
     }
 
-    fun loadSupporters(force: Boolean) {
-        if (uiState.isSupportersLoading) return
-        if (!force && uiState.hasLoadedSupporters) return
-        scope.launch {
-            uiState = uiState.copy(
-                isSupportersLoading = true,
-                supportersErrorMessage = null,
-            )
-            SupportersContributorsRepository.getSupporters()
-                .onSuccess { result ->
-                    uiState = uiState.copy(
-                        isSupportersLoading = false,
-                        hasLoadedSupporters = true,
-                        supporters = result.supporters,
-                        donationProgress = result.progress,
-                        supportersErrorMessage = null,
-                    )
-                }
-                .onFailure { error ->
-                    uiState = uiState.copy(
-                        isSupportersLoading = false,
-                        hasLoadedSupporters = false,
-                        supporters = emptyList(),
-                        donationProgress = null,
-                        supportersErrorMessage = error.message ?: supportersErrorFallback,
-                    )
-                }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        loadContributors(force = false)
-        loadSupporters(force = false)
-    }
-
-    LaunchedEffect(uiState.selectedTab) {
-        if (uiState.selectedTab == CommunityTab.Supporters) {
-            loadSupporters(force = false)
-        }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == CommunityTab.Supporters) scope.launch { loader.loadSupporters() }
     }
 
     Column(
@@ -400,9 +155,9 @@ private fun SupportersContributorsBody(
             NuvioSurfaceCard {
                 if (donationsConfigured) {
                     DonationProgressSection(
-                        progress = uiState.donationProgress,
-                        isLoading = uiState.isSupportersLoading,
-                        errorMessage = uiState.supportersErrorMessage,
+                        progress = supporters.data?.progress,
+                        isLoading = supporters.loading,
+                        errorMessage = supportersError,
                     )
                 } else {
                     Text(
@@ -416,25 +171,25 @@ private fun SupportersContributorsBody(
 
         NuvioSurfaceCard {
             CommunityTabRow(
-                selectedTab = uiState.selectedTab,
-                onSelectTab = { tab -> uiState = uiState.copy(selectedTab = tab) },
+                selectedTab = selectedTab,
+                onSelectTab = { tab -> selectedTab = tab },
             )
         }
 
-        when (uiState.selectedTab) {
+        when (selectedTab) {
             CommunityTab.Contributors -> ContributorsCard(
-                contributors = uiState.contributors,
-                isLoading = uiState.isContributorsLoading,
-                errorMessage = uiState.contributorsErrorMessage,
-                onRetry = { loadContributors(force = true) },
+                contributors = contributors.data.orEmpty(),
+                isLoading = contributors.loading,
+                errorMessage = contributorsError,
+                onRetry = { scope.launch { loader.loadContributors(force = true) } },
                 onContributorClick = { selectedContributor = it },
             )
 
             CommunityTab.Supporters -> SupportersCard(
-                supporters = uiState.supporters,
-                isLoading = uiState.isSupportersLoading,
-                errorMessage = uiState.supportersErrorMessage,
-                onRetry = { loadSupporters(force = true) },
+                supporters = supporters.data?.supporters.orEmpty(),
+                isLoading = supporters.loading,
+                errorMessage = supportersError,
+                onRetry = { scope.launch { loader.loadSupporters(force = true) } },
                 onSupporterClick = { selectedSupporter = it },
             )
         }
