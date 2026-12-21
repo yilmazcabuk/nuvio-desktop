@@ -6,6 +6,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.i18n.localizedByteUnit
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.features.updater.application.CheckForUpdate
+import com.nuvio.app.features.updater.application.InstallResult
+import com.nuvio.app.features.updater.application.InstallUpdate
+import com.nuvio.app.features.updater.application.UpdateCheck
+import com.nuvio.app.features.updater.application.UpdatePreferences
+import com.nuvio.app.features.updater.domain.AppUpdate
+import com.nuvio.app.features.updater.domain.UpdateChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -19,16 +26,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
-
-data class AppUpdate(
-    val tag: String,
-    val title: String,
-    val notes: String,
-    val releaseUrl: String?,
-    val assetName: String,
-    val assetUrl: String,
-    val assetSizeBytes: Long?,
-)
 
 data class AppUpdaterUiState(
     val updateChannel: UpdateChannel = UpdateChannel.STABLE,
@@ -46,8 +43,13 @@ data class AppUpdaterUiState(
 
 class AppUpdaterController internal constructor(
     private val scope: CoroutineScope,
-    private val preferences: UpdatePreferences = UpdatePreferences.shared,
-    private val fetchUpdate: suspend (UpdateChannel) -> Result<AppUpdate> = AppUpdaterRepository::getLatestChannelUpdate,
+    private val preferences: UpdatePreferences = updatePreferences,
+    private val checkForUpdate: CheckForUpdate = CheckForUpdate(
+        source = AppUpdaterRepository,
+        selector = AppUpdaterPlatform.assetSelector,
+        installedVersion = AppUpdaterPlatform.currentVersionName,
+    ),
+    private val installation: InstallUpdate = InstallUpdate(AppUpdaterPlatform),
 ) {
     private val _uiState = MutableStateFlow(AppUpdaterUiState(updateChannel = preferences.channel.value))
     val uiState: StateFlow<AppUpdaterUiState> = _uiState.asStateFlow()
@@ -62,7 +64,7 @@ class AppUpdaterController internal constructor(
                 if (channel != _uiState.value.updateChannel) {
                     updateCheckJob?.cancel()
                     downloadJob?.cancel()
-                    _uiState.value.downloadedUpdatePath?.let(AppUpdaterPlatform::deleteDownloadedUpdate)
+                    _uiState.value.downloadedUpdatePath?.let(installation::discard)
                     _uiState.value = AppUpdaterUiState(updateChannel = channel)
                     if (!AppUpdaterPlatform.isDebugBuild) {
                         checkForUpdates(force = true, showNoUpdateFeedback = false)
@@ -105,75 +107,41 @@ class AppUpdaterController internal constructor(
                 )
             }
 
-            val ignoredTag = AppUpdaterPlatform.getIgnoredTag()
-            val result = fetchUpdate(channel)
+            val result = checkForUpdate(channel, preferences.ignoredTag, force)
+            val available = result as? UpdateCheck.Available
+            val showError = force && result is UpdateCheck.Failed
+            val feedback = when (result) {
+                is UpdateCheck.Available -> null
+                is UpdateCheck.UpToDate -> if (showNoUpdateFeedback) {
+                    getString(
+                        if (result.waitingForStable) Res.string.updates_waiting_for_stable
+                        else Res.string.updates_latest_version,
+                    )
+                } else null
+                is UpdateCheck.Failed -> if (showError || showNoUpdateFeedback) {
+                    result.cause.message ?: getString(Res.string.updates_check_failed)
+                } else null
+            }
             currentCoroutineContext().ensureActive()
             if (channel != preferences.channel.value) return@launch
-
-            result.onSuccess { update ->
-                val remoteNewer = if (channel == UpdateChannel.ALL_RELEASES) {
-                    VersionUtils.isRemoteNewerLegacy(update.tag, AppUpdaterPlatform.currentVersionName)
-                } else {
-                    VersionUtils.isRemoteNewer(update.tag, AppUpdaterPlatform.currentVersionName)
-                }
-                val ignored = ignoredTag != null && ignoredTag == update.tag
-                val shouldShowDialog = remoteNewer && (force || !ignored)
-
-                _uiState.update { state ->
-                    state.copy(
-                        isChecking = false,
-                        update = update.takeIf { remoteNewer },
-                        isUpdateAvailable = remoteNewer,
-                        isDownloading = false,
-                        downloadProgress = null,
-                        downloadedUpdatePath = state.downloadedUpdatePath.takeIf {
-                            remoteNewer && state.update?.tag == update.tag
-                        },
-                        showDialog = shouldShowDialog,
-                        showInstallPermissionDialog = false,
-                        errorMessage = null,
-                    )
-                }
-
-                if (showNoUpdateFeedback && !remoteNewer) {
-                    NuvioToastController.show(noUpdateMessage(channel))
-                }
-            }.onFailure { error ->
-                _uiState.update { state ->
-                    state.copy(
-                        isChecking = false,
-                        isDownloading = false,
-                        downloadProgress = null,
-                        downloadedUpdatePath = null,
-                        update = null,
-                        isUpdateAvailable = false,
-                        showDialog = force && error !is NoChannelReleaseException,
-                        showInstallPermissionDialog = false,
-                        errorMessage = if (force && error !is NoChannelReleaseException) {
-                            error.message ?: getString(Res.string.updates_check_failed)
-                        } else {
-                            null
-                        },
-                    )
-                }
-
-                if (showNoUpdateFeedback) {
-                    NuvioToastController.show(
-                        if (error is NoChannelReleaseException) noUpdateMessage(channel)
-                        else error.message ?: getString(Res.string.updates_check_failed),
-                    )
-                }
+            _uiState.update { state ->
+                state.copy(
+                    isChecking = false,
+                    update = available?.update,
+                    isUpdateAvailable = available != null,
+                    isDownloading = false,
+                    downloadProgress = null,
+                    downloadedUpdatePath = state.downloadedUpdatePath.takeIf {
+                        available != null && state.update?.tag == available.update.tag
+                    },
+                    showDialog = available?.shouldNotify == true || showError,
+                    showInstallPermissionDialog = false,
+                    errorMessage = feedback.takeIf { showError },
+                )
             }
+            if (showNoUpdateFeedback && feedback != null) NuvioToastController.show(feedback)
         }
     }
-
-    private suspend fun noUpdateMessage(channel: UpdateChannel): String = getString(
-        if (channel == UpdateChannel.STABLE && VersionUtils.isPrerelease(AppUpdaterPlatform.currentVersionName)) {
-            Res.string.updates_waiting_for_stable
-        } else {
-            Res.string.updates_latest_version
-        },
-    )
 
     fun dismissDialog() {
         _uiState.update { state ->
@@ -187,7 +155,7 @@ class AppUpdaterController internal constructor(
 
     fun ignoreThisVersion() {
         val tag = _uiState.value.update?.tag ?: return
-        AppUpdaterPlatform.setIgnoredTag(tag)
+        preferences.ignore(tag)
         dismissDialog()
     }
 
@@ -204,7 +172,6 @@ class AppUpdaterController internal constructor(
         val channel = preferences.channel.value
         downloadJob = scope.launch {
             previousDownload?.join()
-            val downloadContext = currentCoroutineContext()
             _uiState.update { state ->
                 state.copy(
                     isDownloading = true,
@@ -213,21 +180,11 @@ class AppUpdaterController internal constructor(
                 )
             }
 
-            val result = AppUpdaterPlatform.downloadUpdateAsset(
-                assetUrl = update.assetUrl,
-                assetName = update.assetName,
-            ) { downloadedBytes, totalBytes ->
-                downloadContext.ensureActive()
-                val progress = if (totalBytes != null && totalBytes > 0L) {
-                    (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
-                } else {
-                    null
-                }
+            val result = installation.download(update) { progress ->
                 _uiState.update { state ->
                     if (state.updateChannel == channel) state.copy(downloadProgress = progress) else state
                 }
             }
-            currentCoroutineContext().ensureActive()
             if (channel != preferences.channel.value) return@launch
             result.onSuccess { path ->
                 _uiState.update { state ->
@@ -253,18 +210,21 @@ class AppUpdaterController internal constructor(
         }
     }
 
-    fun installDownloadedUpdate() {
-        val updatePath = _uiState.value.downloadedUpdatePath ?: return
-        if (!AppUpdaterPlatform.canInstallDownloadedUpdate()) {
-            _uiState.update { state -> state.copy(showInstallPermissionDialog = true, showDialog = true) }
-            return
-        }
+    fun installDownloadedUpdate() = tryInstall(requestPermission = false)
 
-        AppUpdaterPlatform.installDownloadedUpdate(updatePath).onSuccess {
-            _uiState.update { state -> state.copy(showInstallPermissionDialog = false) }
-        }.onFailure { error ->
-            scope.launch {
-                val fallbackMessage = error.message ?: getString(Res.string.updates_install_failed)
+    fun resumeInstallation() = tryInstall(requestPermission = true)
+
+    private fun tryInstall(requestPermission: Boolean) {
+        val updatePath = _uiState.value.downloadedUpdatePath ?: return
+        when (val result = installation.install(updatePath)) {
+            InstallResult.Started -> _uiState.update { it.copy(showInstallPermissionDialog = false) }
+            InstallResult.PermissionRequired -> if (requestPermission) {
+                AppUpdaterPlatform.openInstallPermissionSettings()
+            } else {
+                _uiState.update { it.copy(showInstallPermissionDialog = true, showDialog = true) }
+            }
+            is InstallResult.Failed -> scope.launch {
+                val fallbackMessage = result.cause.message ?: getString(Res.string.updates_install_failed)
                 _uiState.update { state ->
                     state.copy(
                         errorMessage = fallbackMessage,
@@ -272,14 +232,6 @@ class AppUpdaterController internal constructor(
                     )
                 }
             }
-        }
-    }
-
-    fun resumeInstallation() {
-        if (AppUpdaterPlatform.canInstallDownloadedUpdate()) {
-            installDownloadedUpdate()
-        } else {
-            AppUpdaterPlatform.openInstallPermissionSettings()
         }
     }
 
@@ -301,7 +253,7 @@ class AppUpdaterController internal constructor(
                     - Release notes live behind the info button.
                 """.trimIndent(),
                 releaseUrl = null,
-        assetName = "Nuvio-debug-preview.apk",
+                assetName = "Nuvio-debug-preview.apk",
                 assetUrl = "debug://update-preview",
                 assetSizeBytes = 185L * 1024L * 1024L,
             ),

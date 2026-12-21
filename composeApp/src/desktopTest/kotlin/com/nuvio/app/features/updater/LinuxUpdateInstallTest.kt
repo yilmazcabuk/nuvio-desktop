@@ -1,5 +1,8 @@
 package com.nuvio.app.features.updater
 
+import com.nuvio.app.features.updater.domain.AppUpdateAssetCandidate
+import com.nuvio.app.features.updater.domain.AppUpdateAssetSelector
+import com.nuvio.app.features.updater.domain.selectBestUpdateAsset
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals

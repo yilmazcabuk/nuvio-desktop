@@ -2,6 +2,8 @@ package com.nuvio.app.features.updater
 
 import com.nuvio.app.core.build.AppVersionConfig
 import com.nuvio.app.core.storage.DesktopStorage
+import com.nuvio.app.features.updater.application.UpdateInstaller
+import com.nuvio.app.features.updater.domain.AppUpdateAssetSelector
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -33,7 +35,7 @@ private val desktopUpdaterHttpClient: HttpClient = HttpClient.newBuilder()
     .followRedirects(HttpClient.Redirect.NORMAL)
     .build()
 
-actual object AppUpdaterPlatform {
+actual object AppUpdaterPlatform : UpdateInstaller {
     private val currentOs: DesktopUpdaterOs = DesktopUpdaterOs.current()
     private val store = DesktopStorage.store(desktopUpdaterPreferencesName)
     actual val isDebugBuild: Boolean = false
@@ -65,8 +67,6 @@ actual object AppUpdaterPlatform {
 
     actual val currentVersionName: String = AppVersionConfig.DESKTOP_VERSION_NAME
 
-    actual fun getSupportedAbis(): List<String> = emptyList()
-
     actual fun getIgnoredTag(): String? = store.getString(ignoredTagKey)
 
     actual fun setIgnoredTag(tag: String?) {
@@ -79,11 +79,11 @@ actual object AppUpdaterPlatform {
         store.putString(updateChannelKey, channel)
     }
 
-    actual fun deleteDownloadedUpdate(path: String) {
+    actual override fun deleteDownloadedUpdate(path: String) {
         File(path).delete()
     }
 
-    actual suspend fun downloadUpdateAsset(
+    actual override suspend fun downloadUpdateAsset(
         assetUrl: String,
         assetName: String,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
@@ -138,11 +138,11 @@ actual object AppUpdaterPlatform {
         }
     }
 
-    actual fun canInstallDownloadedUpdate(): Boolean = true
+    actual override fun canInstallDownloadedUpdate(): Boolean = true
 
     actual fun openInstallPermissionSettings() = Unit
 
-    actual fun installDownloadedUpdate(path: String): Result<Unit> = runCatching {
+    actual override fun installDownloadedUpdate(path: String): Result<Unit> = runCatching {
         val updateFile = File(path)
         check(updateFile.exists()) { runBlocking { getString(Res.string.updates_downloaded_file_missing) } }
 

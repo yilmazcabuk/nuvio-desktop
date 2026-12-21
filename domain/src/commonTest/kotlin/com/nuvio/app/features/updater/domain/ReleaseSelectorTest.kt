@@ -1,11 +1,11 @@
-package com.nuvio.app.features.updater
+package com.nuvio.app.features.updater.domain
 
 import kotlin.test.assertEquals
 import kotlin.test.Test
 
 class ReleaseSelectorTest {
     @Test
-    fun `stable channel excludes GitHub and tag prereleases`() {
+    fun `stable channel excludes flagged and tag prereleases`() {
         val releases = listOf(
             release("1.1.0-beta.2", prerelease = true),
             release("1.1.0-beta.1"),
@@ -64,7 +64,7 @@ class ReleaseSelectorTest {
         name: String = tag,
         draft: Boolean = false,
         prerelease: Boolean = false
-    ) = GitHubReleaseDto(
+    ) = UpdateRelease(
         tagName = tag,
         name = name,
         draft = draft,

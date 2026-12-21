@@ -1,4 +1,4 @@
-package com.nuvio.app.features.updater
+package com.nuvio.app.features.updater.domain
 
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

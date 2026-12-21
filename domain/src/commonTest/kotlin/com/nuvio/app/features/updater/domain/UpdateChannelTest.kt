@@ -1,8 +1,9 @@
-package com.nuvio.app.features.updater
+package com.nuvio.app.features.updater.domain
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class UpdateChannelTest {
     @Test
@@ -20,10 +21,9 @@ class UpdateChannelTest {
     }
 
     @Test
-    fun savedChannelsAreCaseInsensitive() {
-        assertEquals(UpdateChannel.STABLE, UpdateChannel.fromStoredValue("stable"))
-        assertEquals(UpdateChannel.BETA, UpdateChannel.fromStoredValue("BETA"))
-        assertNull(UpdateChannel.fromStoredValue(null))
-        assertNull(UpdateChannel.fromStoredValue("nightly"))
+    fun channelsDifferOnNonSemanticVersionLabels() {
+        assertFalse(UpdateChannel.STABLE.isNewer("nightly", "previous"))
+        assertFalse(UpdateChannel.BETA.isNewer("nightly", "previous"))
+        assertTrue(UpdateChannel.ALL_RELEASES.isNewer("nightly", "previous"))
     }
 }

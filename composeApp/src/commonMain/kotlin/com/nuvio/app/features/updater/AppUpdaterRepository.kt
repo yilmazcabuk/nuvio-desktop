@@ -1,6 +1,10 @@
 package com.nuvio.app.features.updater
 
 import com.nuvio.app.features.addons.httpRequestRaw
+import com.nuvio.app.features.updater.application.UpdateReleaseSource
+import com.nuvio.app.features.updater.domain.AppUpdateAssetCandidate
+import com.nuvio.app.features.updater.domain.UpdateChannel
+import com.nuvio.app.features.updater.domain.UpdateRelease
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.SerialName
@@ -11,7 +15,7 @@ import nuvio.composeapp.generated.resources.updates_github_api_error
 import org.jetbrains.compose.resources.getString
 
 @Serializable
-internal data class GitHubReleaseDto(
+private data class GitHubReleaseDto(
     @SerialName("tag_name") val tagName: String? = null,
     val name: String? = null,
     val body: String? = null,
@@ -22,48 +26,37 @@ internal data class GitHubReleaseDto(
 )
 
 @Serializable
-internal data class GitHubAssetDto(
+private data class GitHubAssetDto(
     val name: String,
     @SerialName("browser_download_url") val browserDownloadUrl: String,
     val size: Long? = null,
     @SerialName("content_type") val contentType: String? = null,
 )
 
-internal class NoChannelReleaseException : IllegalStateException()
-
-internal data class AppUpdateAssetCandidate(
-    val name: String,
-    val downloadUrl: String,
-    val size: Long? = null,
-    val contentType: String? = null,
+private fun GitHubReleaseDto.toRelease() = UpdateRelease(
+    tagName = tagName,
+    name = name,
+    notes = body.orEmpty(),
+    draft = draft,
+    prerelease = prerelease,
+    releaseUrl = htmlUrl,
+    assets = assets.map { asset ->
+        AppUpdateAssetCandidate(
+            name = asset.name,
+            downloadUrl = asset.browserDownloadUrl,
+            size = asset.size,
+            contentType = asset.contentType,
+        )
+    },
 )
 
-internal fun selectBestUpdateAsset(
-    assets: List<AppUpdateAssetCandidate>,
-    selector: AppUpdateAssetSelector,
-): AppUpdateAssetCandidate? {
-    val updateAssets = assets.filter { asset ->
-        selector.fileExtensions.any { extension -> asset.name.endsWith(extension, ignoreCase = true) } ||
-            selector.contentTypes.any { it.equals(asset.contentType, ignoreCase = true) }
-    }
-    if (updateAssets.isEmpty()) return null
-    if (updateAssets.size == 1) return updateAssets.first()
-
-    for (fragment in selector.preferredNameFragments) {
-        updateAssets.firstOrNull { it.name.contains(fragment, ignoreCase = true) }?.let { return it }
-    }
-    return updateAssets.firstOrNull { asset ->
-        selector.fallbackNameFragments.any { asset.name.contains(it, ignoreCase = true) }
-    } ?: updateAssets.first()
-}
-
-internal object AppUpdaterRepository {
+internal object AppUpdaterRepository : UpdateReleaseSource {
     private val json = Json {
         ignoreUnknownKeys = true
         isLenient = true
     }
 
-    suspend fun getLatestChannelUpdate(channel: UpdateChannel): Result<AppUpdate> = runCatching {
+    override suspend fun releases(channel: UpdateChannel): List<UpdateRelease> {
         val source = AppUpdaterPlatform.releaseSource
         val response = httpRequestRaw(
             method = "GET",
@@ -75,17 +68,11 @@ internal object AppUpdaterRepository {
             body = "",
         )
         currentCoroutineContext().ensureActive()
-        if (response.status == 404) throw NoChannelReleaseException()
+        if (response.status == 404) return emptyList()
         if (response.status !in 200..299) {
             error(getString(Res.string.updates_github_api_error, response.status))
         }
-        selectUpdate(
-            responseBody = response.body,
-            channel = channel,
-            supportedAbis = AppUpdaterPlatform.getSupportedAbis(),
-            selector = AppUpdaterPlatform.assetSelector,
-        )
-            ?: throw NoChannelReleaseException()
+        return decodeReleases(response.body, channel)
     }
 
     internal fun releasePath(channel: UpdateChannel): String = when (channel) {
@@ -94,57 +81,10 @@ internal object AppUpdaterRepository {
         UpdateChannel.ALL_RELEASES -> "releases?per_page=20"
     }
 
-    internal fun selectUpdate(
-        responseBody: String,
-        channel: UpdateChannel,
-        supportedAbis: List<String>,
-        selector: AppUpdateAssetSelector = AppUpdateAssetSelector(
-            fileExtensions = listOf(".apk"),
-            contentTypes = listOf("application/vnd.android.package-archive"),
-            preferredNameFragments = supportedAbis,
-            fallbackNameFragments = listOf("universal", "all"),
-        ),
-    ): AppUpdate? {
-        val releases = when (channel) {
-            UpdateChannel.STABLE -> listOf(json.decodeFromString<GitHubReleaseDto>(responseBody))
+    internal fun decodeReleases(responseBody: String, channel: UpdateChannel): List<UpdateRelease> =
+        when (channel) {
+            UpdateChannel.STABLE -> listOf(json.decodeFromString<GitHubReleaseDto>(responseBody).toRelease())
             UpdateChannel.BETA, UpdateChannel.ALL_RELEASES ->
-                json.decodeFromString<List<GitHubReleaseDto>>(responseBody)
+                json.decodeFromString<List<GitHubReleaseDto>>(responseBody).map(GitHubReleaseDto::toRelease)
         }
-        val eligibleReleases = ReleaseSelector.eligibleReleases(releases, channel)
-        val releasesToCheck = if (channel == UpdateChannel.ALL_RELEASES) {
-            eligibleReleases.take(1)
-        } else {
-            eligibleReleases
-        }
-        return releasesToCheck.firstNotNullOfOrNull { release ->
-            val asset = selectBestUpdateAsset(
-                assets = release.assets.map { candidate ->
-                    AppUpdateAssetCandidate(
-                        name = candidate.name,
-                        downloadUrl = candidate.browserDownloadUrl,
-                        size = candidate.size,
-                        contentType = candidate.contentType,
-                    )
-                },
-                selector = selector,
-            ) ?: return@firstNotNullOfOrNull null
-            val tag = if (channel == UpdateChannel.ALL_RELEASES) {
-                release.tagName?.takeIf(String::isNotBlank)
-                    ?: release.name?.takeIf(String::isNotBlank)
-                    ?: return@firstNotNullOfOrNull null
-            } else {
-                release.tagName?.takeIf { VersionUtils.parse(it) != null }
-                    ?: release.name.orEmpty()
-            }
-            AppUpdate(
-                tag = tag,
-                title = release.name?.takeIf { it.isNotBlank() } ?: tag,
-                notes = release.body.orEmpty(),
-                releaseUrl = release.htmlUrl,
-                assetName = asset.name,
-                assetUrl = asset.downloadUrl,
-                assetSizeBytes = asset.size,
-            )
-        }
-    }
 }

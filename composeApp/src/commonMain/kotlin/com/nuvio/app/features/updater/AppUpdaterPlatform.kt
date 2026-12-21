@@ -1,5 +1,8 @@
 package com.nuvio.app.features.updater
 
+import com.nuvio.app.features.updater.application.UpdateInstaller
+import com.nuvio.app.features.updater.domain.AppUpdateAssetSelector
+
 data class AppUpdateReleaseSource(
     val owner: String,
     val repo: String,
@@ -8,19 +11,17 @@ data class AppUpdateReleaseSource(
     val userAgent: String,
 )
 
-data class AppUpdateAssetSelector(
-    val fileExtensions: List<String>,
-    val contentTypes: List<String> = emptyList(),
-    val preferredNameFragments: List<String> = emptyList(),
-    val fallbackNameFragments: List<String> = emptyList(),
+internal fun apkAssetSelector(supportedAbis: List<String>) = AppUpdateAssetSelector(
+    fileExtensions = listOf(".apk"),
+    contentTypes = listOf("application/vnd.android.package-archive"),
+    preferredNameFragments = supportedAbis,
+    fallbackNameFragments = listOf("universal", "all"),
 )
 
-expect object AppUpdaterPlatform {
+expect object AppUpdaterPlatform : UpdateInstaller {
     val isSupported: Boolean
     val isDebugBuild: Boolean
     val hasSingleUpdateChannel: Boolean
-
-    fun getSupportedAbis(): List<String>
 
     val releaseSource: AppUpdateReleaseSource
 
@@ -36,17 +37,17 @@ expect object AppUpdaterPlatform {
 
     fun setUpdateChannel(channel: String)
 
-    fun deleteDownloadedUpdate(path: String)
+    override fun deleteDownloadedUpdate(path: String)
 
-    suspend fun downloadUpdateAsset(
+    override suspend fun downloadUpdateAsset(
         assetUrl: String,
         assetName: String,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): Result<String>
 
-    fun canInstallDownloadedUpdate(): Boolean
+    override fun canInstallDownloadedUpdate(): Boolean
 
     fun openInstallPermissionSettings()
 
-    fun installDownloadedUpdate(path: String): Result<Unit>
+    override fun installDownloadedUpdate(path: String): Result<Unit>
 }

@@ -1,6 +1,6 @@
-package com.nuvio.app.features.updater
+package com.nuvio.app.features.updater.domain
 
-internal data class SemanticVersion(
+data class SemanticVersion(
     val major: Long,
     val minor: Long,
     val patch: Long,
@@ -43,7 +43,7 @@ internal data class SemanticVersion(
     }
 }
 
-internal object VersionUtils {
+object VersionUtils {
     private val versionPattern = Regex(
         "^(\\d+)\\.(\\d+)\\.(\\d+)" +
             "(?:-([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?" +

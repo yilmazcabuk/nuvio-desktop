@@ -1,8 +1,10 @@
 package com.nuvio.app.features.updater
 
 import com.nuvio.app.core.build.AppVersionConfig
+import com.nuvio.app.features.updater.application.UpdateInstaller
+import com.nuvio.app.features.updater.domain.AppUpdateAssetSelector
 
-actual object AppUpdaterPlatform {
+actual object AppUpdaterPlatform : UpdateInstaller {
     actual val isSupported: Boolean = true
     actual val isDebugBuild: Boolean
         get() = AndroidAppUpdaterPlatform.isDebugBuild()
@@ -16,16 +18,9 @@ actual object AppUpdaterPlatform {
     )
 
     actual val assetSelector: AppUpdateAssetSelector
-        get() = AppUpdateAssetSelector(
-            fileExtensions = listOf(".apk"),
-            contentTypes = listOf("application/vnd.android.package-archive"),
-            preferredNameFragments = AndroidAppUpdaterPlatform.getSupportedAbis(),
-            fallbackNameFragments = listOf("universal", "all"),
-        )
+        get() = apkAssetSelector(AndroidAppUpdaterPlatform.getSupportedAbis())
 
     actual val currentVersionName: String = AppVersionConfig.VERSION_NAME
-
-    actual fun getSupportedAbis(): List<String> = AndroidAppUpdaterPlatform.getSupportedAbis()
 
     actual fun getIgnoredTag(): String? = AndroidAppUpdaterPlatform.getIgnoredTag()
 
@@ -39,21 +34,21 @@ actual object AppUpdaterPlatform {
         AndroidAppUpdaterPlatform.setUpdateChannel(channel)
     }
 
-    actual fun deleteDownloadedUpdate(path: String) {
+    actual override fun deleteDownloadedUpdate(path: String) {
         AndroidAppUpdaterPlatform.deleteDownloadedUpdate(path)
     }
 
-    actual suspend fun downloadUpdateAsset(
+    actual override suspend fun downloadUpdateAsset(
         assetUrl: String,
         assetName: String,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): Result<String> = AndroidAppUpdaterPlatform.downloadUpdateAsset(assetUrl, assetName, onProgress)
 
-    actual fun canInstallDownloadedUpdate(): Boolean = AndroidAppUpdaterPlatform.canRequestPackageInstalls()
+    actual override fun canInstallDownloadedUpdate(): Boolean = AndroidAppUpdaterPlatform.canRequestPackageInstalls()
 
     actual fun openInstallPermissionSettings() {
         AndroidAppUpdaterPlatform.openUnknownSourcesSettings()
     }
 
-    actual fun installDownloadedUpdate(path: String): Result<Unit> = AndroidAppUpdaterPlatform.installDownloadedUpdate(path)
+    actual override fun installDownloadedUpdate(path: String): Result<Unit> = AndroidAppUpdaterPlatform.installDownloadedUpdate(path)
 }

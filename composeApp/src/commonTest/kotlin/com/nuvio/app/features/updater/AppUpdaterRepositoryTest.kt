@@ -1,5 +1,9 @@
 package com.nuvio.app.features.updater
 
+import com.nuvio.app.features.updater.domain.AppUpdate
+import com.nuvio.app.features.updater.domain.AppUpdateAssetSelector
+import com.nuvio.app.features.updater.domain.ReleaseSelector
+import com.nuvio.app.features.updater.domain.UpdateChannel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -65,10 +69,9 @@ class AppUpdaterRepositoryTest {
                 {"name": "Nuvio.dmg", "browser_download_url": "https://example.com/stable.dmg"}]}
         ]"""
 
-        val update = AppUpdaterRepository.selectUpdate(
-            responseBody = response,
+        val update = select(
+            response = response,
             channel = UpdateChannel.ALL_RELEASES,
-            supportedAbis = emptyList(),
             selector = AppUpdateAssetSelector(fileExtensions = listOf(".dmg")),
         )
 
@@ -88,10 +91,37 @@ class AppUpdaterRepositoryTest {
         assertEquals("app-arm64-v8a.apk", select(response, UpdateChannel.STABLE)?.assetName)
         assertEquals(
             "app-universal.apk",
-            AppUpdaterRepository.selectUpdate(response, UpdateChannel.STABLE, listOf("armeabi-v7a"))?.assetName,
+            select(response, UpdateChannel.STABLE, apkAssetSelector(listOf("armeabi-v7a")))?.assetName,
         )
     }
 
-    private fun select(response: String, channel: UpdateChannel): AppUpdate? =
-        AppUpdaterRepository.selectUpdate(response, channel, listOf("arm64-v8a"))
+    @Test
+    fun adapterPreservesNotesAndInstallerMetadata() {
+        val response = """{
+            "tag_name": "1.1.0", "name": "Stable", "body": "Notes", "html_url": "https://example.com/release",
+            "assets": [{
+                "name": "Nuvio", "browser_download_url": "https://example.com/download",
+                "content_type": "application/vnd.android.package-archive", "size": 12345
+            }]
+        }"""
+        assertEquals(
+            AppUpdate(
+                tag = "1.1.0",
+                title = "Stable",
+                notes = "Notes",
+                releaseUrl = "https://example.com/release",
+                assetName = "Nuvio",
+                assetUrl = "https://example.com/download",
+                assetSizeBytes = 12345L,
+            ),
+            select(response, UpdateChannel.STABLE),
+        )
+    }
+
+    private fun select(
+        response: String,
+        channel: UpdateChannel,
+        selector: AppUpdateAssetSelector = apkAssetSelector(listOf("arm64-v8a")),
+    ): AppUpdate? =
+        ReleaseSelector.selectUpdate(AppUpdaterRepository.decodeReleases(response, channel), channel, selector)
 }

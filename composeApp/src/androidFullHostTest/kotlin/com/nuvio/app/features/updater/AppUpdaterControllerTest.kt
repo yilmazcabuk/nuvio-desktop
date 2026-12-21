@@ -4,6 +4,12 @@ import android.app.Application
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import com.nuvio.app.core.build.AppVersionConfig
+import com.nuvio.app.features.updater.application.CheckForUpdate
+import com.nuvio.app.features.updater.application.UpdatePreferences
+import com.nuvio.app.features.updater.application.UpdateReleaseSource
+import com.nuvio.app.features.updater.domain.AppUpdateAssetCandidate
+import com.nuvio.app.features.updater.domain.UpdateChannel
+import com.nuvio.app.features.updater.domain.UpdateRelease
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,7 +41,7 @@ class AppUpdaterControllerTest {
         context.getSharedPreferences("nuvio_updater", Context.MODE_PRIVATE).edit().clear().commit()
         context.applicationInfo.flags = context.applicationInfo.flags or ApplicationInfo.FLAG_DEBUGGABLE
         AndroidAppUpdaterPlatform.initialize(context)
-        preferences = UpdatePreferences("1.1.0")
+        preferences = createUpdatePreferences("1.1.0")
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     }
 
@@ -47,7 +53,7 @@ class AppUpdaterControllerTest {
     @Test
     fun forcedChecksDoNotOfferEqualOrOlderVersions() {
         listOf(AppVersionConfig.VERSION_NAME, "0.0.0").forEach { tag ->
-            val controller = controller { Result.success(update(tag)) }
+            val controller = controller { listOf(release(tag)) }
             controller.checkForUpdates(force = true, showNoUpdateFeedback = false)
 
             assertFalse(controller.uiState.value.isUpdateAvailable)
@@ -59,7 +65,7 @@ class AppUpdaterControllerTest {
     @Test
     fun manualChecksCanShowAnIgnoredNewerRelease() {
         AppUpdaterPlatform.setIgnoredTag("999.0.0")
-        val controller = controller { Result.success(update("999.0.0")) }
+        val controller = controller { listOf(release("999.0.0")) }
 
         controller.checkForUpdates(force = false, showNoUpdateFeedback = false)
         assertFalse(controller.uiState.value.showDialog)
@@ -70,7 +76,7 @@ class AppUpdaterControllerTest {
 
     @Test
     fun channelChangeDiscardsPendingUpdate() {
-        val controller = controller { Result.success(update("999.0.0")) }
+        val controller = controller { listOf(release("999.0.0")) }
         controller.checkForUpdates(force = true, showNoUpdateFeedback = false)
         assertTrue(controller.uiState.value.showDialog)
 
@@ -83,19 +89,19 @@ class AppUpdaterControllerTest {
     fun channelChangeChecksNewChannelAndIgnoresLateResults() {
         val context = RuntimeEnvironment.getApplication()
         context.applicationInfo.flags = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE.inv()
-        val oldResult = CompletableDeferred<Result<AppUpdate>>()
+        val oldResult = CompletableDeferred<List<UpdateRelease>>()
         val requestedChannels = mutableListOf<UpdateChannel>()
         val controller = controller { channel ->
             requestedChannels += channel
             if (channel == UpdateChannel.STABLE) {
                 withContext(NonCancellable) { oldResult.await() }
             } else {
-                Result.success(update("999.0.0-beta.1"))
+                listOf(release("999.0.0-beta.1"))
             }
         }
         controller.checkForUpdates(force = false, showNoUpdateFeedback = false)
         preferences.setChannel(UpdateChannel.BETA)
-        oldResult.complete(Result.success(update("999.0.0")))
+        oldResult.complete(listOf(release("999.0.0")))
 
         assertEquals(listOf(UpdateChannel.STABLE, UpdateChannel.BETA), requestedChannels)
         assertEquals(UpdateChannel.BETA, controller.uiState.value.updateChannel)
@@ -106,7 +112,7 @@ class AppUpdaterControllerTest {
 
     @Test
     fun noEligibleReleaseDoesNotOpenErrorDialog() {
-        val controller = controller { Result.failure(NoChannelReleaseException()) }
+        val controller = controller { emptyList() }
         controller.checkForUpdates(force = true, showNoUpdateFeedback = false)
 
         assertFalse(controller.uiState.value.showDialog)
@@ -126,16 +132,14 @@ class AppUpdaterControllerTest {
         assertEquals(AppUpdaterUiState(updateChannel = UpdateChannel.BETA), controller.uiState.value)
     }
 
-    private fun controller(fetch: suspend (UpdateChannel) -> Result<AppUpdate>) =
-        AppUpdaterController(scope, preferences, fetch)
+    private fun controller(source: UpdateReleaseSource) = AppUpdaterController(
+        scope = scope,
+        preferences = preferences,
+        checkForUpdate = CheckForUpdate(source, AppUpdaterPlatform.assetSelector, AppUpdaterPlatform.currentVersionName),
+    )
 
-    private fun update(tag: String) = AppUpdate(
-        tag = tag,
-        title = tag,
-        notes = "",
-        releaseUrl = null,
-        assetName = "app.apk",
-        assetUrl = "https://example.com/app.apk",
-        assetSizeBytes = null,
+    private fun release(tag: String) = UpdateRelease(
+        tagName = tag,
+        assets = listOf(AppUpdateAssetCandidate("app.apk", "https://example.com/app.apk")),
     )
 }

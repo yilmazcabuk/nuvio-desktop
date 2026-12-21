@@ -30,8 +30,8 @@ import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.updater.AppUpdaterPlatform
-import com.nuvio.app.features.updater.UpdateChannel
-import com.nuvio.app.features.updater.UpdatePreferences
+import com.nuvio.app.features.updater.domain.UpdateChannel
+import com.nuvio.app.features.updater.updatePreferences
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -40,7 +40,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun UpdateChannelSettingsRow(isTablet: Boolean) {
     if (AppUpdaterPlatform.hasSingleUpdateChannel) return
 
-    val channel by UpdatePreferences.shared.channel.collectAsState()
+    val channel by updatePreferences.channel.collectAsState()
     var showDialog by rememberSaveable { mutableStateOf(false) }
     val tokens = MaterialTheme.nuvio
     SettingsNavigationRow(
@@ -71,7 +71,7 @@ internal fun UpdateChannelSettingsRow(isTablet: Boolean) {
                             selected = option == channel,
                             role = Role.RadioButton,
                             onClick = {
-                                UpdatePreferences.shared.setChannel(option)
+                                updatePreferences.setChannel(option)
                                 showDialog = false
                             },
                         ).padding(vertical = 12.dp),

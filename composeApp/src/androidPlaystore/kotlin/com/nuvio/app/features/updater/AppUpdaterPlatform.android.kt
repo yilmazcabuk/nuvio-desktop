@@ -1,12 +1,14 @@
 package com.nuvio.app.features.updater
 
 import com.nuvio.app.core.build.AppVersionConfig
+import com.nuvio.app.features.updater.application.UpdateInstaller
+import com.nuvio.app.features.updater.domain.AppUpdateAssetSelector
 import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.updates_not_available
 import org.jetbrains.compose.resources.getString
 
-actual object AppUpdaterPlatform {
+actual object AppUpdaterPlatform : UpdateInstaller {
     actual val isSupported: Boolean = false
     actual val isDebugBuild: Boolean = false
     actual val hasSingleUpdateChannel: Boolean = false
@@ -24,13 +26,11 @@ actual object AppUpdaterPlatform {
 
     actual val currentVersionName: String = AppVersionConfig.VERSION_NAME
 
-    actual fun getSupportedAbis(): List<String> = emptyList()
-
     actual fun getIgnoredTag(): String? = null
 
     actual fun setIgnoredTag(tag: String?) = Unit
 
-    actual suspend fun downloadUpdateAsset(
+    actual override suspend fun downloadUpdateAsset(
         assetUrl: String,
         assetName: String,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
@@ -40,12 +40,12 @@ actual object AppUpdaterPlatform {
 
     actual fun setUpdateChannel(channel: String) = Unit
 
-    actual fun deleteDownloadedUpdate(path: String) = Unit
+    actual override fun deleteDownloadedUpdate(path: String) = Unit
 
-    actual fun canInstallDownloadedUpdate(): Boolean = false
+    actual override fun canInstallDownloadedUpdate(): Boolean = false
 
     actual fun openInstallPermissionSettings() = Unit
 
-    actual fun installDownloadedUpdate(path: String): Result<Unit> =
+    actual override fun installDownloadedUpdate(path: String): Result<Unit> =
         Result.failure(IllegalStateException(runBlocking { getString(Res.string.updates_not_available) }))
 }
