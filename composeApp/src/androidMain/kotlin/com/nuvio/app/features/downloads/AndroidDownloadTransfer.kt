@@ -64,21 +64,16 @@ internal suspend fun transferAndroidDownload(
                     }
                     if (!response.isSuccessful) throw DownloadHttpException(response.code)
                     val range = parseDownloadRange(response.header("Content-Range"), strictUnit = true)
-                    val resumed = response.code == 206
-                    if (resumed && range?.start != offset) {
-                        throw IOException("Server returned an invalid download range")
-                    }
-                    val startingBytes = if (resumed) offset else 0L
                     val body = response.body ?: throw IOException("Download response is empty")
-                    val contentLength = body.contentLength().takeIf { it >= 0L }
-                    val totalBytes = range?.total ?: contentLength?.let { startingBytes + it }
-                    val responseValidator = response.header("ETag")?.takeUnless { it.startsWith("W/") }
-                        ?: response.header("Last-Modified")
+                    val resume = resumeValidatedDownload(response.code, offset, range, body.contentLength())
+                        ?: throw IOException("Server returned an invalid download range")
+                    val totalBytes = resume.total
+                    val responseValidator = downloadValidator(response.header("ETag"), response.header("Last-Modified"))
                     onHeaders(totalBytes, responseValidator)
-                    var downloaded = startingBytes
+                    var downloaded = resume.start
                     onProgress(downloaded, totalBytes)
                     body.byteStream().use { input ->
-                        FileOutputStream(partial, resumed && offset > 0L).use { output ->
+                        FileOutputStream(partial, resume.append).use { output ->
                             val buffer = ByteArray(64 * 1024)
                             while (true) {
                                 ensureActive()

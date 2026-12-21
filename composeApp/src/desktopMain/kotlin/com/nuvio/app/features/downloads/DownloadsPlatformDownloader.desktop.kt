@@ -124,20 +124,17 @@ internal actual object DownloadsPlatformDownloader {
             offset = offset,
             request = { start -> sendDownloadRequest(request, start.takeIf { it > 0L }) },
             mustRestart = { response ->
-                response.statusCode() == 416 ||
-                    (response.statusCode() == 206 && response.contentRange()?.start != offset)
+                shouldRestartRangedDownload(response.statusCode(), offset, response.contentRange())
             },
             discard = { it.body().close() },
         )
 
         val statusCode = response.statusCode()
         val freshRangeEndExclusive = if (statusCode == 206 && resumeFromBytes == 0L) {
-            val range = response.contentRange()
-            if (range == null || range.start != 0L || range.total == null) {
+            response.contentRange().fullResponseEndExclusive() ?: run {
                 response.body().close()
                 error("Download server returned an unusable byte range for a full request")
             }
-            range.end + 1L
         } else {
             null
         }

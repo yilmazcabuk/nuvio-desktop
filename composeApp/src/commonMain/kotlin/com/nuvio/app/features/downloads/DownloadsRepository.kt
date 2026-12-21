@@ -41,6 +41,14 @@ object DownloadsRepository {
         now = DownloadsClock::nowEpochMs,
         defaultError = { runBlocking { getString(Res.string.download_failed) } },
     )
+    private val queue = ManageDownloadQueue(
+        transfers = transfers,
+        items = { _uiState.value.items },
+        restore = DownloadsPlatformDownloader::restoreItem,
+        removeFiles = ::removeFiles,
+        publish = ::publish,
+        persist = ::persist,
+    )
     private var hasLoaded = false
     private var nextDownloadOrdinal = 0L
 
@@ -144,10 +152,7 @@ object DownloadsRepository {
             items = _uiState.value.items,
             logicalKey = logicalKey,
             cancel = transfers::cancel,
-            removeFiles = { existing ->
-                DownloadsPlatformDownloader.removeFile(playableLocalFileUri(existing) ?: existing.localFileUri)
-                DownloadsPlatformDownloader.removePartialFile(existing.fileName)
-            },
+            removeFiles = ::removeFiles,
             create = {
                 val downloadId = nextDownloadId(now)
                 val fileName = downloadFileName(
@@ -212,18 +217,12 @@ object DownloadsRepository {
 
     fun pauseActiveDownloads() {
         ensureLoaded()
-        _uiState.value.items
-            .filter { it.status == DownloadStatus.Downloading }
-            .map { it.id }
-            .forEach(::pauseDownload)
+        queue.pauseActive()
     }
 
     fun resumePausedDownloads() {
         ensureLoaded()
-        _uiState.value.items
-            .filter { it.status == DownloadStatus.Paused }
-            .map { it.id }
-            .forEach(::resumeDownload)
+        queue.resumePaused()
     }
 
     fun resumeDownload(downloadId: String) {
@@ -236,25 +235,17 @@ object DownloadsRepository {
     }
 
     internal fun reattachBackgroundDownload(downloadId: String) {
-        if (!hasLoaded) return
-        val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return
-        transfers.cancel(downloadId)
-        val restored = DownloadsPlatformDownloader.restoreItem(item)
-        replaceItem(restored)
-        persist()
-        if (restored.status == DownloadStatus.Downloading) transfers.begin(restored.id)
+        if (hasLoaded) queue.reattach(downloadId)
     }
 
     fun cancelDownload(downloadId: String) {
         ensureLoaded()
-        val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return
+        queue.cancel(downloadId)
+    }
 
-        transfers.cancel(downloadId)
+    private fun removeFiles(item: DownloadItem) {
         DownloadsPlatformDownloader.removeFile(playableLocalFileUri(item) ?: item.localFileUri)
         DownloadsPlatformDownloader.removePartialFile(item.fileName)
-
-        publish(_uiState.value.items.filterNot { it.id == downloadId })
-        persist()
     }
 
     private fun loadFromDisk() {
@@ -267,25 +258,10 @@ object DownloadsRepository {
             return
         }
 
-        var shouldPersistNormalized = false
-        val normalized = DownloadsCodec.decodeItems(payload)
-            .map { item ->
-                val statusNormalized = DownloadsPlatformDownloader.restoreItem(item)
-
-                val localUriNormalized = normalizeCompletedLocalFileUri(statusNormalized)
-                if (localUriNormalized != item) {
-                    shouldPersistNormalized = true
-                }
-                localUriNormalized
-            }
-
-        _uiState.value = DownloadsUiState(normalized)
-        notifyLiveStatusPlatform()
-        if (shouldPersistNormalized) {
-            persist()
+        queue.restoreQueue(DownloadsCodec.decodeItems(payload), ::normalizeCompletedLocalFileUri) { normalized ->
+            _uiState.value = DownloadsUiState(normalized)
+            notifyLiveStatusPlatform()
         }
-        normalized.filter { it.status == DownloadStatus.Downloading }
-            .forEach { transfers.begin(it.id) }
     }
 
     private fun mutateItem(downloadId: String, transform: (DownloadItem) -> DownloadItem) {
@@ -307,16 +283,8 @@ object DownloadsRepository {
         }
     }
 
-    private fun replaceItem(item: DownloadItem) {
-        val updated = _uiState.value.items.map { existing ->
-            if (existing.id == item.id) item else existing
-        }
-        publish(updated)
-    }
-
     private fun publish(items: List<DownloadItem>) {
-        val previousStatuses = _uiState.value.items.associate { it.id to it.status }
-        if (items.any { it.status == DownloadStatus.Completed && previousStatuses[it.id].let { status -> status != null && status != DownloadStatus.Completed } }) {
+        if (items.hasNewlyCompleted(_uiState.value.items)) {
             _hasUnseenCompleted.value = true
         }
         _uiState.value = DownloadsUiState(

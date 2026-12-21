@@ -52,8 +52,6 @@ import platform.posix.fwrite
 private const val DOWNLOAD_REQUEST_TIMEOUT_SECONDS = 60.0
 private const val TORRENT_DOWNLOAD_REQUEST_TIMEOUT_SECONDS = 5.0 * 60.0
 private const val DOWNLOAD_RESOURCE_TIMEOUT_SECONDS = 24.0 * 60.0 * 60.0
-private const val PROGRESS_MIN_INTERVAL_SECONDS = 0.5
-private const val PROGRESS_MIN_BYTE_DELTA = 512L * 1024L
 
 private val backgroundSessionCompletionHandlers = mutableMapOf<String, () -> Unit>()
 
@@ -65,12 +63,15 @@ fun handleDownloadsBackgroundEvents(
 }
 
 private var torrentBackgroundTask: UIBackgroundTaskIdentifier = UIBackgroundTaskInvalid
-private val backgroundPausedTorrentIds = mutableSetOf<String>()
+private val backgroundDownloads = BackgroundDownloads(
+    items = { DownloadsRepository.uiState.value.items },
+    torrent = { it.torrentSource != null },
+    pause = DownloadsRepository::pauseDownload,
+    resume = DownloadsRepository::resumeDownload,
+)
 
 fun pauseDownloadsForAppBackground() {
-    val active = DownloadsRepository.uiState.value.items.filter { it.status == DownloadStatus.Downloading }
-    active.filter { it.torrentSource == null }.forEach { DownloadsRepository.pauseDownload(it.id) }
-    if (active.none { it.torrentSource != null } || torrentBackgroundTask != UIBackgroundTaskInvalid) return
+    if (!backgroundDownloads.enterBackground() || torrentBackgroundTask != UIBackgroundTaskInvalid) return
     torrentBackgroundTask = UIApplication.sharedApplication.beginBackgroundTaskWithName(
         taskName = "nuvio-torrent-downloads",
         expirationHandler = ::pauseTorrentDownloadsForBackground,
@@ -79,18 +80,11 @@ fun pauseDownloadsForAppBackground() {
 
 fun resumeDownloadsForAppForeground() {
     endTorrentBackgroundTask()
-    val pausedIds = backgroundPausedTorrentIds.toList()
-    backgroundPausedTorrentIds.clear()
-    pausedIds.forEach(DownloadsRepository::resumeDownload)
+    backgroundDownloads.enterForeground()
 }
 
 private fun pauseTorrentDownloadsForBackground() {
-    DownloadsRepository.uiState.value.items
-        .filter { it.status == DownloadStatus.Downloading && it.torrentSource != null }
-        .forEach { item ->
-            backgroundPausedTorrentIds += item.id
-            DownloadsRepository.pauseDownload(item.id)
-        }
+    backgroundDownloads.expire()
     endTorrentBackgroundTask()
 }
 
@@ -230,8 +224,7 @@ internal class IosDownloadDelegate(
     private var startingBytesForResponse = 0L
     private var bytesWrittenForResponse = 0L
     private var totalBytesForResponse: Long? = null
-    private var lastProgressBytes = -1L
-    private var lastProgressTimestampSeconds = 0.0
+    private val progress = DownloadProgressWindow()
 
     suspend fun awaitCompletion(): IosDownloadResult = completion.await()
 
@@ -359,21 +352,7 @@ internal class IosDownloadDelegate(
     ) {
         val normalizedDownloadedBytes = downloadedBytes.coerceAtLeast(0L)
         val now = NSDate().timeIntervalSince1970
-        val byteDelta = normalizedDownloadedBytes - lastProgressBytes
-        val timeDelta = now - lastProgressTimestampSeconds
-        val reachedEnd = totalBytes != null && normalizedDownloadedBytes >= totalBytes
-
-        if (
-            lastProgressBytes >= 0L &&
-            !reachedEnd &&
-            byteDelta < PROGRESS_MIN_BYTE_DELTA &&
-            timeDelta < PROGRESS_MIN_INTERVAL_SECONDS
-        ) {
-            return
-        }
-
-        lastProgressBytes = normalizedDownloadedBytes
-        lastProgressTimestampSeconds = now
+        if (!progress.shouldReport(normalizedDownloadedBytes, totalBytes, now)) return
         onProgress(normalizedDownloadedBytes, totalBytes)
     }
 }

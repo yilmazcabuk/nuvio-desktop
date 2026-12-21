@@ -23,6 +23,49 @@ class DownloadWorkflowsTest {
     }
 
     @Test
+    fun restoresOnlyActiveTransfersAfterPublishingAndPersistingChanges() {
+        val events = mutableListOf<String>()
+        val transfers = TransferDownloads(
+            start = { id, _ -> events += "begin " + id; DownloadsTaskHandle {} },
+            read = { DownloadTransfer(DownloadStatus.Downloading, 0L, null, null, null, 1L) },
+            update = { _, _ -> }, now = { 1L }, defaultError = { "failed" },
+        )
+        val stored = listOf<DownloadEntry>(Item("complete"), Item("active"))
+        val queue = ManageDownloadQueue(
+            transfers, items = { stored },
+            restore = { entry ->
+                if (entry.id == "active") object : DownloadEntry by entry {
+                    override val status = DownloadStatus.Downloading
+                } else entry
+            },
+            removeFiles = {}, publish = {}, persist = { events += "persist" },
+        )
+        queue.restoreQueue(stored, { it }) { events += "initialize" }
+        assertEquals(listOf("initialize", "persist", "begin active"), events)
+        transfers.cancelAll()
+    }
+
+    @Test
+    fun backgroundExpirationResumesOnlyTorrentsItPaused() {
+        val active = listOf(Item("direct"), Item("torrent")).map { entry ->
+            object : DownloadEntry by entry {
+                override val status = DownloadStatus.Downloading
+            }
+        }
+        val events = mutableListOf<String>()
+        val background = BackgroundDownloads(
+            items = { active }, torrent = { it.id == "torrent" },
+            pause = { events += "pause " + it }, resume = { events += "resume " + it },
+        )
+        assertEquals(true, background.enterBackground())
+        assertEquals(listOf("pause direct"), events)
+        background.expire()
+        background.enterForeground()
+        background.enterForeground()
+        assertEquals(listOf("pause direct", "pause torrent", "resume torrent"), events)
+    }
+
+    @Test
     fun replacementIsPublishedAndPersistedBeforeStarting() {
         val calls = mutableListOf<String>()
         val old = Item("old")

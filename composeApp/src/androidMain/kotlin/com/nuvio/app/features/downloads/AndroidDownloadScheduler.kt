@@ -21,13 +21,10 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -94,9 +91,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
 
     fun restore(item: DownloadItem): DownloadItem {
         var transfer = store.get(item.fileName)?.takeIf { it.item.id == item.id }
-            ?: return if (item.status == DownloadStatus.Downloading) {
-                item.copy(status = DownloadStatus.Paused, errorMessage = null)
-            } else item
+            ?: return item.restorePaused()
         if (transfer.item.status == DownloadStatus.Downloading && Build.VERSION.SDK_INT >= 34 &&
             jobScheduler().getPendingJob(transfer.jobId) == null) {
             pause(item.fileName)
@@ -151,9 +146,6 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 .build()
         } else downloadHttpClient
         try {
-            DownloadSubtitles.prepare(transfer.item, destination.toURI().toString())
-            currentCoroutineContext().ensureActive()
-            if (!isActive(transfer)) return@withLock false
             var lastProgressAt = 0L
             val onHeaders = { total: Long?, validator: String? ->
                 updateActive(transfer) { it.copy(validator = validator, item = it.item.copy(totalBytes = total)) }
@@ -168,50 +160,36 @@ internal class AndroidDownloadScheduler(val context: Context) {
                     }?.let(onProgress)
                 }
             }
-            val torrentSource = transfer.item.torrentSource
-            val partial = when {
-                destination.isFile -> destination
-                torrentSource != null -> transferTorrentDownload(
-                    context = context,
-                    item = transfer.item,
-                    source = torrentSource,
-                    directory = directory,
-                    onHeaders = onHeaders,
-                    onProgress = onTransferProgress,
-                )
-                else -> transferAndroidDownload(
-                    item = transfer.item,
-                    directory = directory,
-                    validator = transfer.validator,
-                    client = client,
-                    onHeaders = onHeaders,
-                    onProgress = onTransferProgress,
-                )
-            }
-            currentCoroutineContext().ensureActive()
-            updateActive(transfer) { current ->
-                if (partial != destination && !partial.renameTo(destination)) {
-                    throw IOException("Could not finalize the downloaded file")
-                }
-                val bytes = destination.length()
-                current.copy(item = current.item.copy(
-                    status = DownloadStatus.Completed,
-                    localFileUri = destination.toURI().toString(),
-                    downloadedBytes = bytes,
-                    totalBytes = bytes,
-                    errorMessage = null,
-                ))
-            }
-            false
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            currentCoroutineContext().ensureActive()
-            if (!isActive(transfer)) return@withLock false
-            val retry = shouldRetryAndroidDownload(error, transfer.retryCount)
-            if (retry) updateActive(transfer) { it.copy(retryCount = it.retryCount + 1) }
-            else fail(transfer, error)
-            retry
+            runScheduledDownload(
+                active = { isActive(transfer) },
+                prepare = { DownloadSubtitles.prepare(transfer.item, destination.toURI().toString()) },
+                existing = { destination.takeIf { it.isFile } },
+                torrent = transfer.item.torrentSource,
+                fetchTorrent = { source ->
+                    transferTorrentDownload(context, transfer.item, source, directory, onHeaders, onTransferProgress)
+                },
+                fetchDirect = {
+                    transferAndroidDownload(transfer.item, directory, transfer.validator, client, onHeaders, onTransferProgress)
+                },
+                complete = { partial ->
+                    updateActive(transfer) { current ->
+                        if (partial != destination && !partial.renameTo(destination)) {
+                            throw IOException("Could not finalize the downloaded file")
+                        }
+                        val bytes = destination.length()
+                        current.copy(item = current.item.copy(
+                            status = DownloadStatus.Completed,
+                            localFileUri = destination.toURI().toString(),
+                            downloadedBytes = bytes,
+                            totalBytes = bytes,
+                            errorMessage = null,
+                        ))
+                    }
+                },
+                retryable = { shouldRetryAndroidDownload(it, transfer.retryCount) },
+                retry = { updateActive(transfer) { it.copy(retryCount = it.retryCount + 1) } },
+                fail = { fail(transfer, it) },
+            )
         } finally {
             if (network != null) withContext(NonCancellable + Dispatchers.IO) { client.connectionPool.evictAll() }
         }
@@ -251,8 +229,4 @@ internal class AndroidDownloadScheduler(val context: Context) {
 }
 
 internal fun shouldRetryAndroidDownload(error: Exception, retries: Int): Boolean =
-    retries < 4 && when (error) {
-        is DownloadHttpException -> error.statusCode == 408 || error.statusCode == 429 || error.statusCode in 500..599
-        is IOException -> true
-        else -> false
-    }
+    shouldRetryScheduledDownload(retries, (error as? DownloadHttpException)?.statusCode, error is IOException)
