@@ -4,7 +4,7 @@ import com.nuvio.app.core.build.AppVersionConfig
 import com.nuvio.app.features.addons.httpRequestRaw
 import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -33,9 +33,10 @@ class ServerDiscoveryException(
 private data class DiscoveryDocument(
     val version: Int,
     val service: String,
+    @SerialName("api_version") val apiVersion: String? = null,
     @SerialName("self_hosted") val selfHosted: Boolean,
     @SerialName("backend_url") val backendUrl: String,
-    @SerialName("publishable_key") val publishableKey: String,
+    @SerialName("publishable_key") val publishableKey: String? = null,
     val capabilities: DiscoveryCapabilities,
 )
 
@@ -44,7 +45,17 @@ private data class DiscoveryCapabilities(
     @SerialName("email_password_auth") val emailPasswordAuth: Boolean = false,
     @SerialName("tv_login") val tvLogin: Boolean = false,
     @SerialName("watch_party") val watchParty: Boolean = false,
+    @SerialName("signup_enabled") val signupEnabled: Boolean = true,
+    @SerialName("voice_chat") val voiceChat: Boolean = false,
 )
+
+internal fun ServerConfiguration.validationFailure(): ServerDiscoveryFailure? = when {
+    discoveryVersion != 1 && !isNuvioApi -> ServerDiscoveryFailure.UnsupportedVersion
+    backendUrl.isBlank() || (discoveryVersion == 1 && publishableKey.isBlank()) ->
+        ServerDiscoveryFailure.MissingConfiguration
+    !capabilities.emailPasswordAuth -> ServerDiscoveryFailure.UnsupportedAuthentication
+    else -> null
+}
 
 internal object ServerDiscoveryPolicy {
     private const val discoveryPath = "/.well-known/nuvio"
@@ -59,7 +70,7 @@ internal object ServerDiscoveryPolicy {
         if (authorityOf(withScheme).contains('@')) {
             throw ServerDiscoveryException(ServerDiscoveryFailure.InvalidUrl)
         }
-        val basePath = parsed.encodedPath.removeSuffix(discoveryPath).trimEnd('/')
+        val basePath = parsed.encodedPath.trimEnd('/').removeSuffix(discoveryPath).trimEnd('/')
         val resolvedPath = if (basePath.isBlank()) discoveryPath else "$basePath$discoveryPath"
         return originOf(parsed) + resolvedPath
     }
@@ -69,34 +80,29 @@ internal object ServerDiscoveryPolicy {
             .getOrElse {
                 throw ServerDiscoveryException(ServerDiscoveryFailure.InvalidDocument, cause = it)
             }
-        if (payload.version != 1) {
-            throw ServerDiscoveryException(ServerDiscoveryFailure.UnsupportedVersion)
-        }
         if (!payload.service.equals("nuvio", ignoreCase = true)) {
             throw ServerDiscoveryException(ServerDiscoveryFailure.WrongService)
         }
         if (!payload.selfHosted) {
             throw ServerDiscoveryException(ServerDiscoveryFailure.NotSelfHosted)
         }
-        val backendUrl = normalizeBackendUrl(payload.backendUrl)
-        val key = payload.publishableKey.trim()
-        if (key.isBlank()) {
-            throw ServerDiscoveryException(ServerDiscoveryFailure.MissingConfiguration)
-        }
-        if (!payload.capabilities.emailPasswordAuth) {
-            throw ServerDiscoveryException(ServerDiscoveryFailure.UnsupportedAuthentication)
-        }
-        return ServerConfiguration(
-            backendUrl = backendUrl,
-            publishableKey = key,
+        val configuration = ServerConfiguration(
+            backendUrl = normalizeBackendUrl(payload.backendUrl),
+            publishableKey = if (payload.version == 1) payload.publishableKey?.trim().orEmpty() else "",
             capabilities = ServerCapabilities(
                 emailPasswordAuth = payload.capabilities.emailPasswordAuth,
                 tvLogin = payload.capabilities.tvLogin,
                 watchParty = payload.capabilities.watchParty,
+                signupEnabled = payload.capabilities.signupEnabled,
+                voiceChat = payload.capabilities.voiceChat,
             ),
             isCustom = true,
             discoveryUrl = discoveryUrl,
+            discoveryVersion = payload.version,
+            apiVersion = payload.apiVersion.takeIf { payload.version == 2 },
         )
+        configuration.validationFailure()?.let { throw ServerDiscoveryException(it) }
+        return configuration
     }
 
     fun isOfficial(candidateUrl: String): Boolean =
@@ -104,6 +110,7 @@ internal object ServerDiscoveryPolicy {
             matchesBackend(candidateUrl, canonicalOfficialBackend)
 
     private fun matchesBackend(candidateUrl: String, backendUrl: String): Boolean {
+        if (backendUrl.isBlank()) return false
         val candidate = runCatching { Url(candidateUrl) }.getOrNull() ?: return false
         val backend = runCatching { Url(backendUrl) }.getOrNull() ?: return false
         return candidate.host.equals(backend.host, ignoreCase = true) && candidate.port == backend.port
@@ -123,6 +130,10 @@ internal object ServerDiscoveryPolicy {
     }
 
     private fun parseHttpUrl(value: String, failure: ServerDiscoveryFailure): Url {
+        // Ktor resolves relative references against localhost. Discovery needs an explicit origin.
+        if (!value.contains("://") || authorityOf(value).isBlank() || value.any { it.isWhitespace() || it == '\\' }) {
+            throw ServerDiscoveryException(failure)
+        }
         val parsed = runCatching { Url(value) }.getOrElse {
             throw ServerDiscoveryException(failure, cause = it)
         }
@@ -135,7 +146,7 @@ internal object ServerDiscoveryPolicy {
 
     private fun originOf(url: Url): String {
         val defaultPort = if (url.protocol.name == "https") 443 else 80
-        val host = if (':' in url.host) "[${url.host}]" else url.host
+        val host = if (':' in url.host && !url.host.startsWith('[')) "[${url.host}]" else url.host
         val port = if (url.port == defaultPort) "" else ":${url.port}"
         return "${url.protocol.name}://$host$port"
     }
@@ -154,7 +165,7 @@ object ServerDiscoveryService {
             throw ServerDiscoveryException(ServerDiscoveryFailure.OfficialServer)
         }
         val response = try {
-            withTimeout(requestTimeoutMs) {
+            withTimeoutOrNull(requestTimeoutMs) {
                 httpRequestRaw(
                     method = "GET",
                     url = discoveryUrl,
@@ -171,6 +182,7 @@ object ServerDiscoveryService {
         } catch (error: Throwable) {
             throw ServerDiscoveryException(ServerDiscoveryFailure.ConnectionFailed, cause = error)
         }
+        if (response == null) throw ServerDiscoveryException(ServerDiscoveryFailure.ConnectionFailed)
         if (response.status !in 200..299) {
             throw ServerDiscoveryException(
                 failure = ServerDiscoveryFailure.HttpError,

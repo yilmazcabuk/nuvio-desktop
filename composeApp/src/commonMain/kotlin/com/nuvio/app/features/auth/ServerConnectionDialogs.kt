@@ -268,7 +268,8 @@ internal fun ServerTrustDialog(
         )
         ServerDetail(
             label = stringResource(Res.string.server_review_key_label),
-            value = stringResource(Res.string.server_review_key_discovered),
+            value = if (server.isNuvioApi) "Nuvio API ${server.apiVersion}"
+            else stringResource(Res.string.server_review_key_discovered),
         )
         Column(
             modifier = Modifier

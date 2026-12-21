@@ -9,6 +9,8 @@ data class ServerCapabilities(
     val emailPasswordAuth: Boolean,
     val tvLogin: Boolean,
     val watchParty: Boolean = false,
+    val signupEnabled: Boolean = true,
+    val voiceChat: Boolean = false,
 )
 
 data class ServerConfiguration(
@@ -18,7 +20,12 @@ data class ServerConfiguration(
     val isCustom: Boolean,
     val discoveryUrl: String? = null,
     val fallbackBackendUrl: String? = null,
+    val discoveryVersion: Int = 1,
+    val apiVersion: String? = null,
 ) {
+    val isNuvioApi: Boolean
+        get() = discoveryVersion == 2 && apiVersion == "v1"
+
     val isSecure: Boolean
         get() = backendUrl.startsWith("https://", ignoreCase = true)
 
@@ -32,6 +39,7 @@ object ServerConfigurationRepository {
 
     fun saveCustom(configuration: ServerConfiguration): Boolean {
         if (!AppFeaturePolicy.customServerConnectionsEnabled) return false
+        if (configuration.validationFailure() != null) return false
         if (!ServerConfigurationStorage.saveCustom(configuration)) return false
         _active.value = configuration
         return true

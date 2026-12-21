@@ -9,27 +9,31 @@ internal actual object ServerConfigurationStorage {
     private const val emailPasswordAuthKey = "server_email_password_auth"
     private const val tvLoginKey = "server_tv_login"
     private const val watchPartyKey = "server_watch_party"
+    private const val signupEnabledKey = "server_signup_enabled"
+    private const val voiceChatKey = "server_voice_chat"
     private const val discoveryUrlKey = "server_discovery_url"
+    private const val discoveryVersionKey = "server_discovery_version"
+    private const val apiVersionKey = "server_api_version"
 
     actual fun loadCustom(): ServerConfiguration? {
         val values = NSUserDefaults.standardUserDefaults
         if (!values.boolForKey(customEnabledKey)) return null
-        val backendUrl = values.stringForKey(backendUrlKey)?.trim().orEmpty()
-        val key = values.stringForKey(publishableKey)?.trim().orEmpty()
-        val emailPasswordAuth = values.boolForKey(emailPasswordAuthKey)
-        val tvLogin = values.boolForKey(tvLoginKey)
-        if (backendUrl.isBlank() || key.isBlank() || !emailPasswordAuth) return null
         return ServerConfiguration(
-            backendUrl = backendUrl,
-            publishableKey = key,
+            backendUrl = values.stringForKey(backendUrlKey)?.trim().orEmpty(),
+            publishableKey = values.stringForKey(publishableKey)?.trim().orEmpty(),
             capabilities = ServerCapabilities(
-                emailPasswordAuth = emailPasswordAuth,
-                tvLogin = tvLogin,
+                emailPasswordAuth = values.boolForKey(emailPasswordAuthKey),
+                tvLogin = values.boolForKey(tvLoginKey),
                 watchParty = values.boolForKey(watchPartyKey),
+                signupEnabled = values.objectForKey(signupEnabledKey) == null || values.boolForKey(signupEnabledKey),
+                voiceChat = values.boolForKey(voiceChatKey),
             ),
             isCustom = true,
             discoveryUrl = values.stringForKey(discoveryUrlKey),
-        )
+            discoveryVersion = if (values.objectForKey(discoveryVersionKey) == null) 1
+                else values.integerForKey(discoveryVersionKey).toInt(),
+            apiVersion = values.stringForKey(apiVersionKey),
+        ).takeIf { it.validationFailure() == null }
     }
 
     actual fun saveCustom(configuration: ServerConfiguration): Boolean {
@@ -40,7 +44,11 @@ internal actual object ServerConfigurationStorage {
         values.setBool(configuration.capabilities.emailPasswordAuth, forKey = emailPasswordAuthKey)
         values.setBool(configuration.capabilities.tvLogin, forKey = tvLoginKey)
         values.setBool(configuration.capabilities.watchParty, forKey = watchPartyKey)
+        values.setBool(configuration.capabilities.signupEnabled, forKey = signupEnabledKey)
+        values.setBool(configuration.capabilities.voiceChat, forKey = voiceChatKey)
         values.setObject(configuration.discoveryUrl, forKey = discoveryUrlKey)
+        values.setInteger(configuration.discoveryVersion.toLong(), forKey = discoveryVersionKey)
+        values.setObject(configuration.apiVersion, forKey = apiVersionKey)
         return values.synchronize()
     }
 
@@ -52,7 +60,11 @@ internal actual object ServerConfigurationStorage {
         values.removeObjectForKey(emailPasswordAuthKey)
         values.removeObjectForKey(tvLoginKey)
         values.removeObjectForKey(watchPartyKey)
+        values.removeObjectForKey(signupEnabledKey)
+        values.removeObjectForKey(voiceChatKey)
         values.removeObjectForKey(discoveryUrlKey)
+        values.removeObjectForKey(discoveryVersionKey)
+        values.removeObjectForKey(apiVersionKey)
         return values.synchronize()
     }
 }
