@@ -10,7 +10,6 @@ import com.nuvio.app.features.tracking.WatchProgressSource
 import com.nuvio.app.features.watching.domain.WatchingContentRef
 import kotlinx.serialization.Serializable
 
-internal const val WatchProgressCompletionPercentThreshold = 90f
 internal const val WatchProgressSourceLocal = "local"
 internal const val WatchProgressSourceTraktPlayback = "trakt_playback"
 internal const val WatchProgressSourceTraktHistory = "trakt_history"
@@ -22,20 +21,6 @@ enum class ContinueWatchingSectionStyle {
     Card,
     Wide,
     Poster,
-}
-
-@Serializable
-enum class ContinueWatchingSortMode {
-    DEFAULT,
-    STREAMING_STYLE,
-    SPLIT_UPCOMING,
-}
-
-@Serializable
-enum class ContinueWatchingClickAction {
-    STREAM,
-    DETAILS,
-    DETAILS_FOR_UPCOMING,
 }
 
 @Serializable
@@ -74,25 +59,16 @@ data class WatchProgressEntry(
     override val trackingContentId: String
         get() = parentMetaId
 
+    private fun progress() = PlaybackProgress(lastPositionMs, durationMs, progressPercent, isCompleted)
+
     val normalizedProgressPercent: Float?
-        get() = progressPercent?.coerceIn(0f, 100f)
+        get() = progress().normalizedProgressPercent
 
     val isEffectivelyCompleted: Boolean
-        get() = isCompleted ||
-            (normalizedProgressPercent?.let { it >= WatchProgressCompletionPercentThreshold } == true) ||
-            (durationMs > 0L && isWatchProgressComplete(lastPositionMs, durationMs, false))
+        get() = progress().isEffectivelyCompleted
 
     val progressFraction: Float
-        get() {
-            normalizedProgressPercent?.let { explicitPercent ->
-                return (explicitPercent / 100f).coerceIn(0f, 1f)
-            }
-            return if (durationMs > 0L) {
-                (lastPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
-            } else {
-                0f
-            }
-        }
+        get() = progress().progressFraction
 
     val isEpisode: Boolean
         get() = seasonNumber != null && episodeNumber != null
@@ -101,44 +77,19 @@ data class WatchProgressEntry(
         get() = !isEffectivelyCompleted
 
     fun normalizedCompletion(): WatchProgressEntry {
-        val completed = isEffectivelyCompleted
-        // Preserve the upstream position. Completion is a state derived at the
-        // 90% threshold, not evidence that playback reached the exact duration.
-        // Rewriting it to duration made a pulled 94% row oscillate between 94%
-        // and 100% across reloads.
-        val normalizedPositionMs = lastPositionMs.coerceAtLeast(0L)
-        val normalizedPercent = when {
-            normalizedProgressPercent != null -> normalizedProgressPercent
-            completed && durationMs <= 0L -> 100f
-            else -> null
-        }
-
-        return if (
-            completed == isCompleted &&
-            normalizedPositionMs == lastPositionMs &&
-            normalizedPercent == progressPercent
-        ) {
-            this
-        } else {
-            copy(
-                lastPositionMs = normalizedPositionMs,
-                isCompleted = completed,
-                progressPercent = normalizedPercent,
-            )
-        }
+        val current = progress()
+        val normalized = current.normalizedCompletion()
+        if (current === normalized) return this
+        return copy(
+            lastPositionMs = normalized.lastPositionMs,
+            isCompleted = normalized.isCompleted,
+            progressPercent = normalized.progressPercent,
+        )
     }
 
-    fun resolveResumePosition(actualDurationMs: Long): Long {
-        if (actualDurationMs <= 0L) return lastPositionMs.coerceAtLeast(0L)
-        if (durationMs > 0L && lastPositionMs > 0L) {
-            return lastPositionMs.coerceIn(0L, actualDurationMs)
-        }
-        normalizedProgressPercent?.let { percent ->
-            val fraction = (percent / 100f).coerceIn(0f, 1f)
-            return (actualDurationMs * fraction).toLong()
-        }
-        return lastPositionMs.coerceAtLeast(0L)
-    }
+    fun resolveResumePosition(actualDurationMs: Long): Long = progress().resolveResumePosition(actualDurationMs)
+
+    internal fun isInProgress(historyOnly: Boolean): Boolean = progress().isInProgress(historyOnly)
 }
 
 data class WatchProgressUiState(
@@ -204,44 +155,6 @@ data class WatchProgressPlaybackSession(
     val lastSourceUrl: String? = null,
 )
 
-data class ContinueWatchingItem(
-    val parentMetaId: String,
-    val parentMetaType: String,
-    val videoId: String,
-    val title: String,
-    val subtitle: String,
-    val imageUrl: String?,
-    val logo: String? = null,
-    val poster: String? = null,
-    val background: String? = null,
-    val seasonNumber: Int? = null,
-    val episodeNumber: Int? = null,
-    val episodeTitle: String? = null,
-    val episodeThumbnail: String? = null,
-    val pauseDescription: String? = null,
-    val released: String? = null,
-    val isNextUp: Boolean = false,
-    val nextUpSeedSeasonNumber: Int? = null,
-    val nextUpSeedEpisodeNumber: Int? = null,
-    val resumePositionMs: Long,
-    val resumeProgressFraction: Float? = null,
-    val durationMs: Long,
-    val progressFraction: Float,
-    val isReleaseAlert: Boolean = false,
-    val isNewSeasonRelease: Boolean = false,
-    val isPremiere: Boolean = false,
-    val rawPosterUrl: String? = null,
-    val rawBackgroundUrl: String? = null,
-    val shufflePlayback: Boolean = false,
-    val isWatched: Boolean = false,
-)
-
-internal fun continueWatchingItemKey(item: ContinueWatchingItem): String {
-    val season = item.seasonNumber ?: -1
-    val episode = item.episodeNumber ?: -1
-    return "${item.parentMetaId}:$season:$episode"
-}
-
 data class ContinueWatchingPreferencesUiState(
     val isVisible: Boolean = true,
     val style: ContinueWatchingSectionStyle = ContinueWatchingSectionStyle.Card,
@@ -255,12 +168,6 @@ data class ContinueWatchingPreferencesUiState(
     val sortMode: ContinueWatchingSortMode = ContinueWatchingSortMode.DEFAULT,
     val clickAction: ContinueWatchingClickAction = ContinueWatchingClickAction.STREAM,
 )
-
-internal fun nextUpDismissKey(
-    contentId: String,
-    seasonNumber: Int?,
-    episodeNumber: Int?,
-): String = contentId.trim()
 
 internal fun WatchProgressEntry.toContinueWatchingItem(): ContinueWatchingItem {
     val normalizedEntry = normalizedCompletion()

@@ -78,6 +78,7 @@ import com.nuvio.app.features.watchprogress.computePremiereBadgeText
 import com.nuvio.app.isDesktop
 import kotlin.math.roundToInt
 import nuvio.composeapp.generated.resources.*
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import com.nuvio.app.core.i18n.localizedEpisodeTitle
 
@@ -130,15 +131,16 @@ private fun continueWatchingProgressPercent(progressFraction: Float): Int =
     (progressFraction * 100f).roundToInt().coerceIn(1, 99)
 
 @Composable
+private fun localizedEpisodeCode(item: ContinueWatchingItem, format: StringResource): String? {
+    val season = item.seasonNumber ?: return null
+    val episode = item.episodeNumber ?: return null
+    return stringResource(format, season, episode)
+}
+
+@Composable
 private fun localizedContinueWatchingMetaLine(item: ContinueWatchingItem): String =
-    when {
-        item.seasonNumber != null && item.episodeNumber != null ->
-            stringResource(Res.string.compose_player_episode_code_full, item.seasonNumber, item.episodeNumber)
-        item.isCloudLibraryItem() ->
-            stringResource(Res.string.library_source_cloud)
-        else ->
-            stringResource(Res.string.media_movie)
-    }
+    localizedEpisodeCode(item, Res.string.compose_player_episode_code_full)
+        ?: stringResource(if (item.isCloudLibraryItem()) Res.string.library_source_cloud else Res.string.media_movie)
 
 private fun ContinueWatchingItem.isCloudLibraryItem(): Boolean =
     parentMetaType.equals(CloudLibraryContentType, ignoreCase = true)
@@ -709,11 +711,7 @@ private fun ContinueWatchingCard(
         useEpisodeThumbnails = useEpisodeThumbnails,
         artworkUrl = imageUrl,
     )
-    val episodeCode = if (item.seasonNumber != null && item.episodeNumber != null) {
-        stringResource(Res.string.streams_episode_badge, item.seasonNumber, item.episodeNumber)
-    } else {
-        null
-    }
+    val episodeCode = localizedEpisodeCode(item, Res.string.streams_episode_badge)
     val episodeTitle = localizedEpisodeTitle(item.episodeTitle, item.episodeNumber) ?: airDateText
     val badgeText = continueWatchingCardBadgeText(item = item, airDateText = airDateText)
     val backgroundColor = MaterialTheme.colorScheme.background
@@ -1165,13 +1163,9 @@ private fun ContinueWatchingPosterCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (item.seasonNumber != null && item.episodeNumber != null) {
+            localizedEpisodeCode(item, Res.string.streams_episode_badge)?.let { code ->
                 Text(
-                    text = stringResource(
-                        Res.string.streams_episode_badge,
-                        item.seasonNumber,
-                        item.episodeNumber,
-                    ),
+                    text = code,
                     modifier = Modifier.padding(start = 6.dp),
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontSize = layout.posterMetaSize,

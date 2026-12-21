@@ -15,7 +15,6 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 internal const val ContinueWatchingLimit = DefaultContinueWatchingLimit
-private const val WatchProgressSnapshotConflictToleranceMs = 1_000L
 
 @Serializable
 internal data class StoredWatchProgressPayload(
@@ -134,17 +133,8 @@ internal fun List<WatchProgressEntry>.continueWatchingEntries(
         .sortedByDescending { it.lastUpdatedEpochMs }
 }
 
-internal fun WatchProgressEntry.shouldTreatAsInProgressForContinueWatching(): Boolean {
-    val entry = normalizedCompletion()
-    if (entry.isEffectivelyCompleted) return false
-
-    val hasStartedPlayback = entry.lastPositionMs > 0L ||
-        entry.normalizedProgressPercent?.let { it > 0f } == true
-    if (!hasStartedPlayback) return false
-
-    return entry.source != WatchProgressSourceTraktHistory &&
-        entry.source != WatchProgressSourceTraktShowProgress
-}
+internal fun WatchProgressEntry.shouldTreatAsInProgressForContinueWatching(): Boolean =
+    isInProgress(historyOnly = source == WatchProgressSourceTraktHistory || source == WatchProgressSourceTraktShowProgress)
 
 internal fun WatchProgressEntry.shouldUseAsCompletedSeedForContinueWatching(): Boolean {
     val entry = normalizedCompletion()
@@ -155,28 +145,15 @@ internal fun WatchProgressEntry.shouldUseAsCompletedSeedForContinueWatching(): B
 internal fun shouldReplaceProgressSnapshotEntry(
     existing: WatchProgressEntry,
     candidate: WatchProgressEntry,
-): Boolean {
-    val normalizedExisting = existing.normalizedCompletion()
-    val normalizedCandidate = candidate.normalizedCompletion()
-    val existingInProgress = normalizedExisting.shouldTreatAsInProgressForContinueWatching()
-    val candidateInProgress = normalizedCandidate.shouldTreatAsInProgressForContinueWatching()
-    if (existingInProgress != candidateInProgress) {
-        val inProgressEntry = if (candidateInProgress) normalizedCandidate else normalizedExisting
-        val completedEntry = if (candidateInProgress) normalizedExisting else normalizedCandidate
-        val inProgressIsCurrentEnough =
-            inProgressEntry.lastUpdatedEpochMs >= completedEntry.lastUpdatedEpochMs - WatchProgressSnapshotConflictToleranceMs
-        return if (candidateInProgress) inProgressIsCurrentEnough else !inProgressIsCurrentEnough
-    }
-    return normalizedCandidate.lastUpdatedEpochMs > normalizedExisting.lastUpdatedEpochMs
-}
+): Boolean = shouldReplaceProgressSnapshot(
+    existing = ProgressSnapshot(existing.lastUpdatedEpochMs, existing.shouldTreatAsInProgressForContinueWatching()),
+    candidate = ProgressSnapshot(candidate.lastUpdatedEpochMs, candidate.shouldTreatAsInProgressForContinueWatching()),
+)
 
 internal fun shouldCascadeCompletedProgressToWatchedHistory(
     entry: WatchProgressEntry,
     providerOwnsCompletedHistory: Boolean,
 ): Boolean = !providerOwnsCompletedHistory && entry.normalizedCompletion().isCompleted
-
-internal fun String?.isSeriesTypeForContinueWatching(): Boolean =
-    equals("series", ignoreCase = true) || equals("tv", ignoreCase = true)
 
 private fun WatchProgressEntry.toDomainProgressRecord(): WatchingProgressRecord =
     normalizedCompletion().let { entry ->
