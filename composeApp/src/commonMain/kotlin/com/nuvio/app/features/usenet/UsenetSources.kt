@@ -51,13 +51,13 @@ data class UsenetProvider(
 @Serializable
 data class UsenetIndexer(
     val id: String = newUsenetSourceId(),
-    val name: String = "",
+    override val name: String = "",
     /** The indexer's URL; [apiPath] is appended to it. */
     val apiUrl: String = "",
     val apiKey: String = "",
-    val enabled: Boolean = true,
+    override val enabled: Boolean = true,
     /** Equal priorities are searched together; lower priorities only when higher ones find nothing. */
-    val priority: Int = 1,
+    override val priority: Int = 1,
     /**
      * Path of the Newznab API under [apiUrl], usually /api, which new indexers start with. A URL that
      * already ends with it is used as is; an empty path uses the URL as the complete endpoint.
@@ -65,7 +65,7 @@ data class UsenetIndexer(
     val apiPath: String = "",
     /** Null uses the global fetch setting; zero reads all pages. Independent of the display limit. */
     val fetchResultsLimit: Int? = null,
-) {
+) : UsenetSearchIndexer {
     override fun toString() = "UsenetIndexer(id=$id, enabled=$enabled)"
 }
 

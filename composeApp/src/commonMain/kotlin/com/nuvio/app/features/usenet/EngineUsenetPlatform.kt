@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.Res
@@ -47,15 +46,7 @@ internal abstract class EngineUsenetPlatform : UsenetOperations {
     }
 
     override suspend fun testIndexer(indexer: UsenetIndexer): Boolean = withContext(Dispatchers.IO) {
-        try {
-            indexer.validate()
-            client.verify(indexer)
-            true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            false
-        }
+        verifyUsenetIndexer(validate = indexer::validate, probe = { client.verify(indexer) })
     }
 
     override val indexerStatusChanges: StateFlow<Int> get() = client.statusChanges
@@ -70,11 +61,12 @@ internal abstract class EngineUsenetPlatform : UsenetOperations {
         episode: Int?,
         groupName: String,
         contentId: String?,
-    ): Flow<UsenetSearchUpdate> {
-        if (!ready || !config.ready) return emptyFlow()
-        // The engine is likely needed soon: start Go and its trust roots while the indexers answer.
-        sidecar.prewarmForSources()
-        return service.search(config, type, videoId, season, episode, groupName, BUILT_IN_USENET_GROUP_ID, contentId)
+    ): Flow<UsenetSearchUpdate> = searchUsenetSources(
+        engineReady = ready,
+        sourcesReady = config.ready,
+        prewarm = { sidecar.prewarmForSources() },
+    ) {
+        service.search(config, type, videoId, season, episode, groupName, BUILT_IN_USENET_GROUP_ID, contentId)
             .flowOn(Dispatchers.IO)
     }
 
@@ -98,13 +90,13 @@ internal abstract class EngineUsenetPlatform : UsenetOperations {
     override fun restoredStream(nzbUrl: String, name: String, title: String?, size: Long?, publishedAt: Long?, series: Boolean): StreamItem? {
         if (!ready) return null
         val config = UsenetRepository.sources()
-        val restored = BuiltInUsenetService.restoredStream(nzbUrl, name, title, size, publishedAt, config, series)
-            ?.takeUnless(unplayable::contains) ?: return null
-        // No search lists it: its download and playback count for the indexer its link names.
-        UsenetKeptLinks.indexerOf(nzbUrl, config)?.let { indexer ->
-            sourceStats.remember(listOfNotNull(restored.nzbUrl), indexer.id, if (series) ContentKind.SHOW else ContentKind.MOVIE)
-        }
-        return restored
+        return restoreUsenetRelease(
+            stream = BuiltInUsenetService.restoredStream(nzbUrl, name, title, size, publishedAt, config, series),
+            series = series,
+            unplayable = { unplayable.contains(it) },
+            indexerId = { UsenetKeptLinks.indexerOf(nzbUrl, config)?.id },
+            remember = { stream, id, kind -> sourceStats.remember(listOfNotNull(stream.nzbUrl), id, kind) },
+        )
     }
 
     override fun prefetch(owner: Any, stream: StreamItem, season: Int?, episode: Int?, profileId: Int) {
@@ -189,9 +181,7 @@ internal abstract class EngineUsenetPlatform : UsenetOperations {
     }
 
     override fun previewRanking(profile: StreamRankingProfile, samples: List<RankingSample>, mediaType: String): RankingPreview? {
-        // Indexer names sort by their priority, as the indexers of real results do; equal priorities tie.
-        val indexerOrder = UsenetRepository.sources().indexers.groupBy { it.name.lowercase() }
-            .mapValues { (_, entries) -> entries.minOf { it.priority } }
+        val indexerOrder = UsenetRepository.sources().indexers.previewPriorities()
         return RankingPreviewer.preview(profile, samples, mediaType, indexerOrder)
     }
 

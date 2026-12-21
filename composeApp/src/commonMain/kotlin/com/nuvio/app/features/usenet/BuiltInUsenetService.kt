@@ -202,7 +202,7 @@ internal class BuiltInUsenetService(
             // ones that played recently go first when chosen.
             fun arranged(outcomes: Map<String, ListedOutcome>): List<UsenetRelease> {
                 val ranks = outcomes.mapValues { (_, it) ->
-                    outcomeRank(it.failed || it.sibling?.blank == true, it.played, config.availableFirst)
+                    usenetOutcomeRank(it.failed || it.sibling?.blank == true, it.played, config.availableFirst)
                 }
                 // Across indexers: one indexer's release named with a newer series' year tells another's bare names apart.
                 val ofSeries = ofSeries(releases)
@@ -215,10 +215,7 @@ internal class BuiltInUsenetService(
                     ranks[it.nzbUrl] ?: 1
                 }
             }
-            val enabled = config.indexers.filter { it.enabled }
-            // Every indexer is searched at once unless the user chose priority fallback: then equal
-            // priorities are searched together and lower ones only when nothing playable was found.
-            val tiers = if (config.indexerFallback) enabled.groupBy { it.priority }.entries.sortedBy { it.key }.map { it.value } else listOf(enabled)
+            val tiers = config.indexers.searchTiers(config.indexerFallback)
             for (tier in tiers) {
                 val results = Channel<Pair<UsenetIndexer, Result<List<UsenetRelease>>>>(Channel.UNLIMITED)
                 val jobs = tier.map { indexer ->
@@ -689,13 +686,6 @@ internal class BuiltInUsenetService(
             label("E${outcome.episode.toString().padStart(2, '0')} ${if (outcome.failed) "FAILED" else "PLAYED"}",
                 if (outcome.failed) SIBLING_FAILED_COLOR else SIBLING_PLAYED_COLOR)
 
-        /** Available releases first when chosen, unplayable ones last; the sort applies within each. */
-        private fun outcomeRank(failed: Boolean, available: Boolean, availableFirst: Boolean) = when {
-            failed -> 2
-            available && availableFirst -> 0
-            else -> 1
-        }
-
         /**
          * Labels results already listed, cached or shown, by how their releases last went, and orders
          * the built-in group as a fresh search would: unplayable releases last, available ones first
@@ -723,7 +713,7 @@ internal class BuiltInUsenetService(
                         else -> others
                     }
                     (if (badges == stream.badges) stream else stream.copy(badges = badges)) to
-                        outcomeRank(failed || other?.blank == true, good, availableFirst)
+                        usenetOutcomeRank(failed || other?.blank == true, good, availableFirst)
                 }
                 val streams = marked.sortedBy { it.second }.map { it.first }
                 if (streams == group.streams) group else group.copy(streams = streams)
