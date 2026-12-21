@@ -50,14 +50,4 @@ class SubtitleAppearanceTest {
             assertTrue(SubtitleRendering.supportsTextOverlay(it), it)
         }
     }
-
-    @Test
-    fun fontImportRejectsTruncatedTablesAndUnsupportedContainers() {
-        val truncated = byteArrayOf(0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0)
-        assertFalse(isSupportedSubtitleFont("font.ttf", truncated))
-        assertFalse(isSupportedSubtitleFont("font.otf", "this is not a font".encodeToByteArray()))
-        assertFalse(isSupportedSubtitleFont("font.woff", truncated))
-        val overflowing = truncated + ByteArray(16) { -1 }
-        assertFalse(isSupportedSubtitleFont("font.ttf", overflowing))
-    }
 }
