@@ -1,3 +1,5 @@
+@file:kotlinx.serialization.UseSerializers(com.nuvio.app.features.streams.StreamSubtitleSerializer::class)
+
 package com.nuvio.app.features.downloads
 
 import com.nuvio.app.features.player.SubtitleAddonRequest
