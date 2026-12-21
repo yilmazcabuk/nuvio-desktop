@@ -20,15 +20,7 @@ import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -36,71 +28,49 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-sealed interface DeviceLinkAuthState {
-    data object Idle : DeviceLinkAuthState
-    data object Starting : DeviceLinkAuthState
-    data class Waiting(
-        val code: String,
-        val verificationUrl: String?,
-        val isCompleting: Boolean = false,
-    ) : DeviceLinkAuthState
-    data class Failed(val reason: DeviceLinkAuthFailure) : DeviceLinkAuthState
-}
-
-enum class DeviceLinkAuthFailure {
-    Start,
-    Expired,
-    Complete,
-}
-
 object DeviceLinkAuthRepository {
-    private const val maxConsecutivePollFailures = 3
-    private const val maxPollAttempts = 120
     private const val officialLinkUrl = "https://nuvio.tv/link"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val log = Logger.withTag("DeviceLinkAuthRepository")
     private val json = Json { ignoreUnknownKeys = true }
-    private val _state = MutableStateFlow<DeviceLinkAuthState>(DeviceLinkAuthState.Idle)
-    val state: StateFlow<DeviceLinkAuthState> = _state.asStateFlow()
-    private var activeJob: Job? = null
+    private val link = LinkDevice(scope, ::requestChallenge) { error ->
+        log.w(error) { "Device link sign-in stopped" }
+    }
+    val state = link.state
+
+    fun start() = link.start()
+
+    fun cancel() = link.cancel()
 
     @OptIn(ExperimentalUuidApi::class)
-    fun start() {
-        if (_state.value is DeviceLinkAuthState.Starting || _state.value is DeviceLinkAuthState.Waiting) return
+    private suspend fun requestChallenge(): DeviceChallenge {
+        val server = ServerConfigurationRepository.active.value
+        check(server.capabilities.tvLogin)
+        val session = startSession(
+            configuration = server,
+            nonce = Uuid.random().toString(),
+            deviceName = currentDeviceClientMetadata().deviceName,
+        )
+        return DeviceChallenge(
+            code = session.userCode,
+            verificationUrl = session.verificationUriComplete,
+            pollIntervalSeconds = session.pollIntervalSeconds,
+            isCurrent = { ServerConfigurationRepository.active.value == server },
+            poll = { pollStatus(server, session) },
+            complete = { completeSession(server, session) },
+        )
+    }
 
-        activeJob?.cancel()
-        activeJob = scope.launch {
-            _state.value = DeviceLinkAuthState.Starting
-            val configuration = ServerConfigurationRepository.active.value
-            try {
-                check(configuration.capabilities.tvLogin)
-                val session = startSession(
-                    configuration = configuration,
-                    nonce = Uuid.random().toString(),
-                    deviceName = currentDeviceClientMetadata().deviceName,
-                )
-                _state.value = DeviceLinkAuthState.Waiting(
-                    code = session.userCode,
-                    verificationUrl = session.verificationUriComplete,
-                )
-                pollAndComplete(configuration, session)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: DeviceLinkAuthException) {
-                log.w(error) { "Device link sign-in stopped" }
-                _state.value = DeviceLinkAuthState.Failed(error.reason)
-            } catch (error: Throwable) {
-                log.w(error) { "Device link sign-in failed" }
-                _state.value = DeviceLinkAuthState.Failed(DeviceLinkAuthFailure.Start)
+    private suspend fun pollStatus(server: ServerConfiguration, session: DeviceLinkStartResponse): DeviceLinkStatus =
+        try {
+            when (pollSession(server, session).status.trim().lowercase()) {
+                "pending" -> DeviceLinkStatus.Pending
+                "approved" -> DeviceLinkStatus.Approved
+                else -> DeviceLinkStatus.Expired
             }
+        } catch (error: NuvioApiException) {
+            if (error.status == 404) DeviceLinkStatus.Expired else throw error
         }
-    }
-
-    fun cancel() {
-        activeJob?.cancel()
-        activeJob = null
-        _state.value = DeviceLinkAuthState.Idle
-    }
 
     private suspend fun startSession(
         configuration: ServerConfiguration,
@@ -141,47 +111,6 @@ object DeviceLinkAuthRepository {
             }
             ?.let { it.copy(userCode = formatDeviceLinkCode(it.userCode), nonce = nonce) }
             ?: throw DeviceLinkAuthException(DeviceLinkAuthFailure.Start)
-    }
-
-    private suspend fun pollAndComplete(server: ServerConfiguration, session: DeviceLinkStartResponse) {
-        var pollAttempts = 0
-        var consecutiveFailures = 0
-        val intervalMillis = session.pollIntervalSeconds.coerceIn(2, 10) * 1_000L
-
-        while (currentCoroutineContext().isActive && pollAttempts < maxPollAttempts) {
-            delay(intervalMillis)
-            pollAttempts += 1
-            if (ServerConfigurationRepository.active.value != server) return
-            val poll = try {
-                pollSession(server, session)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                if (error is NuvioApiException && error.status == 404) {
-                    throw DeviceLinkAuthException(DeviceLinkAuthFailure.Expired)
-                }
-                consecutiveFailures += 1
-                if (consecutiveFailures >= maxConsecutivePollFailures) throw error
-                continue
-            }
-            consecutiveFailures = 0
-
-            when (poll.status.trim().lowercase()) {
-                "pending" -> Unit
-                "approved" -> {
-                    _state.value = DeviceLinkAuthState.Waiting(
-                        code = session.userCode,
-                        verificationUrl = session.verificationUriComplete,
-                        isCompleting = true,
-                    )
-                    completeSession(server, session)
-                    return
-                }
-                else -> throw DeviceLinkAuthException(DeviceLinkAuthFailure.Expired)
-            }
-        }
-
-        throw DeviceLinkAuthException(DeviceLinkAuthFailure.Expired)
     }
 
     private suspend fun pollSession(server: ServerConfiguration, session: DeviceLinkStartResponse): DeviceLinkPollResponse {
@@ -237,11 +166,6 @@ object DeviceLinkAuthRepository {
         if (isCustom) "${backendUrl.trimEnd('/')}/link" else officialLinkUrl
 }
 
-internal fun formatDeviceLinkCode(value: String): String {
-    val normalized = value.uppercase().filter { it.isLetterOrDigit() }.take(6)
-    return if (normalized.length <= 3) normalized else "${normalized.take(3)}-${normalized.drop(3)}"
-}
-
 @Serializable
 private data class DeviceLinkStartResponse(
     @SerialName("device_code") val deviceCode: String,
@@ -271,8 +195,3 @@ private data class DeviceLinkExchangeResponse(
     @SerialName("expires_in") val expiresIn: Long? = null,
     val user: UserInfo? = null,
 )
-
-private class DeviceLinkAuthException(
-    val reason: DeviceLinkAuthFailure,
-    cause: Throwable? = null,
-) : Exception(reason.name, cause)
