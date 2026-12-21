@@ -1,6 +1,7 @@
 package com.nuvio.app.features.debrid
 
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.StreamClientResolve
 
 object DebridMagnetBuilder {
     fun fromStream(stream: StreamItem): String? {
@@ -22,6 +23,22 @@ object DebridMagnetBuilder {
                 .forEach { tracker ->
                     append("&tr=")
                     append(encodePathSegment(tracker))
+                }
+        }
+    }
+
+    fun fromClient(resolve: StreamClientResolve): String? {
+        resolve.magnetUri?.takeIf { it.isNotBlank() }?.let { return it }
+        val hash = resolve.infoHash?.takeIf { it.isNotBlank() } ?: return null
+        return buildString {
+            append("magnet:?xt=urn:btih:")
+            append(hash)
+            resolve.sources
+                .mapNotNull(::trackerUrl)
+                .distinct()
+                .forEach { source ->
+                    append("&tr=")
+                    append(encodePathSegment(source))
                 }
         }
     }
