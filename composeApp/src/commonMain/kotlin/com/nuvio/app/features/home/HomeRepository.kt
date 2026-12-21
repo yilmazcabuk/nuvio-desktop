@@ -6,7 +6,6 @@ import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.catalog.CatalogTarget
 import com.nuvio.app.features.catalog.CatalogPage
 import com.nuvio.app.features.catalog.fetchCatalogPage
-import com.nuvio.app.features.catalog.mergeCatalogItems
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.core.poster.reapplyCustomPosterUrls
 import com.nuvio.app.core.poster.withCustomPosterUrls
@@ -379,41 +378,6 @@ object HomeRepository {
         )
     }
 
-    /** Fetches the pages of a desktop row after the ones already loaded, up to the row limit. */
-    private suspend fun HomeCatalogDefinition.fetchDesktopRowRest(
-        continuation: DesktopRowContinuation,
-        loadedItemCount: Int,
-        forceRefresh: Boolean,
-    ): CatalogPage {
-        var items = emptyList<MetaPreview>()
-        var rawItemCount = 0
-        var nextSkip: Int? = continuation.nextSkip
-        var pagesFetched = continuation.pagesFetched
-        while (
-            nextSkip != null &&
-            loadedItemCount + items.size < DESKTOP_HOME_ROW_ITEM_LIMIT &&
-            pagesFetched < DESKTOP_HOME_ROW_MAX_PAGES
-        ) {
-            val page = fetchCatalogPage(
-                manifestUrl = manifestUrl,
-                type = type,
-                catalogId = catalogId,
-                skip = nextSkip,
-                maxItems = DESKTOP_HOME_ROW_ITEM_LIMIT - loadedItemCount - items.size,
-                forceRefresh = forceRefresh,
-            )
-            items = mergeCatalogItems(items, page.items)
-            rawItemCount += page.rawItemCount
-            nextSkip = page.nextSkip
-            pagesFetched++
-        }
-        return CatalogPage(
-            items = items,
-            rawItemCount = rawItemCount,
-            nextSkip = nextSkip,
-        )
-    }
-
     /**
      * Completes desktop rows that were shown with their first page only, a batch at a time,
      * publishing after each batch. Stops when a newer home load has started.
@@ -434,7 +398,16 @@ object HomeRepository {
                     val loadedItemCount = cachedSections[definition.cacheKey]?.items?.size
                         ?: return@async null
                     runCatching {
-                        definition.fetchDesktopRowRest(continuation, loadedItemCount, forceRefresh)
+                        loadRemainingDesktopRow(continuation, loadedItemCount) { skip, limit ->
+                            fetchCatalogPage(
+                                manifestUrl = definition.manifestUrl,
+                                type = definition.type,
+                                catalogId = definition.catalogId,
+                                skip = skip,
+                                maxItems = limit,
+                                forceRefresh = forceRefresh,
+                            )
+                        }
                     }.getOrNull()?.let { page -> Triple(definition.cacheKey, continuation, page) }
                 }
             }.awaitAll().filterNotNull()
@@ -516,22 +489,9 @@ object HomeRepository {
         )
 
         collectionHeroJob = scope.launch {
-            val sources = collectionHeroSources(collections)
-            val sourceResults = sources.map { source ->
-                async {
-                    runCatching {
-                        source.resolveCollectionHeroItems(
-                            addons = addons,
-                            forceRefresh = forceRefresh,
-                        )
-                    }.getOrDefault(emptyList())
-                }
-            }.awaitAll()
-            val random = Random((nextRequestKey.hashCode()).absoluteValue + 7)
-            cachedCollectionHeroItems = roundRobinCollectionHeroItems(sourceResults)
-                .distinctBy { item -> item.stableKey() }
-                .shuffled(random)
-                .take(HOME_HERO_ITEM_LIMIT)
+            cachedCollectionHeroItems = loadCollectionHero(collectionHeroSources(collections), nextRequestKey) { source ->
+                source.resolveCollectionHeroItems(addons = addons, forceRefresh = forceRefresh)
+            }
             publishCurrentState(
                 isLoading = _uiState.value.isLoading,
                 requestKey = requestKey,
@@ -555,7 +515,6 @@ object HomeRepository {
         collections
             .flatMap { collection -> collection.folders }
             .flatMap { folder -> folder.resolvedSources }
-            .take(HOME_COLLECTION_HERO_SOURCE_LIMIT)
 
     private suspend fun CollectionSource.resolveCollectionHeroItems(
         addons: List<ManagedAddon>,
@@ -583,23 +542,6 @@ object HomeRepository {
         } else {
             items
         }
-    }
-
-    private fun roundRobinCollectionHeroItems(sourceResults: List<List<MetaPreview>>): List<MetaPreview> {
-        val iterators = sourceResults.filter { it.isNotEmpty() }.map { it.iterator() }
-        if (iterators.isEmpty()) return emptyList()
-        val merged = mutableListOf<MetaPreview>()
-        var hasMore = true
-        while (hasMore && merged.size < HOME_COLLECTION_HERO_SOURCE_LIMIT * HOME_COLLECTION_HERO_SOURCE_ITEM_LIMIT) {
-            hasMore = false
-            iterators.forEach { iterator ->
-                if (iterator.hasNext()) {
-                    merged.add(iterator.next())
-                    hasMore = true
-                }
-            }
-        }
-        return merged
     }
 
     private fun collectionHeroRequestKey(
@@ -644,9 +586,6 @@ object HomeRepository {
         source.catalogRouteKey()
 }
 
-private const val HOME_HERO_ITEM_LIMIT = 8
-private const val HOME_COLLECTION_HERO_SOURCE_LIMIT = 6
-private const val HOME_COLLECTION_HERO_SOURCE_ITEM_LIMIT = 8
 private const val HOME_CATALOG_FETCH_BATCH_SIZE = 4
 private const val HOME_CATALOG_PREVIEW_FETCH_LIMIT = 18
 private const val HOME_CATALOG_PUBLISH_INTERVAL = 2
