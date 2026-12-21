@@ -1,6 +1,9 @@
 package com.nuvio.app.features.watching.sync
 
+import com.nuvio.app.core.network.NuvioApi
 import com.nuvio.app.core.network.SupabaseProvider
+import com.nuvio.app.core.sync.NuvioSyncApi
+import com.nuvio.app.core.sync.NuvioSyncResource
 import com.nuvio.app.core.sync.putSyncOriginClientId
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.resolvedProgressKey
@@ -14,12 +17,14 @@ import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
 object SupabaseProgressSyncAdapter : ProgressSyncAdapter {
+    private val nuvio = NuvioSyncApi(NuvioSyncResource.Progress)
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
     }
 
     override suspend fun getDeltaCursor(profileId: Int): Long {
+        if (NuvioApi.isActive) return nuvio.cursor(profileId)
         val params = buildJsonObject {
             put("p_profile_id", profileId)
         }
@@ -33,13 +38,18 @@ object SupabaseProgressSyncAdapter : ProgressSyncAdapter {
         sinceEventId: Long,
         limit: Int,
     ): List<ProgressDeltaEvent> {
-        val params = buildJsonObject {
-            put("p_profile_id", profileId)
-            put("p_since_event_id", sinceEventId)
-            put("p_limit", limit)
+        val events = if (NuvioApi.isActive) {
+            nuvio.deltas<WatchProgressDeltaSyncEntry>(profileId, sinceEventId, limit)
+        } else {
+            val params = buildJsonObject {
+                put("p_profile_id", profileId)
+                put("p_since_event_id", sinceEventId)
+                put("p_limit", limit)
+            }
+            SupabaseProvider.client.postgrest.rpc("sync_pull_watch_progress_delta", params)
+                .decodeList<WatchProgressDeltaSyncEntry>()
         }
-        val result = SupabaseProvider.client.postgrest.rpc("sync_pull_watch_progress_delta", params)
-        return result.decodeList<WatchProgressDeltaSyncEntry>().map { event ->
+        return events.map { event ->
             ProgressDeltaEvent(
                 eventId = event.eventId,
                 operation = event.operation,
@@ -61,17 +71,19 @@ object SupabaseProgressSyncAdapter : ProgressSyncAdapter {
         sinceLastWatched: Long?,
         limit: Int?,
     ): List<ProgressSyncRecord> {
-        val params = buildJsonObject {
-            put("p_profile_id", profileId)
-            if (sinceLastWatched != null) {
-                put("p_since_last_watched", sinceLastWatched)
+        val serverEntries = if (NuvioApi.isActive) {
+            val snapshot = nuvio.snapshot<WatchProgressSyncEntry>(profileId)
+            val filtered = if (sinceLastWatched == null) snapshot else snapshot.filter { it.lastWatched > sinceLastWatched }
+            if (limit == null) filtered else filtered.take(limit)
+        } else {
+            val params = buildJsonObject {
+                put("p_profile_id", profileId)
+                if (sinceLastWatched != null) put("p_since_last_watched", sinceLastWatched)
+                if (limit != null) put("p_limit", limit)
             }
-            if (limit != null) {
-                put("p_limit", limit)
-            }
+            SupabaseProvider.client.postgrest.rpc("sync_pull_watch_progress", params)
+                .decodeList<WatchProgressSyncEntry>()
         }
-        val result = SupabaseProvider.client.postgrest.rpc("sync_pull_watch_progress", params)
-        val serverEntries = result.decodeList<WatchProgressSyncEntry>()
         return serverEntries.map { entry ->
             ProgressSyncRecord(
                 progressKey = entry.progressKey,
@@ -104,6 +116,7 @@ object SupabaseProgressSyncAdapter : ProgressSyncAdapter {
                 progressKey = entry.resolvedProgressKey(),
             )
         }
+        if (NuvioApi.isActive) return nuvio.mutate(profileId, syncEntries)
         val params = buildJsonObject {
             put("p_profile_id", profileId)
             put("p_entries", json.encodeToJsonElement(syncEntries))
@@ -117,6 +130,7 @@ object SupabaseProgressSyncAdapter : ProgressSyncAdapter {
         entries: Collection<WatchProgressEntry>,
     ) {
         val progressKeys = entries.map { entry -> entry.resolvedProgressKey() }
+        if (NuvioApi.isActive) return nuvio.deleteByKey(profileId, progressKeys)
         val params = buildJsonObject {
             put("p_profile_id", profileId)
             put("p_keys", json.encodeToJsonElement(progressKeys))
@@ -128,7 +142,7 @@ object SupabaseProgressSyncAdapter : ProgressSyncAdapter {
 }
 
 @Serializable
-private data class WatchProgressSyncEntry(
+internal data class WatchProgressSyncEntry(
     @SerialName("content_id") val contentId: String,
     @SerialName("content_type") val contentType: String,
     @SerialName("video_id") val videoId: String,
@@ -141,7 +155,7 @@ private data class WatchProgressSyncEntry(
 )
 
 @Serializable
-private data class WatchProgressDeltaSyncEntry(
+internal data class WatchProgressDeltaSyncEntry(
     @SerialName("event_id") val eventId: Long,
     val operation: String,
     @SerialName("progress_key") val progressKey: String,

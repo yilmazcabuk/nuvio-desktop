@@ -1,6 +1,9 @@
 package com.nuvio.app.features.library.sync
 
+import com.nuvio.app.core.network.NuvioApi
 import com.nuvio.app.core.network.SupabaseProvider
+import com.nuvio.app.core.sync.NuvioSyncApi
+import com.nuvio.app.core.sync.NuvioSyncResource
 import com.nuvio.app.core.sync.putSyncOriginClientId
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.library.LibraryItem
@@ -14,6 +17,7 @@ import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
 object SupabaseLibrarySyncAdapter : LibrarySyncAdapter {
+    private val nuvio = NuvioSyncApi(NuvioSyncResource.Library)
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -22,8 +26,11 @@ object SupabaseLibrarySyncAdapter : LibrarySyncAdapter {
     override suspend fun pullSnapshot(
         profileId: Int,
         pageSize: Int,
-    ): List<LibraryItem> =
-        collectOffsetPages(pageSize) { limit, offset ->
+    ): List<LibraryItem> {
+        if (NuvioApi.isActive) {
+            return nuvio.snapshot<LibrarySyncItem>(profileId).map(LibrarySyncItem::toLibraryItem)
+        }
+        return collectOffsetPages(pageSize) { limit, offset ->
             val params = buildJsonObject {
                 put("p_profile_id", profileId)
                 put("p_limit", limit)
@@ -34,8 +41,10 @@ object SupabaseLibrarySyncAdapter : LibrarySyncAdapter {
                 .decodeList<LibrarySyncItem>()
                 .map(LibrarySyncItem::toLibraryItem)
         }
+    }
 
     override suspend fun getDeltaCursor(profileId: Int): Long {
+        if (NuvioApi.isActive) return nuvio.cursor(profileId)
         val params = buildJsonObject {
             put("p_profile_id", profileId)
         }
@@ -49,27 +58,32 @@ object SupabaseLibrarySyncAdapter : LibrarySyncAdapter {
         sinceEventId: Long,
         limit: Int,
     ): List<LibraryDeltaEvent> {
-        val params = buildJsonObject {
-            put("p_profile_id", profileId)
-            put("p_since_event_id", sinceEventId)
-            put("p_limit", limit)
-        }
-        return SupabaseProvider.client.postgrest
-            .rpc("sync_pull_library_delta", params)
-            .decodeList<LibraryDeltaSyncItem>()
-            .map { event ->
-                LibraryDeltaEvent(
-                    eventId = event.eventId,
-                    operation = event.operation,
-                    item = event.toLibraryItem(),
-                )
+        val events = if (NuvioApi.isActive) {
+            nuvio.deltas<LibraryDeltaSyncItem>(profileId, sinceEventId, limit)
+        } else {
+            val params = buildJsonObject {
+                put("p_profile_id", profileId)
+                put("p_since_event_id", sinceEventId)
+                put("p_limit", limit)
             }
+            SupabaseProvider.client.postgrest
+                .rpc("sync_pull_library_delta", params)
+                .decodeList<LibraryDeltaSyncItem>()
+        }
+        return events.map { event ->
+            LibraryDeltaEvent(
+                eventId = event.eventId,
+                operation = event.operation,
+                item = event.toLibraryItem(),
+            )
+        }
     }
 
     override suspend fun pushItems(
         profileId: Int,
         items: Collection<LibraryItem>,
     ) {
+        if (NuvioApi.isActive) return nuvio.mutate(profileId, items.map(LibraryItem::toSyncItem))
         forEachMutationBatch(items, libraryMutationBatchSize) { batch ->
             val params = buildJsonObject {
                 put("p_profile_id", profileId)
@@ -84,6 +98,7 @@ object SupabaseLibrarySyncAdapter : LibrarySyncAdapter {
         profileId: Int,
         keys: Collection<LibrarySyncKey>,
     ) {
+        if (NuvioApi.isActive) return nuvio.deleteByKey(profileId, keys.map { it.contentId })
         forEachMutationBatch(keys, libraryMutationBatchSize) { batch ->
             val params = buildJsonObject {
                 put("p_profile_id", profileId)
