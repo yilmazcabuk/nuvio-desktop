@@ -5,11 +5,12 @@ import com.nuvio.app.features.p2p.buildP2pMagnetUri
 import com.nuvio.app.features.player.SubtitleRequestExtras
 import com.nuvio.app.features.player.addonSubtitleRequests
 import com.nuvio.app.features.streams.StreamItem
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -18,15 +19,29 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
 object DownloadsRepository {
-    private const val MaxDownloadAttempts = 3
-
     private val _uiState = MutableStateFlow(DownloadsUiState())
     val uiState: StateFlow<DownloadsUiState> = _uiState.asStateFlow()
 
     private val _hasUnseenCompleted = MutableStateFlow(false)
     val hasUnseenCompleted: StateFlow<Boolean> = _hasUnseenCompleted.asStateFlow()
 
-    private val activeHandles = mutableMapOf<String, DownloadsTaskHandle>()
+    private val storageLock = SynchronizedObject()
+    private val transfers = TransferDownloads(
+        start = start@ { id, callbacks ->
+            val item = _uiState.value.items.firstOrNull { it.id == id } ?: return@start null
+            DownloadsPlatformDownloader.start(
+                request = DownloadPlatformRequest(item),
+                onProgress = callbacks::progress,
+                onSuccess = callbacks::success,
+                onFailure = callbacks::failure,
+                onPaused = callbacks::paused,
+            )
+        },
+        read = { id -> _uiState.value.items.firstOrNull { it.id == id }?.transfer },
+        update = { id, transform -> mutateItem(id) { it.withTransfer(transform(it.transfer)) } },
+        now = DownloadsClock::nowEpochMs,
+        defaultError = { runBlocking { getString(Res.string.download_failed) } },
+    )
     private var hasLoaded = false
     private var nextDownloadOrdinal = 0L
 
@@ -44,8 +59,7 @@ object DownloadsRepository {
     }
 
     fun clearLocalState() {
-        activeHandles.values.forEach(DownloadsTaskHandle::cancel)
-        activeHandles.clear()
+        transfers.cancelAll()
         hasLoaded = false
         _hasUnseenCompleted.value = false
         _uiState.value = DownloadsUiState()
@@ -162,7 +176,7 @@ object DownloadsRepository {
         }
 
         val now = DownloadsClock.nowEpochMs()
-        val logicalKey = buildLogicalKey(
+        val logicalKey = downloadContentKey(
             parentMetaId = parentMetaId,
             seasonNumber = seasonNumber,
             episodeNumber = episodeNumber,
@@ -173,14 +187,14 @@ object DownloadsRepository {
         val existing = currentItems.firstOrNull { it.logicalContentKey == logicalKey }
         if (existing != null) {
             replacedExisting = true
-            activeHandles.remove(existing.id)?.cancel()
+            transfers.cancel(existing.id)
             DownloadsPlatformDownloader.removeFile(playableLocalFileUri(existing) ?: existing.localFileUri)
             DownloadsPlatformDownloader.removePartialFile(existing.fileName)
             currentItems.removeAll { it.id == existing.id }
         }
 
         val downloadId = nextDownloadId(now)
-        val fileName = buildFileName(
+        val fileName = downloadFileName(
             title = title,
             seasonNumber = seasonNumber,
             episodeNumber = episodeNumber,
@@ -232,7 +246,7 @@ object DownloadsRepository {
         currentItems.add(0, item)
         publish(currentItems)
         persist()
-        startDownload(item)
+        transfers.begin(item.id)
 
         return if (replacedExisting) {
             DownloadEnqueueResult.Replaced
@@ -243,17 +257,7 @@ object DownloadsRepository {
 
     fun pauseDownload(downloadId: String) {
         ensureLoaded()
-        val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return
-        if (item.status != DownloadStatus.Downloading) return
-
-        activeHandles.remove(downloadId)?.cancel()
-        mutateItem(downloadId) { current ->
-            current.copy(
-                status = DownloadStatus.Paused,
-                updatedAtEpochMs = DownloadsClock.nowEpochMs(),
-                errorMessage = null,
-            )
-        }
+        transfers.pause(downloadId)
     }
 
     fun pauseActiveDownloads() {
@@ -274,19 +278,7 @@ object DownloadsRepository {
 
     fun resumeDownload(downloadId: String) {
         ensureLoaded()
-        val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return
-        if (item.status != DownloadStatus.Paused && item.status != DownloadStatus.Failed) return
-
-        val reset = item.copy(
-            status = DownloadStatus.Downloading,
-            errorMessage = null,
-            localFileUri = null,
-            updatedAtEpochMs = DownloadsClock.nowEpochMs(),
-        )
-
-        replaceItem(reset)
-        persist()
-        startDownload(reset)
+        transfers.resume(downloadId)
     }
 
     fun retryDownload(downloadId: String) {
@@ -296,18 +288,18 @@ object DownloadsRepository {
     internal fun reattachBackgroundDownload(downloadId: String) {
         if (!hasLoaded) return
         val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return
-        activeHandles.remove(downloadId)?.cancel()
+        transfers.cancel(downloadId)
         val restored = DownloadsPlatformDownloader.restoreItem(item)
         replaceItem(restored)
         persist()
-        if (restored.status == DownloadStatus.Downloading) startDownload(restored)
+        if (restored.status == DownloadStatus.Downloading) transfers.begin(restored.id)
     }
 
     fun cancelDownload(downloadId: String) {
         ensureLoaded()
         val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return
 
-        activeHandles.remove(downloadId)?.cancel()
+        transfers.cancel(downloadId)
         DownloadsPlatformDownloader.removeFile(playableLocalFileUri(item) ?: item.localFileUri)
         DownloadsPlatformDownloader.removePartialFile(item.fileName)
 
@@ -342,92 +334,26 @@ object DownloadsRepository {
         if (shouldPersistNormalized) {
             persist()
         }
-        normalized.filter { it.status == DownloadStatus.Downloading && it.id !in activeHandles }
-            .forEach(::startDownload)
-    }
-
-    private fun startDownload(item: DownloadItem, attempt: Int = 1) {
-        val request = DownloadPlatformRequest(item)
-
-        val handle = DownloadsPlatformDownloader.start(
-            request = request,
-            onProgress = { downloadedBytes, totalBytes ->
-                mutateItem(item.id) { current ->
-                    if (current.status != DownloadStatus.Downloading) {
-                        current
-                    } else {
-                        current.copy(
-                            downloadedBytes = downloadedBytes.coerceAtLeast(0L),
-                            totalBytes = totalBytes?.takeIf { it > 0L },
-                            updatedAtEpochMs = DownloadsClock.nowEpochMs(),
-                            errorMessage = null,
-                        )
-                    }
-                }
-            },
-            onSuccess = { localFileUri, totalBytes ->
-                activeHandles.remove(item.id)
-                mutateItem(item.id) { current ->
-                    if (current.status != DownloadStatus.Downloading) return@mutateItem current
-                    current.copy(
-                        status = DownloadStatus.Completed,
-                        localFileUri = localFileUri,
-                        downloadedBytes = if (totalBytes != null && totalBytes > 0L) {
-                            totalBytes
-                        } else {
-                            current.downloadedBytes
-                        },
-                        totalBytes = totalBytes?.takeIf { it > 0L } ?: current.totalBytes,
-                        errorMessage = null,
-                        updatedAtEpochMs = DownloadsClock.nowEpochMs(),
-                    )
-                }
-            },
-            onFailure = onFailure@ { message ->
-                activeHandles.remove(item.id)
-                val current = _uiState.value.items.firstOrNull { it.id == item.id }
-                if (current?.status == DownloadStatus.Downloading && attempt < MaxDownloadAttempts) {
-                    startDownload(current, attempt + 1)
-                    return@onFailure
-                }
-                mutateItem(item.id) { current ->
-                    if (current.status != DownloadStatus.Downloading) {
-                        current
-                    } else {
-                        current.copy(
-                            status = DownloadStatus.Failed,
-                            errorMessage = message.ifBlank { runBlocking { getString(Res.string.download_failed) } },
-                            updatedAtEpochMs = DownloadsClock.nowEpochMs(),
-                        )
-                    }
-                }
-            },
-            onPaused = {
-                activeHandles.remove(item.id)
-                mutateItem(item.id) { current ->
-                    if (current.status != DownloadStatus.Downloading) return@mutateItem current
-                    current.copy(status = DownloadStatus.Paused, errorMessage = null)
-                }
-            },
-        )
-
-        activeHandles[item.id] = handle
+        normalized.filter { it.status == DownloadStatus.Downloading }
+            .forEach { transfers.begin(it.id) }
     }
 
     private fun mutateItem(downloadId: String, transform: (DownloadItem) -> DownloadItem) {
-        var changed = false
-        val updated = _uiState.value.items.map { item ->
-            if (item.id == downloadId) {
-                changed = true
-                transform(item)
-            } else {
-                item
+        while (true) {
+            val snapshot = _uiState.value
+            val index = snapshot.items.indexOfFirst { it.id == downloadId }
+            if (index < 0) return
+            val current = snapshot.items[index]
+            val updated = transform(current)
+            if (updated == current) return
+            val items = snapshot.items.toMutableList().apply { set(index, updated) }
+            if (!_uiState.compareAndSet(snapshot, DownloadsUiState(items))) continue
+            if (updated.status == DownloadStatus.Completed && current.status != DownloadStatus.Completed) {
+                _hasUnseenCompleted.value = true
             }
-        }
-
-        if (changed) {
-            publish(updated)
+            notifyLiveStatusPlatform()
             persist()
+            return
         }
     }
 
@@ -455,7 +381,7 @@ object DownloadsRepository {
         }
     }
 
-    private fun persist() {
+    private fun persist() = synchronized(storageLock) {
         DownloadsStorage.savePayload(
             DownloadsCodec.encodeItems(_uiState.value.items),
         )
@@ -547,72 +473,3 @@ private fun sanitizeResponseHeaders(headers: Map<String, String>?): Map<String, 
             }
         }
         .toMap()
-
-private fun buildLogicalKey(
-    parentMetaId: String,
-    seasonNumber: Int?,
-    episodeNumber: Int?,
-): String = if (seasonNumber != null && episodeNumber != null) {
-    "${parentMetaId.trim()}|$seasonNumber|$episodeNumber"
-} else {
-    "${parentMetaId.trim()}|movie"
-}
-
-private fun buildFileName(
-    title: String,
-    seasonNumber: Int?,
-    episodeNumber: Int?,
-    episodeTitle: String?,
-    fallbackTitle: String,
-    sourceUrl: String,
-    sourceFileName: String?,
-    downloadId: String,
-): String {
-    val baseTitle = if (seasonNumber != null && episodeNumber != null) {
-        buildString {
-            append(title)
-            append(" S")
-            append(seasonNumber.toString().padStart(2, '0'))
-            append('E')
-            append(episodeNumber.toString().padStart(2, '0'))
-            if (!episodeTitle.isNullOrBlank()) {
-                append(' ')
-                append(episodeTitle)
-            }
-        }
-    } else {
-        title.ifBlank { fallbackTitle }
-    }
-
-    val extension = sourceUrl.fileExtensionFromUrl()
-        ?: sourceFileName?.fileExtensionFromUrl()
-        ?: "mp4"
-    return buildString {
-        append(baseTitle.sanitizeFileName().ifBlank { "download" }.take(92))
-        append('_')
-        append(downloadId)
-        append('.')
-        append(extension)
-    }
-}
-
-private fun String.sanitizeFileName(): String =
-    trim().replace(Regex("[^A-Za-z0-9._ -]"), "_")
-
-private fun String.fileExtensionFromUrl(): String? {
-    val withoutQuery = substringBefore('?').substringBefore('#')
-    val suffix = withoutQuery.substringAfterLast('.', missingDelimiterValue = "")
-        .lowercase()
-        .trim()
-
-    return suffix.takeIf { it.length in 2..5 && it.all(Char::isLetterOrDigit) }
-}
-
-private fun String.isSupportedDownloadUrl(): Boolean {
-    val normalized = trim().lowercase()
-    if (normalized.startsWith("magnet:")) return false
-    if (normalized.endsWith(".m3u8") || normalized.contains(".m3u8?")) return false
-    if (normalized.endsWith(".mpd") || normalized.contains(".mpd?")) return false
-    if (normalized.endsWith(".torrent") || normalized.contains(".torrent?")) return false
-    return normalized.startsWith("http://") || normalized.startsWith("https://")
-}

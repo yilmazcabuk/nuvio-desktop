@@ -13,14 +13,6 @@ import nuvio.composeapp.generated.resources.downloads_enqueue_unsupported_format
 import org.jetbrains.compose.resources.getString
 
 @Serializable
-enum class DownloadStatus {
-    Downloading,
-    Paused,
-    Completed,
-    Failed,
-}
-
-@Serializable
 data class DownloadItem(
     val id: String,
     val contentType: String,
@@ -72,11 +64,19 @@ data class DownloadItem(
         }
 
     val logicalContentKey: String
-        get() = if (isEpisode) {
-            "${parentMetaId.trim()}|${seasonNumber ?: -1}|${episodeNumber ?: -1}"
-        } else {
-            "${parentMetaId.trim()}|movie"
-        }
+        get() = downloadContentKey(parentMetaId, seasonNumber, episodeNumber)
+
+    internal val transfer: DownloadTransfer
+        get() = DownloadTransfer(status, downloadedBytes, totalBytes, localFileUri, errorMessage, updatedAtEpochMs)
+
+    internal fun withTransfer(transfer: DownloadTransfer): DownloadItem = copy(
+        status = transfer.status,
+        downloadedBytes = transfer.downloadedBytes,
+        totalBytes = transfer.totalBytes,
+        localFileUri = transfer.localFileUri,
+        errorMessage = transfer.errorMessage,
+        updatedAtEpochMs = transfer.updatedAtEpochMs,
+    )
 }
 
 data class DownloadsUiState(

@@ -14,10 +14,6 @@ internal data class DownloadPlatformRequest(
     val destinationFileName: String get() = item.fileName
 }
 
-internal interface DownloadsTaskHandle {
-    fun cancel()
-}
-
 internal object DownloadTorrentStatsStore {
     private val _stats = MutableStateFlow<Map<String, P2pDownloadStreamStats>>(emptyMap())
     val stats: StateFlow<Map<String, P2pDownloadStreamStats>> = _stats.asStateFlow()
