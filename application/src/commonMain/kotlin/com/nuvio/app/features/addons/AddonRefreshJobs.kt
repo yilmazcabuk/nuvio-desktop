@@ -23,6 +23,8 @@ class AddonRefreshJobs {
         job.start()
     }
 
+    fun isActive(manifestUrl: String): Boolean = active.value[manifestUrl]?.isActive == true
+
     fun isCurrent(manifestUrl: String, job: Job): Boolean = active.value[manifestUrl] === job
 
     fun cancelAll() {

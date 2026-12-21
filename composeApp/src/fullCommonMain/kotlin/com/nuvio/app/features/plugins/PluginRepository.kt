@@ -3,7 +3,7 @@ package com.nuvio.app.features.plugins
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.network.NuvioApi
 import com.nuvio.app.core.network.SupabaseProvider
-import com.nuvio.app.features.addons.encodeUnsafeHttpUrlCharacters
+import com.nuvio.app.features.addons.ensureManifestSuffix
 import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfilePreload
@@ -18,14 +18,12 @@ import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -36,7 +34,6 @@ import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.plugins_error_enter_repo_url
-import nuvio.composeapp.generated.resources.plugins_error_enter_valid_url
 import nuvio.composeapp.generated.resources.plugins_error_provider_not_found
 import nuvio.composeapp.generated.resources.plugins_repository_already_installed
 import nuvio.composeapp.generated.resources.plugins_repository_install_failed
@@ -100,7 +97,36 @@ actual object PluginRepository {
     private var currentProfileId = 1
     private val statePreload = ProfilePreload<LoadedPluginState>()
     private var preloadedState: LoadedPluginState? = null
-    private val activeRefreshJobs = mutableMapOf<String, Job>()
+    private val manager = ManagePluginRepositories(
+        scope, _uiState,
+        fetch = ::fetchRepositoryData,
+        message = { issue ->
+            getString(when (issue) {
+                PluginRepositoryIssue.EMPTY_URL -> Res.string.plugins_error_enter_repo_url
+                PluginRepositoryIssue.DUPLICATE -> Res.string.plugins_repository_already_installed
+                PluginRepositoryIssue.INSTALL_FAILED -> Res.string.plugins_repository_install_failed
+                PluginRepositoryIssue.REFRESH_FAILED -> Res.string.plugins_repository_refresh_failed
+            })
+        },
+        persist = ::persist,
+        push = ::pushToServer,
+    )
+    private val runner = RunPluginScraper(
+        uiState,
+        missing = { getString(Res.string.plugins_error_provider_not_found) },
+        resolveId = { videoId, type -> TmdbService.ensureTmdbId(videoId, type) },
+        run = { scraper, tmdbId, mediaType, season, episode, respectPause ->
+            PluginRuntime.executePlugin(
+                code = scraper.code,
+                tmdbId = tmdbId,
+                mediaType = mediaType,
+                season = season,
+                episode = episode,
+                scraperId = scraper.id,
+                respectSearchPause = respectPause,
+            )
+        },
+    )
     private val persistenceGeneration = atomic(0L)
     private val persistenceRevision = atomic(0L)
     private val persistenceLock = SynchronizedObject()
@@ -112,13 +138,7 @@ actual object PluginRepository {
         ensureStateLoadedForProfile(effectiveProfileId)
         if (!shouldRefreshStoredRepos) return
 
-        val state = _uiState.value
-        val nowEpochMs = currentEpochMillis()
-        state.repositories.filter { repo ->
-            shouldRefreshRepository(repo, state.scrapers, nowEpochMs)
-        }.forEach { repo ->
-            refreshRepositoryInternal(repo.manifestUrl, pushAfterRefresh = false, ensureInitialized = false)
-        }
+        manager.refreshDue(currentEpochMillis())
     }
 
     actual suspend fun preload(profileId: Int) {
@@ -133,7 +153,7 @@ actual object PluginRepository {
         val preloaded = statePreload.take(effectiveProfileId)
         if (effectiveProfileId == currentProfileId && initialized) return
 
-        cancelActiveRefreshes()
+        manager.cancelAll()
         currentProfileId = effectiveProfileId
         initialized = false
         preloadedState = preloaded
@@ -141,7 +161,7 @@ actual object PluginRepository {
     }
 
     actual fun clearLocalState() {
-        cancelActiveRefreshes()
+        manager.cancelAll()
         persistenceGeneration.incrementAndGet()
         currentProfileId = 1
         initialized = false
@@ -172,32 +192,11 @@ actual object PluginRepository {
             rows.forEach { row -> rowsByUrl.getOrPut(ensureManifestSuffix(row.url)) { row } }
             val existingState = _uiState.value
             val existingReposByUrl = existingState.repositories.associateBy { it.manifestUrl }
-            val nowEpochMs = currentEpochMillis()
-            val nextRepos = rowsByUrl.map { (url, row) ->
+            val incoming = rowsByUrl.map { (url, row) ->
                 val metadata = if (native) row else PluginRow(url)
-                val repo = metadata.toRepositoryItem(url, existingReposByUrl[url])
-                val shouldRefresh = repo.enabled && shouldRefreshRepository(repo, existingState.scrapers, nowEpochMs)
-                repo.copy(
-                    isRefreshing = shouldRefresh,
-                    errorMessage = if (shouldRefresh) null else repo.errorMessage,
-                )
+                metadata.toRepositoryItem(url, existingReposByUrl[url])
             }
-            val nextScrapers = existingState.scrapers.filter { scraper ->
-                scraper.repositoryUrl in rowsByUrl
-            }
-
-            _uiState.value = PluginsUiState(
-                pluginsEnabled = _uiState.value.pluginsEnabled,
-                groupStreamsByRepository = _uiState.value.groupStreamsByRepository,
-                repositories = nextRepos,
-                scrapers = nextScrapers,
-            )
-            persist()
-
-            nextRepos.filter(PluginRepositoryItem::isRefreshing).forEach { repository ->
-                refreshRepository(repository.manifestUrl, pushAfterRefresh = false)
-            }
-
+            manager.restore(incoming, currentEpochMillis())
             initialized = true
         }.onFailure { error ->
             log.e(error) { "pullFromServer failed" }
@@ -206,134 +205,27 @@ actual object PluginRepository {
 
     actual suspend fun addRepository(rawUrl: String): AddPluginRepositoryResult {
         initialize()
-        val manifestUrl = try {
-            normalizeManifestUrl(rawUrl)
-        } catch (error: IllegalArgumentException) {
-            return AddPluginRepositoryResult.Error(error.message ?: getString(Res.string.plugins_error_enter_valid_url))
-        }
-
-        if (_uiState.value.repositories.any { it.manifestUrl == manifestUrl }) {
-            return AddPluginRepositoryResult.Error(getString(Res.string.plugins_repository_already_installed))
-        }
-
-        return try {
-            val previousById = _uiState.value.scrapers.associateBy { it.id }
-            val (repo, scrapers) = fetchRepositoryData(
-                manifestUrl = manifestUrl,
-                previousScrapers = previousById,
-            )
-            _uiState.update { state ->
-                state.copy(
-                    repositories = state.repositories + repo,
-                    scrapers = state.scrapers.filterNot { it.repositoryUrl == manifestUrl } + scrapers,
-                )
-            }
-            persist()
-            pushToServer()
-            AddPluginRepositoryResult.Success(repo)
-        } catch (error: Throwable) {
-            AddPluginRepositoryResult.Error(error.message ?: getString(Res.string.plugins_repository_install_failed))
-        }
+        return manager.install(rawUrl)
     }
 
     actual fun removeRepository(manifestUrl: String) {
         initialize()
-        _uiState.update { state ->
-            state.copy(
-                repositories = state.repositories.filterNot { it.manifestUrl == manifestUrl },
-                scrapers = state.scrapers.filterNot { it.repositoryUrl == manifestUrl },
-            )
-        }
-        persist()
-        pushToServer()
+        manager.remove(manifestUrl)
     }
 
     actual fun refreshAll() {
         initialize()
-        _uiState.value.repositories.forEach { repo ->
-            refreshRepositoryInternal(repo.manifestUrl, pushAfterRefresh = false, ensureInitialized = false)
-        }
+        manager.refreshAll()
     }
 
     actual fun refreshRepository(manifestUrl: String, pushAfterRefresh: Boolean) {
-        refreshRepositoryInternal(manifestUrl, pushAfterRefresh, ensureInitialized = true)
-    }
-
-    private fun refreshRepositoryInternal(
-        manifestUrl: String,
-        pushAfterRefresh: Boolean,
-        ensureInitialized: Boolean,
-    ) {
-        if (ensureInitialized) {
-            initialize()
-        }
-        if (_uiState.value.repositories.none { it.manifestUrl == manifestUrl && it.enabled }) return
-        val existingJob = activeRefreshJobs[manifestUrl]
-        if (existingJob?.isActive == true) return
-
-        markRefreshing(manifestUrl)
-        var refreshJob: Job? = null
-        refreshJob = scope.launch {
-            try {
-                val result = runCatching {
-                    val previous = _uiState.value.scrapers.associateBy { it.id }
-                    fetchRepositoryData(manifestUrl, previous)
-                }
-
-                _uiState.update { state ->
-                    if (state.repositories.none { it.manifestUrl == manifestUrl && it.enabled }) return@update state
-                    result.fold(
-                        onSuccess = { (repo, scrapers) ->
-                            val updatedRepos = state.repositories.map { existing ->
-                                if (existing.manifestUrl == manifestUrl) repo.copy(repoType = existing.repoType) else existing
-                            }
-                            state.copy(
-                                repositories = updatedRepos,
-                                scrapers = state.scrapers.filterNot { it.repositoryUrl == manifestUrl } + scrapers,
-                            )
-                        },
-                        onFailure = { error ->
-                            state.copy(
-                                repositories = state.repositories.map { existing ->
-                                    if (existing.manifestUrl == manifestUrl) {
-                                        existing.copy(
-                                            isRefreshing = false,
-                                            errorMessage = error.message ?: runBlocking { getString(Res.string.plugins_repository_refresh_failed) },
-                                        )
-                                    } else {
-                                        existing
-                                    }
-                                },
-                            )
-                        },
-                    )
-                }
-                persist()
-                if (pushAfterRefresh) {
-                    pushToServer()
-                }
-            } finally {
-                if (activeRefreshJobs[manifestUrl] === refreshJob) {
-                    activeRefreshJobs.remove(manifestUrl)
-                }
-            }
-        }
-        activeRefreshJobs[manifestUrl] = refreshJob
+        initialize()
+        manager.refresh(manifestUrl, pushAfterRefresh)
     }
 
     actual fun toggleScraper(scraperId: String, enabled: Boolean) {
         initialize()
-        _uiState.update { state ->
-            state.copy(
-                scrapers = state.scrapers.map { scraper ->
-                    if (scraper.id == scraperId) {
-                        scraper.copy(enabled = if (scraper.manifestEnabled) enabled else false)
-                    } else {
-                        scraper
-                    }
-                },
-            )
-        }
+        _uiState.update { it.withScraperEnabled(scraperId, enabled) }
         persist()
     }
 
@@ -360,20 +252,7 @@ actual object PluginRepository {
 
     actual suspend fun testScraper(scraperId: String): Result<List<PluginRuntimeResult>> {
         initialize()
-        val scraper = _uiState.value.scrapers.find { it.id == scraperId }
-            ?: return Result.failure(IllegalArgumentException(getString(Res.string.plugins_error_provider_not_found)))
-
-        val mediaType = if (scraper.supportsType("movie")) "movie" else "tv"
-        val season = if (mediaType == "tv") 1 else null
-        val episode = if (mediaType == "tv") 1 else null
-        return executeScraperInternal(
-            scraper = scraper,
-            tmdbId = "603",
-            mediaType = mediaType,
-            season = season,
-            episode = episode,
-            respectSearchPause = false,
-        )
+        return runner.test(scraperId)
     }
 
     actual suspend fun executeScraper(
@@ -382,56 +261,7 @@ actual object PluginRepository {
         mediaType: String,
         season: Int?,
         episode: Int?,
-    ): Result<List<PluginRuntimeResult>> = executeScraperInternal(
-        scraper = scraper,
-        tmdbId = tmdbId,
-        mediaType = mediaType,
-        season = season,
-        episode = episode,
-        respectSearchPause = true,
-    )
-
-    private suspend fun executeScraperInternal(
-        scraper: PluginScraper,
-        tmdbId: String,
-        mediaType: String,
-        season: Int?,
-        episode: Int?,
-        respectSearchPause: Boolean,
-    ): Result<List<PluginRuntimeResult>> {
-        if (_uiState.value.repositories.none { it.manifestUrl == scraper.repositoryUrl && it.enabled }) {
-            return Result.failure(IllegalStateException(getString(Res.string.plugins_error_provider_not_found)))
-        }
-        val resolvedTmdbId = resolvePluginTmdbId(
-            tmdbId = tmdbId,
-            mediaType = mediaType,
-        )
-
-        return runCatching {
-            PluginRuntime.executePlugin(
-                code = scraper.code,
-                tmdbId = resolvedTmdbId,
-                mediaType = jsPluginMediaType(normalizePluginType(mediaType), scraper.supportedTypes, season, episode),
-                season = season,
-                episode = episode,
-                scraperId = scraper.id,
-                respectSearchPause = respectSearchPause,
-            )
-        }
-    }
-
-    private suspend fun resolvePluginTmdbId(
-        tmdbId: String,
-        mediaType: String,
-    ): String {
-        val trimmed = tmdbId.trim()
-        if (trimmed.isBlank()) return tmdbId
-
-        return TmdbService.ensureTmdbId(
-            videoId = trimmed,
-            mediaType = mediaType,
-        ) ?: trimmed
-    }
+    ): Result<List<PluginRuntimeResult>> = runner.execute(scraper, tmdbId, mediaType, season, episode)
 
     private suspend fun fetchRepositoryData(
         manifestUrl: String,
@@ -487,20 +317,6 @@ actual object PluginRepository {
                 errorMessage = null,
             )
             repo to scrapers
-        }
-    }
-
-    private fun markRefreshing(manifestUrl: String) {
-        _uiState.update { state ->
-            state.copy(
-                repositories = state.repositories.map { repo ->
-                    if (repo.manifestUrl == manifestUrl) {
-                        repo.copy(isRefreshing = true, errorMessage = null)
-                    } else {
-                        repo
-                    }
-                },
-            )
         }
     }
 
@@ -585,16 +401,11 @@ actual object PluginRepository {
         }.getOrNull()
     }
 
-    private fun cancelActiveRefreshes() {
-        activeRefreshJobs.values.forEach(Job::cancel)
-        activeRefreshJobs.clear()
-    }
-
     private fun ensureStateLoadedForProfile(profileId: Int) {
         if (initialized && currentProfileId == profileId) return
 
         if (currentProfileId != profileId) {
-            cancelActiveRefreshes()
+            manager.cancelAll()
         }
 
         val preloaded = preloadedState.takeIf { currentProfileId == profileId }
@@ -642,31 +453,6 @@ actual object PluginRepository {
             ),
             requiresMigration = requiresMigration,
         )
-    }
-
-    private fun ensureManifestSuffix(url: String): String {
-        val path = url.substringBefore("?").trimEnd('/')
-        val query = url.substringAfter("?", "")
-        val withSuffix = if (path.endsWith("/manifest.json")) path else "$path/manifest.json"
-        val manifestUrl = if (query.isEmpty()) withSuffix else "$withSuffix?$query"
-        return manifestUrl.encodeUnsafeHttpUrlCharacters()
-    }
-
-    private fun normalizeManifestUrl(rawUrl: String): String {
-        val trimmed = rawUrl.trim()
-        require(trimmed.isNotEmpty()) { runBlocking { getString(Res.string.plugins_error_enter_repo_url) } }
-
-        val normalizedScheme = when {
-            trimmed.startsWith("http://") || trimmed.startsWith("https://") -> trimmed
-            else -> "https://$trimmed"
-        }
-
-        val withoutFragment = normalizedScheme.substringBefore("#")
-        val query = withoutFragment.substringAfter("?", "")
-        val path = withoutFragment.substringBefore("?").trimEnd('/')
-        val manifestPath = if (path.endsWith("/manifest.json")) path else "$path/manifest.json"
-        val manifestUrl = if (query.isEmpty()) manifestPath else "$manifestPath?$query"
-        return manifestUrl.encodeUnsafeHttpUrlCharacters()
     }
 
     private fun resolveEffectiveProfileId(profileId: Int): Int =
