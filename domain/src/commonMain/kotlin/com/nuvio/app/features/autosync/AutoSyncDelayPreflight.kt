@@ -1,5 +1,6 @@
 package com.nuvio.app.features.autosync
 
+import com.nuvio.app.features.audiosync.AudioSyncLock
 import com.nuvio.app.features.player.SubtitleSyncCue
 
 /**
@@ -9,15 +10,28 @@ import com.nuvio.app.features.player.SubtitleSyncCue
  * from AutoSyncTimelineRetimer's real V2 delay-only validator. This object only ranks completed
  * downloads and carries the winning V2 alignment forward into the authoritative full matcher.
  */
-internal object AutoSyncDelayPreflight {
+class AutoSyncDelayPreflight(private val referenceActivityLock: AudioSyncLock) {
+    /** Unit-scale activity for [track], prepared once per run and shared across workers. */
+    fun preparedReferenceActivity(
+        track: ReferenceTrack,
+        cache: MutableMap<String, AutoSyncTimelineRetimer.PreparedActivity?>,
+    ): AutoSyncTimelineRetimer.PreparedActivity? = referenceActivityLock.withLock {
+        if (cache.containsKey(track.key)) {
+            cache[track.key]
+        } else {
+            AutoSyncTimelineRetimer.prepareUnitActivity(track.cues).also { cache[track.key] = it }
+        }
+    }
+
+
     // Scheduling threshold only. It never authorizes a subtitle by itself; authoritative V2
     // still has to pass its existing strong/exceptional gates before an early return.
-    private const val FAST_DELAY_MIN_SCORE = 0.90
-    private const val FAST_DELAY_MIN_MARGIN = 0.04
-    private const val FAST_DELAY_REQUIRED_SEGMENTS = 3
-    private const val MIN_PROBED_BEFORE_FAST_STOP = 2
+    private val FAST_DELAY_MIN_SCORE = 0.90
+    private val FAST_DELAY_MIN_MARGIN = 0.04
+    private val FAST_DELAY_REQUIRED_SEGMENTS = 3
+    private val MIN_PROBED_BEFORE_FAST_STOP = 2
 
-    internal data class Match(
+    data class Match(
         val referenceKey: String,
         val alignment: AutoSyncDelayOnlyAlignment,
     ) {
@@ -27,17 +41,17 @@ internal object AutoSyncDelayPreflight {
         val segmentsPassed: Int get() = alignment.segmentsPassed
     }
 
-    internal data class Evidence(
+    data class Evidence(
         val search: AutoSyncTimelineRetimer.DelayOnlySearchEvidence,
         val validatedAlignment: AutoSyncDelayOnlyAlignment?,
     )
 
-    internal data class Result(
+    data class Result(
         val best: Match?,
         val evidenceByReferenceKey: Map<String, Evidence>,
     )
 
-    internal fun evaluate(
+    fun evaluate(
         referenceTracks: List<ReferenceTrack>,
         target: List<SubtitleSyncCue>,
         referenceActivityCache: MutableMap<String, AutoSyncTimelineRetimer.PreparedActivity?>,
@@ -58,7 +72,7 @@ internal object AutoSyncDelayPreflight {
 
         for (track in referenceTracks) {
             cancellationCheck?.invoke()
-            val preparedReference = AutomaticSubtitleSync.preparedReferenceActivity(
+            val preparedReference = preparedReferenceActivity(
                 track = track,
                 cache = referenceActivityCache,
             ) ?: continue
@@ -73,7 +87,7 @@ internal object AutoSyncDelayPreflight {
 
             // Match the exact delay-margin relaxation used by authoritative V2.
             val relaxDelayMargin = AutoSyncTimelineRetimer.shouldRelaxDelayOnlyMargin(
-                sdhReference = AutomaticSubtitleSync.isSdhReferenceTrack(track),
+                sdhReference = isSdhReferenceTrack(track),
                 referenceSize = track.cues.size,
                 targetSize = target.size,
             )
@@ -135,7 +149,7 @@ internal object AutoSyncDelayPreflight {
         )
     }
 
-    internal fun bestMatch(
+    fun bestMatch(
         referenceTracks: List<ReferenceTrack>,
         target: List<SubtitleSyncCue>,
         referenceActivityCache: MutableMap<String, AutoSyncTimelineRetimer.PreparedActivity?>,

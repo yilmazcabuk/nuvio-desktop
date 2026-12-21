@@ -15,48 +15,6 @@ internal fun autoSyncElapsedRealtimeMs(): Long = autoSyncClockOrigin.elapsedNow(
 /** Monotonic nanoseconds, the shared stand-in for System.nanoTime(). */
 internal fun autoSyncNanoTime(): Long = autoSyncClockOrigin.elapsedNow().inWholeNanoseconds
 
-/**
- * Track selection and role flags, with the same values as Media3's `C` constants so flags read
- * from Media3 formats and from container indexes compare equally.
- */
-internal object AutoSyncTrackFlags {
-    const val SELECTION_FLAG_DEFAULT = 1
-    const val SELECTION_FLAG_FORCED = 2
-    const val ROLE_FLAG_COMMENTARY = 8
-    const val ROLE_FLAG_SUBTITLE = 128
-    const val ROLE_FLAG_DESCRIBES_VIDEO = 512
-    const val ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND = 1024
-    const val ROLE_FLAG_TRANSCRIBES_DIALOG = 4096
-}
-
-/** Small access-ordered LRU map. Not thread-safe: callers hold their own lock. */
-internal class AutoSyncLruCache<K, V>(private val maxEntries: Int) {
-    private val map = LinkedHashMap<K, V>()
-
-    operator fun get(key: K): V? {
-        val value = map.remove(key) ?: return null
-        map[key] = value
-        return value
-    }
-
-    operator fun set(key: K, value: V) {
-        map.remove(key)
-        map[key] = value
-        while (map.size > maxEntries) {
-            map.remove(map.keys.first())
-        }
-    }
-
-    fun remove(key: K): V? = map.remove(key)
-}
-
-/** `MutableMap.putIfAbsent` for common code: returns the previous value, or null after inserting. */
-internal fun <K, V> MutableMap<K, V>.autoSyncPutIfAbsent(key: K, value: V): V? {
-    val existing = this[key]
-    if (existing == null) this[key] = value
-    return existing
-}
-
 /** Which HTTP client a request uses; Android keeps a dedicated client for container indexes. */
 internal enum class AutoSyncHttpClientKind {
     /** Range requests into the video container: short timeouts, follows redirects. */
