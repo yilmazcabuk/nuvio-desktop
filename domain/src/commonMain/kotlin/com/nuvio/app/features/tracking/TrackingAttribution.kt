@@ -13,7 +13,7 @@ data class TrackingAttribution(
     val sourceUrl: String,
 )
 
-internal fun resolveTrackingAttribution(
+fun resolveTrackingAttribution(
     contentId: String,
     providerId: TrackingProviderId,
     items: Sequence<TrackingAttributedItem>,

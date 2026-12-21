@@ -13,63 +13,6 @@ import kotlinx.coroutines.launch
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 
-enum class TrackingProviderId(
-    val storageId: String,
-    val displayName: String,
-) {
-    TRAKT("trakt", "Trakt"),
-    SIMKL("simkl", "Simkl"),
-    MDBLIST("mdblist", "MDBList");
-
-    companion object {
-        fun fromStorage(value: String?): TrackingProviderId? =
-            entries.firstOrNull { provider ->
-                provider.storageId.equals(value?.trim(), ignoreCase = true) ||
-                    provider.name.equals(value?.trim(), ignoreCase = true)
-            }
-    }
-}
-
-enum class TrackingCapability {
-    AUTHENTICATION,
-    LIBRARY_READ,
-    LIBRARY_WRITE,
-    WATCHED_READ,
-    WATCHED_WRITE,
-    PROGRESS_READ,
-    PROGRESS_WRITE,
-    SCROBBLE,
-    COMMENTS,
-    RECOMMENDATIONS,
-    RATINGS,
-}
-
-data class TrackingProviderDescriptor(
-    val id: TrackingProviderId,
-    val displayName: String,
-    val capabilities: Set<TrackingCapability>,
-)
-
-interface TrackingProfileStore {
-    val providerId: TrackingProviderId
-
-    fun onProfileChanged()
-    fun clearLocalState()
-    fun removeStoredProfile(profileId: Int)
-}
-
-interface TrackingAuthProvider : TrackingProfileStore {
-    val descriptor: TrackingProviderDescriptor
-    val accountGeneration: Long
-        get() = 0L
-    val isAuthenticated: StateFlow<Boolean>
-    override val providerId: TrackingProviderId
-        get() = descriptor.id
-
-    fun ensureLoaded()
-    fun handleAuthCallback(url: String): Boolean = false
-}
-
 object TrackingProviderRegistry {
     private val lock = SynchronizedObject()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

@@ -66,11 +66,13 @@ private data class SimklHiddenContentIndex(
     fun contains(contentId: String): Boolean {
         if (contentId.caseInsensitiveIdentity() in canonicalIdentityKeys) return true
         val ids = parseTrackingExternalIds(contentId)
+        val imdb = ids.imdb
+        val tvdb = ids.tvdb
         val key = when {
             ids.simkl != null -> "simkl:${ids.simkl}"
-            !ids.imdb.isNullOrBlank() -> "imdb:${ids.imdb.caseInsensitiveIdentity()}"
+            !imdb.isNullOrBlank() -> "imdb:${imdb.caseInsensitiveIdentity()}"
             ids.tmdb != null -> "tmdb:${ids.tmdb}"
-            !ids.tvdb.isNullOrBlank() -> "tvdb:${ids.tvdb.caseInsensitiveIdentity()}"
+            !tvdb.isNullOrBlank() -> "tvdb:${tvdb.caseInsensitiveIdentity()}"
             ids.mal != null -> "mal:${ids.mal}"
             ids.anidb != null -> "anidb:${ids.anidb}"
             ids.anilist != null -> "anilist:${ids.anilist}"

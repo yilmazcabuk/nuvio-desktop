@@ -1,12 +1,12 @@
 package com.nuvio.app.features.tracking
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class TrackingScrobbleCoordinatorTest {
     @Test
-    fun `fanout isolates one provider failure`() = runBlocking {
+    fun `fanout isolates one provider failure`() = runTest {
         val successful = FakeScrobbler(TrackingProviderId.TRAKT)
         val failing = FakeScrobbler(TrackingProviderId.SIMKL, failure = IllegalStateException("offline"))
         val event = TrackingScrobbleEvent(
@@ -30,7 +30,7 @@ class TrackingScrobbleCoordinatorTest {
     }
 
     @Test
-    fun `seek fanout targets only providers that restart scrobbles`() = runBlocking {
+    fun `seek fanout targets only providers that restart scrobbles`() = runTest {
         val trakt = FakeScrobbler(
             providerId = TrackingProviderId.TRAKT,
             seekScrobblePolicy = TrackingSeekScrobblePolicy.STOP_AND_RESTART,
@@ -53,6 +53,13 @@ class TrackingScrobbleCoordinatorTest {
 
         assertEquals(1, trakt.callCount)
         assertEquals(0, simkl.callCount)
+    }
+
+    @Test
+    fun inactiveProfilesDoNotLoadOrContactProviders() = runTest {
+        val send = ScrobblePlayback(activeProfileId = { 4 }, providers = { error("Unexpected provider lookup") })
+        val event = TrackingScrobbleEvent(TrackingMediaReference(TrackingMediaKind.MOVIE), 25.0)
+        assertEquals(emptyList(), send(3, TrackingScrobbleAction.STOP, event))
     }
 
     private class FakeScrobbler(

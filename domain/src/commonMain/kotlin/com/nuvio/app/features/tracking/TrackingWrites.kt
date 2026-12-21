@@ -8,7 +8,7 @@ enum class TrackingListStatus(val wireValue: String) {
     DROPPED("dropped");
 
     companion object {
-        internal fun fromWireValue(value: String?): TrackingListStatus? =
+        fun fromWireValue(value: String?): TrackingListStatus? =
             entries.firstOrNull { status -> status.wireValue.equals(value, ignoreCase = true) }
     }
 }
@@ -51,44 +51,3 @@ data class TrackingMutationResolution(
     val mediaKind: TrackingMediaKind? = null,
     val providerSubtype: String? = null,
 )
-
-interface TrackingListWriter {
-    val providerId: TrackingProviderId
-
-    suspend fun moveToList(
-        profileId: Int,
-        items: Collection<TrackingMediaReference>,
-        destination: TrackingListStatus,
-    ): TrackingMutationResult
-
-    suspend fun removeFromList(
-        profileId: Int,
-        items: Collection<TrackingMediaReference>,
-    ): TrackingMutationResult
-}
-
-interface TrackingHistoryWriter {
-    val providerId: TrackingProviderId
-
-    suspend fun addToHistory(
-        profileId: Int,
-        items: Collection<TrackingHistoryItem>,
-    ): TrackingMutationResult
-
-    suspend fun removeFromHistory(
-        profileId: Int,
-        items: Collection<TrackingMediaReference>,
-    ): TrackingMutationResult
-}
-
-interface TrackingScrobbler {
-    val providerId: TrackingProviderId
-    val seekScrobblePolicy: TrackingSeekScrobblePolicy
-        get() = TrackingSeekScrobblePolicy.NONE
-
-    suspend fun scrobble(
-        profileId: Int,
-        action: TrackingScrobbleAction,
-        event: TrackingScrobbleEvent,
-    )
-}
