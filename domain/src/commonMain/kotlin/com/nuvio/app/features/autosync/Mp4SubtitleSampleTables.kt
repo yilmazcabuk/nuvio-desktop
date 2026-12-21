@@ -1,7 +1,7 @@
 package com.nuvio.app.features.autosync
 
 /** Sample codec of an indexed MP4 subtitle track. */
-internal enum class Mp4SubtitleCodec {
+enum class Mp4SubtitleCodec {
     /** 3GPP timed text (`tx3g`); an empty cue sample is 2 bytes. */
     TX3G,
 
@@ -10,7 +10,7 @@ internal enum class Mp4SubtitleCodec {
 }
 
 /** Sample timing of one MP4 subtitle track, after its edit list is applied. */
-internal class Mp4SubtitleSampleTable(
+class Mp4SubtitleSampleTable(
     val trackId: Int,
     val codec: Mp4SubtitleCodec,
     /** ISO 639-2/T code from `mdhd`, as stored (for example "eng"), or null. */
@@ -23,7 +23,7 @@ internal class Mp4SubtitleSampleTable(
 }
 
 /** Text tracks of one `moov`. [hasTextTracks] is true even when none of them can be indexed. */
-internal class Mp4SubtitleIndex(
+class Mp4SubtitleIndex(
     val hasTextTracks: Boolean,
     val tables: List<Mp4SubtitleSampleTable>,
 )
@@ -33,7 +33,7 @@ internal class Mp4SubtitleIndex(
  * MP4 subtitles. It follows Media3's BoxParser (1.8.0) for text tracks: the same sample timing,
  * ctts offsets, sync samples, truncated chunk data and edit lists, and the same rounding.
  */
-internal object Mp4SubtitleSampleTables {
+object Mp4SubtitleSampleTables {
     private const val HEADER_SIZE = 8
     private const val FULL_HEADER_SIZE = 12
     private const val INDEX_UNSET = -1
@@ -565,7 +565,7 @@ internal object Mp4SubtitleSampleTables {
             (bytes[offset + 3].toLong() and 0xFF)
 
     // Media3 Util.scaleLargeTimestamp: RoundingMode.DOWN (truncate toward zero).
-    internal fun scaleLargeTimestamp(value: Long, multiplier: Long, divisor: Long): Long {
+    fun scaleLargeTimestamp(value: Long, multiplier: Long, divisor: Long): Long {
         if (value == 0L || multiplier == 0L) return 0L
         return when {
             divisor >= multiplier && divisor % multiplier == 0L -> value / (divisor / multiplier)
