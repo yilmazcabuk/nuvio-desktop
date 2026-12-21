@@ -1,0 +1,43 @@
+# Clean Architecture in Nuvio Desktop
+
+The shared Kotlin code has three Gradle modules. Dependencies point toward the business rules.
+
+```text
+:composeApp  ──▶  :application  ──▶  :domain
+```
+
+| Module | Responsibility | Allowed shared dependencies |
+| --- | --- | --- |
+| [domain](domain/src/commonMain/kotlin/com/nuvio/app) | Decisions and value types such as episode selection, library reconciliation and profile slots | Kotlin standard library |
+| [application](application/src/commonMain/kotlin/com/nuvio/app) | Workflows, their input and output types, and interfaces for the services they need | Domain and Kotlin coroutines |
+| [composeApp](composeApp/src/commonMain/kotlin/com/nuvio/app) | Presentation, data mapping, storage, clients, platform integration and dependency wiring | Application, domain through its public API, and platform libraries |
+
+An interface that a workflow needs from the outside world is called a port. The app implements it with an adapter. A clock or a single operation can be passed as a function. New interfaces should express behavior needed by a caller.
+
+## Where a change belongs
+
+1. Put feature-specific code under `features/<feature>` in the module that owns the decision. Reserve `core` for behavior shared by multiple features. Some types retain their original Kotlin package to preserve callers across Android, desktop and iOS. Their source module determines the boundary.
+2. Give business rules all required inputs. For example, a release-date decision receives a date and time context from the platform. Return a typed decision so each screen can supply the correct localized label.
+3. Put sequencing, concurrency, cancellation and retries in the application workflow. Keep stored and transmitted formats in the app. Map those records when entering or leaving the workflow.
+4. Connect the interfaces in the app where the feature is constructed. Keep one owner for long-lived state such as a session or a search job. Screens observe state, send user intent and render the result.
+5. When changing older code that still combines these responsibilities in `composeApp`, move the affected decision or workflow into its owning module. Preserve external contracts and migrate the relevant tests with it.
+
+## Examples in the repository
+
+- [SessionManager](application/src/commonMain/kotlin/com/nuvio/app/core/auth/application/SessionManager.kt) decides when to renew or forget a session. [NuvioSession](composeApp/src/commonMain/kotlin/com/nuvio/app/core/auth/NuvioSession.kt) translates the server protocol, saved JSON and platform clock. A rejected token clears the session. A temporary connection failure allows recovery.
+- [EditProfiles](application/src/commonMain/kotlin/com/nuvio/app/features/profiles/application/EditProfiles.kt) confirms the current account and uses [profile slot rules](domain/src/commonMain/kotlin/com/nuvio/app/features/profiles/ProfileSlot.kt) to allocate an index. The app maps a slot to the existing profile payload.
+- [SearchCatalogs](application/src/commonMain/kotlin/com/nuvio/app/features/search/application/SearchCatalogs.kt) handles cancellation and ordered partial results. [SearchCatalogAdapter](composeApp/src/commonMain/kotlin/com/nuvio/app/features/search/SearchCatalogAdapter.kt) knows how to query installed add-ons.
+- [PullLibraryChanges](application/src/commonMain/kotlin/com/nuvio/app/features/library/application/PullLibraryChanges.kt) obtains the cursor before a snapshot and replays subsequent edits. The app supplies the selected transport and commits results to the active profile.
+
+## Verification
+
+Use the Gradle wrapper from the repository root. On Windows use `.\gradlew.bat` in place of `./gradlew`.
+
+```sh
+./gradlew :checkArchitecture :domain:desktopTest :application:desktopTest
+./gradlew :composeApp:desktopTest
+```
+
+The first command exercises the inner modules with fakes and deterministic inputs. The second includes their tests and the desktop UI and adapter tests. To filter a test by name, select the Gradle module containing its source. See the [local API instructions](README.md#connect-to-a-self-hosted-server) for the opt-in live test.
+
+Compiling the app runs `:checkArchitecture`. It checks imports in the shared domain and application modules and flags direct HTTP, Supabase and database imports in screen, dialog, content and banner files. Gradle's module classpaths prevent the inner modules from linking to app code. During review, also check that callers pass domain values across the boundary and keep platform-specific decisions in adapters.

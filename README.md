@@ -22,6 +22,8 @@ Download the latest build from [GitHub Releases](https://github.com/NuvioMedia/N
 
 ## Build from source
 
+See [Clean Architecture in Nuvio Desktop](ARCHITECTURE.md) for the module layout, feature examples and test commands.
+
 ```bash
 git clone https://github.com/NuvioMedia/NuvioDesktop.git
 cd NuvioDesktop
