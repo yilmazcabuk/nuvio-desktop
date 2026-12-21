@@ -38,7 +38,7 @@ data class ServersUiState(
 internal fun profileScopedDeviceId(clientId: String, profileId: Int): String =
     if (profileId == 1) clientId else "$clientId-p$profileId"
 
-object ServerRepository : ServerAccess {
+object ServerRepository : ServerDirectory {
     private val log = Logger.withTag("ServerRepository")
     private val json = Json { ignoreUnknownKeys = true }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -88,19 +88,19 @@ object ServerRepository : ServerAccess {
         if (loadedProfileId == profileId) load(profileId)
     }
 
-    fun connection(connectionId: String): ServerConnection? {
+    override fun connection(connectionId: String): ServerConnection? {
         ensureLoaded()
         return _uiState.value.connections.firstOrNull { it.id == connectionId }
     }
 
-    fun enabledConnections(): List<ServerConnection> {
+    override fun enabledConnections(): List<ServerConnection> {
         ensureLoaded()
         return _uiState.value.enabledConnections
     }
 
     override fun provider(connection: ServerConnection): ServerProvider? = ServerProviders.forId(connection.providerId)
 
-    fun sourceLabel(connection: ServerConnection): String =
+    override fun sourceLabel(connection: ServerConnection): String =
         "${provider(connection)?.displayName ?: connection.providerId} · ${connection.name}"
 
     fun session(connectionId: String): ServerSession? {
@@ -141,7 +141,7 @@ object ServerRepository : ServerAccess {
      * For a play already running: renews like [call], but carries on when the server list changes, uses [started]
      * when its connection is gone, and leaves the connection's failure state alone.
      */
-    suspend fun <T> callForPlayback(
+    override suspend fun <T> callForPlayback(
         started: ServerSession,
         block: suspend (ServerProvider, ServerSession) -> T,
     ): T {

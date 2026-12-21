@@ -91,6 +91,17 @@ class ServerPlaybackTest {
     }
 
     @Test
+    fun preparingTheSameUrlTwiceKeepsTheReplacementSession() = runTest {
+        val connection = installFakeServer()
+        val stream = ServerStreams.candidates(ServerItemRef(connection.id, "42")).single()
+        val url = assertNotNull(ServerPlayback.prepare(stream).playableDirectUrl)
+        assertEquals(url, ServerPlayback.prepare(stream).playableDirectUrl)
+        assertTrue(ServerPlayback.isServerSource(url))
+        ServerPlayback.stop(url)
+        assertFalse(ServerPlayback.isServerSource(url))
+    }
+
+    @Test
     fun reportsLifecycleInOrderAndStopsOnce() = runTest {
         val provider = FakeServerProvider()
         val connection = installFakeServer(provider)

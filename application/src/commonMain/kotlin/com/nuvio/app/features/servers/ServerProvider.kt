@@ -100,10 +100,21 @@ fun ServerProvider.supports(capability: ServerCapability): Boolean = capability 
 private fun unsupported(): Nothing = throw ServerException(ServerFailure.UNSUPPORTED)
 
 interface ServerAccess {
+    suspend fun <T> callForPlayback(
+        started: ServerSession,
+        block: suspend (ServerProvider, ServerSession) -> T,
+    ): T
+
     fun provider(connection: ServerConnection): ServerProvider?
 
     suspend fun <T> call(
         connectionId: String,
         block: suspend (ServerProvider, ServerSession) -> T,
     ): T
+}
+
+interface ServerDirectory : ServerAccess {
+    fun connection(connectionId: String): ServerConnection?
+    fun enabledConnections(): List<ServerConnection>
+    fun sourceLabel(connection: ServerConnection): String
 }
