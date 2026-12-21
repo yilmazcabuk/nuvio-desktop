@@ -6,7 +6,7 @@ import kotlin.test.assertTrue
 
 class AnimeSkipIntervalsTest {
 
-    private fun ts(at: Double, name: String) = AnimeSkipTimestamp(at, AnimeSkipTimestampType(name))
+    private fun ts(at: Double, name: String) = AnimeMarker(at, name)
 
     @Test
     fun loneIntroMarkerWithoutEndIsDropped() {
@@ -88,8 +88,8 @@ class AnimeSkipIntervalsTest {
         assertEquals(listOf(SkipInterval(100.0, 200.0, "ed", "animeskip")), result)
     }
 
-    private fun ep(vararg timestamps: AnimeSkipTimestamp) =
-        AnimeSkipEpisode(number = "1042", baseDuration = 1430.0, timestamps = timestamps.toList())
+    private fun ep(vararg timestamps: AnimeMarker) =
+        AnimeEpisodeMarkers(number = 1042, baseDuration = 1430.0, timestamps = timestamps.toList())
 
     @Test
     fun entryCoveringTheMostSegmentCategoriesWins() {
