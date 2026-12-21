@@ -1,6 +1,6 @@
 package com.nuvio.app.features.player
 
-internal enum class PlaybackSourceFailure {
+enum class PlaybackSourceFailure {
     None,
     ClosedStream,
     ReadPositionOutOfRange,
@@ -10,7 +10,7 @@ internal enum class PlaybackSourceFailure {
  * Remembers where a source that already started playing should be reopened.
  * The prepare position is the value written to the player as startPositionMs.
  */
-internal class PlaybackReopenSession(
+class PlaybackReopenSession(
     private val initialPositionMs: Long?,
 ) {
     var fallbackStartPositionMs: Long? = null
@@ -51,7 +51,7 @@ internal class PlaybackReopenSession(
     }
 }
 
-internal fun stalledReopenPositionMs(
+fun stalledReopenPositionMs(
     failure: PlaybackSourceFailure,
     positionMs: Long,
     durationMs: Long,
@@ -63,7 +63,7 @@ internal fun stalledReopenPositionMs(
     return positionMs
 }
 
-internal fun useVodCacheForSource(
+fun useVodCacheForSource(
     vodCacheEnabled: Boolean,
     youtubeChunked: Boolean,
     adaptive: Boolean,

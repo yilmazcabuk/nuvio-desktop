@@ -1,6 +1,6 @@
 package com.nuvio.app.features.player
 
-internal object SubtitleSdhFilter {
+object SubtitleSdhFilter {
     private val squareBrackets = Regex("\\[[^]]*][ \\t]*")
     private val parentheses = Regex(
         "(?:\\((?=[A-Za-z0-9 '#.,\\\"\\\\\\-\\r\\n]*\\))(?![0-9]*\\))[^)]*\\)|" +

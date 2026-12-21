@@ -100,9 +100,7 @@ internal fun StreamInfoOverlay(
                         StreamInfoItem(stringResource(Res.string.stream_info_codec), mediaInfo.videoCodec)
                         StreamInfoItem(
                             stringResource(Res.string.stream_info_resolution),
-                            if (mediaInfo.videoWidth != null && mediaInfo.videoHeight != null) {
-                                formatResolution(mediaInfo.videoWidth, mediaInfo.videoHeight)
-                            } else null,
+                            formatResolution(mediaInfo.videoWidth, mediaInfo.videoHeight),
                         )
                         StreamInfoItem(
                             stringResource(Res.string.stream_info_frame_rate),
@@ -233,7 +231,8 @@ private fun StreamInfoSecondaryText(
     )
 }
 
-private fun formatResolution(width: Int, height: Int): String {
+private fun formatResolution(width: Int?, height: Int?): String? {
+    if (width == null || height == null) return null
     val maxDimension = maxOf(width, height)
     val label = when {
         maxDimension >= 3600 -> "4K"
@@ -300,10 +299,7 @@ internal fun rememberStreamInfoSections(
             title = stringResource(Res.string.stream_info_section_video),
             items = items(
                 stringResource(Res.string.stream_info_codec) to mediaInfo.videoCodec,
-                stringResource(Res.string.stream_info_resolution) to
-                    if (mediaInfo.videoWidth != null && mediaInfo.videoHeight != null) {
-                        formatResolution(mediaInfo.videoWidth, mediaInfo.videoHeight)
-                    } else null,
+                stringResource(Res.string.stream_info_resolution) to formatResolution(mediaInfo.videoWidth, mediaInfo.videoHeight),
                 stringResource(Res.string.stream_info_frame_rate) to
                     mediaInfo.videoFrameRate?.let { "${formatDecimal(it.toDouble(), 3)} fps" },
                 stringResource(Res.string.stream_info_bitrate) to mediaInfo.videoBitrate?.let(::formatBitrate),

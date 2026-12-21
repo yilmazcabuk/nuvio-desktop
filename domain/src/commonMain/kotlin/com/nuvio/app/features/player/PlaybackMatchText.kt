@@ -1,6 +1,6 @@
 package com.nuvio.app.features.player
 
-internal fun playbackMatchText(info: PlayerMediaInfo, languages: List<String>): String = buildList {
+fun playbackMatchText(info: PlayerMediaInfo, languages: List<String>): String = buildList {
     addAll(resolutionTokens(info))
     addAll(videoCodecTokens(info.videoCodec))
     if ("DV" in info.hdr) addAll(listOf("DV", "DoVi", "Dolby Vision"))
@@ -69,7 +69,7 @@ private val REFINE_HDR10_PLUS = Regex("""\bhdr10\+""", RegexOption.IGNORE_CASE)
  * already confirms the base format (e.g. Atmos is only added when E-AC-3 or TrueHD
  * is already playing).
  */
-internal fun refinePlaybackText(decoderText: String, metadata: List<String>): String {
+fun refinePlaybackText(decoderText: String, metadata: List<String>): String {
     if (decoderText.isBlank() || metadata.isEmpty()) return decoderText
     val joined = metadata.joinToString(" ")
     val metaLower = joined.lowercase()

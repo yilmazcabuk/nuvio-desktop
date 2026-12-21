@@ -1,20 +1,20 @@
 package com.nuvio.app.features.player
 
-internal object SubtitleLanguageMatching {
-    internal val BRAZILIAN_TAGS = listOf(
+object SubtitleLanguageMatching {
+    val BRAZILIAN_TAGS = listOf(
         "pt-br", "pt_br", "pob", "brazilian", "brazil", "brasil", "brasileiro", " br", "(br)",
     )
-    internal val EUROPEAN_PT_TAGS = listOf(
+    val EUROPEAN_PT_TAGS = listOf(
         "pt-pt", "pt_pt", "iberian", "european", "portugal", "europeu", " eu", "(eu)",
     )
-    internal val LATINO_TAGS = listOf(
+    val LATINO_TAGS = listOf(
         "es-419", "es_419", "es-la", "es-lat", "latino", "latinoamerica",
         "latinoamericano", "latam", "lat am", "latin america",
     )
-    internal val CASTILIAN_TAGS = listOf(
+    val CASTILIAN_TAGS = listOf(
         "es-es", "es_es", "castilian", "castellano", "spain", "españa", "espana", "iberian",
     )
-    internal val INDONESIAN_TAGS = listOf(
+    val INDONESIAN_TAGS = listOf(
         "indonesia", "indonesian", "bahasa indonesia",
     )
 
