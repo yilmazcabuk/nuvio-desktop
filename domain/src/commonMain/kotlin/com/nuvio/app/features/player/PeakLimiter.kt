@@ -3,7 +3,7 @@ package com.nuvio.app.features.player
 import kotlin.math.pow
 
 /** Instant-attack peak limiter with hold and exponential release, applied per audio frame. */
-internal class PeakLimiter(
+class PeakLimiter(
     private val ceiling: Float = 0.891f, // -1 dBFS
     private val holdMs: Float = 10f,
     private val releaseMs: Float = 100f,

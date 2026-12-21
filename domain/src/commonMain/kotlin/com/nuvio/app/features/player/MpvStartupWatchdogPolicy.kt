@@ -1,7 +1,7 @@
 package com.nuvio.app.features.player
 
 // Ported from NuvioTV (MpvStartupWatchdogPolicy.kt) so both apps bound stalled libmpv startup the same way.
-internal object MpvStartupWatchdogPolicy {
+object MpvStartupWatchdogPolicy {
     const val POLL_INTERVAL_MS = 500L
     const val SURFACE_WAIT_MS = 8_000L
     const val IDLE_AFTER_LOAD_MS = 4_000L

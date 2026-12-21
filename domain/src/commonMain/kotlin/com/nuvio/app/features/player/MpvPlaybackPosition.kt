@@ -3,7 +3,7 @@ package com.nuvio.app.features.player
 import kotlin.math.abs
 
 /** How far video may trail the audio clock outside a seek before its position is distrusted. */
-internal const val MPV_VIDEO_PTS_GLITCH_MIN_SEC = 10.0
+const val MPV_VIDEO_PTS_GLITCH_MIN_SEC = 10.0
 
 /**
  * h264_mediacodec stamps a packet that has no PTS with 0 instead of leaving it unset. On streams
@@ -13,7 +13,7 @@ internal const val MPV_VIDEO_PTS_GLITCH_MIN_SEC = 10.0
  * position is far behind a running audio clock outside a seek, the audio clock holds the real
  * position.
  */
-internal fun mpvPlaybackPositionSec(
+fun mpvPlaybackPositionSec(
     timePosSec: Double,
     audioPtsSec: Double?,
     seeking: Boolean,
