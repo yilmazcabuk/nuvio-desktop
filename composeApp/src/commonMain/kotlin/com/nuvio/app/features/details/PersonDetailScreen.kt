@@ -215,35 +215,13 @@ private fun PersonDetailContent(
     }
     val accentColor = MaterialTheme.colorScheme.primary
 
-    val allCredits = remember(person.movieCredits, person.tvCredits) {
-        (person.movieCredits + person.tvCredits)
-            .distinctBy { it.id }
+    val credits = remember(person.movieCredits, person.tvCredits) {
+        PersonCredits(person.movieCredits, person.tvCredits)
     }
-
-    val todayDate = remember { CurrentDateProvider.todayIsoDate() }
-
-    val popularCredits = remember(allCredits) {
-        allCredits
-            .sortedByDescending { it.popularity ?: 0.0 }
-    }
-
-    val latestCredits = remember(allCredits, todayDate) {
-        allCredits
-            .filter { credit ->
-                val date = credit.rawReleaseDate
-                date != null && date <= todayDate
-            }
-            .sortedByDescending { it.rawReleaseDate ?: "" }
-    }
-
-    val upcomingCredits = remember(allCredits, todayDate) {
-        allCredits
-            .filter { credit ->
-                val date = credit.rawReleaseDate
-                date != null && date > todayDate
-            }
-            .sortedBy { it.rawReleaseDate ?: "" }
-    }
+    val today = remember { CurrentDateProvider.todayIsoDate() }
+    val popularCredits = remember(credits) { credits.popular() }
+    val latestCredits = remember(credits, today) { credits.released(today) }
+    val upcomingCredits = remember(credits, today) { credits.upcoming(today) }
 
     val scrollState = rememberScrollState()
     val haptic = LocalHapticFeedback.current
@@ -517,7 +495,7 @@ private fun PersonIdentitySidebar(
         Modifier
     }
     val credits = remember(person.movieCredits, person.tvCredits) {
-        (person.movieCredits + person.tvCredits).distinctBy { it.id }
+        PersonCredits(person.movieCredits, person.tvCredits)
     }
     val creditSummary = remember(credits) {
         buildCreditSummary(credits)
@@ -759,7 +737,7 @@ private fun HeroSection(
         // Personal info
         val infoItems = buildList {
             person.birthday?.let { bday ->
-                val age = calculateAge(bday, person.deathday)
+                val age = personAge(bday, person.deathday, CurrentDateProvider.todayIsoDate())
                 val ageStr = if (age != null) stringResource(Res.string.person_age, age) else ""
                 val bdayDisplay = formatDateForDisplay(bday) ?: bday
                 val deathDisplay = person.deathday?.let { formatDateForDisplay(it) ?: it }
@@ -1214,14 +1192,12 @@ private fun String.initials(): String {
         .ifBlank { firstOrNull()?.uppercase() ?: "?" }
 }
 
-private fun buildCreditSummary(credits: List<MetaPreview>): String {
-    if (credits.isEmpty()) return ""
-    val firstYear = credits
-        .mapNotNull { it.rawReleaseDate?.take(4)?.toIntOrNull() }
-        .minOrNull()
+private fun buildCreditSummary(credits: PersonCredits): String {
+    if (credits.count == 0) return ""
+    val firstYear = credits.firstYear
     return buildString {
-        append(credits.size)
-        append(if (credits.size == 1) " title" else " titles")
+        append(credits.count)
+        append(if (credits.count == 1) " title" else " titles")
         if (firstYear != null) {
             append(" · since ")
             append(firstYear)
@@ -1232,7 +1208,7 @@ private fun buildCreditSummary(credits: List<MetaPreview>): String {
 private fun personBirthLine(birthday: String, deathday: String?): String {
     val birthdayDisplay = formatDateForDisplay(birthday) ?: birthday
     val deathDisplay = deathday?.let { formatDateForDisplay(it) ?: it }
-    val age = calculateAge(birthday, deathday)
+    val age = personAge(birthday, deathday, CurrentDateProvider.todayIsoDate())
     return buildString {
         append(birthdayDisplay)
         if (deathDisplay != null) {
@@ -1245,36 +1221,6 @@ private fun personBirthLine(birthday: String, deathday: String?): String {
             append(" years")
         }
     }
-}
-
-private fun calculateAge(birthday: String, deathday: String?): Int? {
-    val birthParts = birthday.split("-").mapNotNull { it.toIntOrNull() }
-    if (birthParts.size < 3) return null
-    val birthYear = birthParts[0]
-    val birthMonth = birthParts[1]
-    val birthDay = birthParts[2]
-
-    val endParts = deathday?.split("-")?.mapNotNull { it.toIntOrNull() }
-    // Use a rough current date approximation for KMP compatibility
-    val endYear: Int
-    val endMonth: Int
-    val endDay: Int
-    if (endParts != null && endParts.size >= 3) {
-        endYear = endParts[0]
-        endMonth = endParts[1]
-        endDay = endParts[2]
-    } else {
-        // Approximate current date — this is good enough for age display
-        endYear = 2026
-        endMonth = 4
-        endDay = 3
-    }
-
-    var age = endYear - birthYear
-    if (endMonth < birthMonth || (endMonth == birthMonth && endDay < birthDay)) {
-        age--
-    }
-    return age.takeIf { it >= 0 }
 }
 
 private fun formatDateForDisplay(date: String): String? {
