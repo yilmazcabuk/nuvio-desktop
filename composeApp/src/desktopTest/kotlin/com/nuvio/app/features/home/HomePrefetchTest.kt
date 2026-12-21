@@ -11,7 +11,6 @@ import com.nuvio.app.core.ui.NuvioReorderableLazyColumn
 import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 class HomePrefetchTest {
     @get:Rule val compose = createComposeRule()
@@ -21,7 +20,9 @@ class HomePrefetchTest {
         val state = LazyListState()
         val measured = mutableSetOf<Int>()
         compose.setContent {
-            ProvideHomePrefetch {
+            // The test clock advances frames, but Compose estimates work using wall time.
+            // Give it enough time to fill the cache window even on a cold JVM.
+            ProvideHomePrefetch(frameBudgetNanos = Long.MAX_VALUE) {
                 NuvioReorderableLazyColumn(
                     state = state,
                     onReorder = null,
@@ -37,8 +38,7 @@ class HomePrefetchTest {
         compose.mainClock.advanceTimeBy(500)
         compose.runOnIdle {
             assertEquals(listOf(0, 1), state.layoutInfo.visibleItemsInfo.map { it.index })
-            assertTrue(2 in measured, "Measured rows: $measured")
-            assertTrue(measured.none { it > 2 })
+            assertEquals(setOf(0, 1, 2), measured)
         }
     }
 }

@@ -21,11 +21,16 @@ private const val PrefetchBudgetNanos = 4_000_000L
 private const val MaxDeferredFrames = 24
 private val HomeCacheWindow = LazyLayoutCacheWindow(ahead = 360.dp, behind = 100.dp, isNonScrollCachingEnabled = true)
 
-@OptIn(InternalComposeUiApi::class)
 @Composable
 internal actual fun ProvideHomePrefetch(content: @Composable () -> Unit) {
+    ProvideHomePrefetch(PrefetchBudgetNanos, content)
+}
+
+@OptIn(InternalComposeUiApi::class)
+@Composable
+internal fun ProvideHomePrefetch(frameBudgetNanos: Long, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
-    val scheduler = remember(scope) { RowPrefetchScheduler(scope) }
+    val scheduler = remember(scope, frameBudgetNanos) { RowPrefetchScheduler(scope, frameBudgetNanos) }
     CompositionLocalProvider(
         LocalPlatformPrefetchScheduler provides scheduler,
         LocalListCacheWindow provides HomeCacheWindow,
@@ -34,12 +39,15 @@ internal actual fun ProvideHomePrefetch(content: @Composable () -> Unit) {
 }
 
 @OptIn(InternalComposeUiApi::class)
-private class RowPrefetchScheduler(private val scope: CoroutineScope) : PlatformPrefetchScheduler, PlatformPrefetchRequestScope {
+private class RowPrefetchScheduler(
+    private val scope: CoroutineScope,
+    private val frameBudgetNanos: Long,
+) : PlatformPrefetchScheduler, PlatformPrefetchRequestScope {
     private val pending = ArrayDeque<PlatformPrefetchRequest>()
     private var running = false
-    private var deadline = 0L
+    private var frameStartNanos = 0L
 
-    override fun availableTimeNanos() = (deadline - System.nanoTime()).coerceAtLeast(0L)
+    override fun availableTimeNanos() = (frameBudgetNanos - (System.nanoTime() - frameStartNanos)).coerceAtLeast(0L)
 
     override fun scheduleHighPriorityPrefetch(request: PlatformPrefetchRequest) {
         pending.addFirst(request)
@@ -60,7 +68,7 @@ private class RowPrefetchScheduler(private val scope: CoroutineScope) : Platform
             while (pending.isNotEmpty()) {
                 withFrameNanos { }
                 yield()
-                deadline = System.nanoTime() + PrefetchBudgetNanos
+                frameStartNanos = System.nanoTime()
                 while (pending.isNotEmpty() && availableTimeNanos() > 0) {
                     val request = pending.removeFirst()
                     if (with(request) { this@RowPrefetchScheduler.execute() }) {
