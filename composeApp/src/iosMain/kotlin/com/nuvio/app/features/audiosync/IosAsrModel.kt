@@ -1,6 +1,8 @@
 package com.nuvio.app.features.audiosync
 
 import com.nuvio.app.features.audiosync.asr.AsrModelFiles
+import com.nuvio.app.features.audiosync.asr.downloadMissingAssets
+import com.nuvio.app.features.audiosync.asr.downloadSpeechModel
 import kotlinx.atomicfu.atomic
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -117,52 +119,29 @@ internal object IosAsrModel {
         var error: String? = null
         try {
             publish()
-            val ortHost = AsrModelFiles.ORT_DOWNLOAD
-            val ortFailure = if (ortHost != null) {
-                val directory = ortDirectory() ?: return
-                downloadAll(bridge, directory, AsrModelFiles.optimized) { ortHost + it } ?: return
-            } else {
-                null
+            error = downloadSpeechModel { format, assets, url ->
+                val directory = if (format == AsrModelFiles.Format.ORT) ortDirectory() else onnxDirectory()
+                if (directory == null) return@downloadSpeechModel null
+                downloadMissingAssets(
+                    assets = assets,
+                    size = { it.size },
+                    present = { fileSize("$directory/" + it.name) == it.size },
+                    progress = { publish(progress = it) },
+                ) { asset, report ->
+                    bridge.downloadFile(
+                        url = url(asset.name),
+                        destinationPath = "$directory/" + asset.name,
+                        expectedSize = asset.size,
+                        sha256 = asset.sha256,
+                        progress = object : AudioSyncNativeDownloadProgress {
+                            override fun onBytes(written: Long) = report(written)
+                        },
+                    )
+                }
             }
-            val directory = onnxDirectory() ?: return
-            error = downloadAll(bridge, directory, AsrModelFiles.legacy) {
-                AsrModelFiles.ONNX_DOWNLOAD + AsrModelFiles.ONNX_UPSTREAM_NAMES.getValue(it)
-            }?.let { onnxFailure -> ortFailure?.let { "$it; $onnxFailure" } ?: onnxFailure }
         } finally {
             downloading.value = false
             publish(error = error)
         }
-    }
-
-    private fun downloadAll(
-        bridge: AudioSyncNativeBridge,
-        directory: String,
-        assets: List<AsrModelFiles.Asset>,
-        url: (String) -> String,
-    ): String? {
-        val total = assets.sumOf { it.size }.coerceAtLeast(1L)
-        var done = 0L
-        for (asset in assets) {
-            val path = "$directory/${asset.name}"
-            if (fileSize(path) == asset.size) {
-                done += asset.size
-                continue
-            }
-            val base = done
-            val failure = bridge.downloadFile(
-                url = url(asset.name),
-                destinationPath = path,
-                expectedSize = asset.size,
-                sha256 = asset.sha256,
-                progress = object : AudioSyncNativeDownloadProgress {
-                    override fun onBytes(written: Long) {
-                        publish(progress = ((base + written).toFloat() / total).coerceIn(0f, 1f))
-                    }
-                },
-            )
-            if (failure != null) return failure
-            done += asset.size
-        }
-        return null
     }
 }
