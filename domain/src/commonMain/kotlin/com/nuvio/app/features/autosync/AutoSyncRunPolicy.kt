@@ -1,6 +1,6 @@
 package com.nuvio.app.features.autosync
 
-internal enum class AutoSyncCandidateScope {
+enum class AutoSyncCandidateScope {
     STARTUP_SEARCH,
     SELECTED_ONLY,
 
@@ -12,7 +12,7 @@ internal enum class AutoSyncCandidateScope {
 }
 
 /** Whether a failed check of the selected subtitle should be followed by a full search. */
-internal fun AutoSyncCandidateScope.searchAfterSelectedFailed(
+fun AutoSyncCandidateScope.searchAfterSelectedFailed(
     outcome: AutoSyncAnalysisOutcome?,
 ): Boolean =
     this == AutoSyncCandidateScope.SELECTED_THEN_SEARCH &&
@@ -20,22 +20,22 @@ internal fun AutoSyncCandidateScope.searchAfterSelectedFailed(
         outcome != AutoSyncAnalysisOutcome.NO_SUBTITLE_TRACKS &&
         outcome != AutoSyncAnalysisOutcome.NO_USABLE_REFERENCE
 
-internal fun decideAutoSyncStart(enabled: Boolean): AutoSyncStartAction =
+fun decideAutoSyncStart(enabled: Boolean): AutoSyncStartAction =
     if (enabled) AutoSyncStartAction.RUN else AutoSyncStartAction.ATTACH_ORIGINAL
 
-internal enum class AutoSyncStartAction {
+enum class AutoSyncStartAction {
     RUN,
     ATTACH_ORIGINAL,
 }
 
-internal fun AutoSyncCandidateScope.alternativeCandidates(
+fun AutoSyncCandidateScope.alternativeCandidates(
     candidates: List<AutoSyncSubtitleCandidate>,
 ): List<AutoSyncSubtitleCandidate> =
     if (this == AutoSyncCandidateScope.STARTUP_SEARCH) candidates else emptyList()
 
-internal val AutoSyncCandidateScope.usesAlternativeProvider: Boolean
+val AutoSyncCandidateScope.usesAlternativeProvider: Boolean
     get() = this == AutoSyncCandidateScope.STARTUP_SEARCH
 
-internal fun shouldRestoreOriginalSubtitle(
+fun shouldRestoreOriginalSubtitle(
     activeSidecarSubtitleKey: String?,
 ): Boolean = activeSidecarSubtitleKey == null

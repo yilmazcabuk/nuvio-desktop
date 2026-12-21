@@ -1,6 +1,5 @@
 package com.nuvio.app.features.autosync
 
-import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
@@ -9,10 +8,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.nuvio.app.features.audiosync.AudioSyncFallback
 import com.nuvio.app.features.audiosync.MpvAudioSyncHost
 import com.nuvio.app.features.streams.StreamSubtitle
-import java.io.File
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * Creates the AutoSync coordinator for one libmpv source and disposes it with that source.
@@ -66,16 +62,4 @@ internal fun rememberLibmpvAutoSyncCoordinator(
         onDispose { coordinator.dispose() }
     }
     return coordinator
-}
-
-private class AndroidAutoSyncMpvPlatform(private val context: Context) : AutoSyncMpvPlatform {
-    override suspend fun writeSubtitleFile(fileName: String, stalePrefix: String, content: String): String? =
-        withContext(Dispatchers.IO) {
-            val cacheDir = File(context.cacheDir, "subtitles").also { it.mkdirs() }
-            val file = File(cacheDir, fileName)
-            cacheDir.listFiles { candidate -> candidate.name.startsWith(stalePrefix) && candidate != file }
-                ?.forEach { it.delete() }
-            file.writeText(content, Charsets.UTF_8)
-            file.absolutePath
-        }
 }

@@ -5,7 +5,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -139,60 +138,43 @@ internal class AutoSyncMpvCoordinator(
         job = scope.launch {
             var audioTookOver = false
             try {
-                var outcome: AutoSyncAnalysisOutcome? = null
-                suspend fun search(searchScope: AutoSyncCandidateScope) =
-                    AutomaticSubtitleSync.findTimelineRetime(
-                        sourceKey = sourceUrl,
-                        sourceHeaders = sourceHeaders,
-                        selectedSubtitleUrl = url,
-                        selectedSubtitleHeaders = subtitleHeaders,
-                        preferredLanguage = subtitleLanguage,
-                        alternativeSubtitles = searchScope.alternativeCandidates(candidates),
-                        alternativeSubtitlesProvider = if (searchScope.usesAlternativeProvider) {
-                            { candidates }
-                        } else null,
-                        onAnalysisOutcome = { outcome = it },
-                        allowLiveReference = false,
-                    )
-                var resolved = search(candidateScope)
-                // The restored subtitle does not fit: look for another one that does.
-                if (
-                    resolved == null && token == operationToken &&
-                    candidateScope.searchAfterSelectedFailed(outcome)
-                ) {
-                    resolved = search(AutoSyncCandidateScope.STARTUP_SEARCH)
-                }
-                currentCoroutineContext().ensureActive()
-                if (token != operationToken) return@launch
-                if (resolved == null) {
-                    audioTookOver = outcome != AutoSyncAnalysisOutcome.SUBTITLE_UNAVAILABLE &&
-                        fallback?.takeOver(url) == true
-                    if (!audioTookOver) {
-                        AutoSyncSyncedSubtitle.mark(url, outcome.toFailureState())
-                    }
-                    return@launch
-                }
-
-                val chosenUrl = resolved.subtitleUrl
-                val tolerance = AutoSyncPreferencesRepository.syncToleranceMs.value
-                val withinTolerance = tolerance > 0 && chosenUrl == url &&
-                    resolved.timeline.maxAlignmentShiftMs() <= tolerance
-                if (!withinTolerance) {
-                    val path = writeRetimedSubtitle(chosenUrl, resolved, subtitleLanguage)
-                    currentCoroutineContext().ensureActive()
-                    if (token != operationToken) return@launch
-                    if (path == null) {
-                        AutoSyncSyncedSubtitle.mark(url, AutoSyncState.FAILED)
-                        return@launch
-                    }
-                    replaceExternalSubtitle(url, path)
-                }
-                base.setSubtitleDelayMs(0)
-                appliedListener?.invoke(chosenUrl, 0)
-                AutoSyncSyncedSubtitle.mark(
-                    chosenUrl,
-                    if (withinTolerance) AutoSyncState.NOT_NEEDED else AutoSyncState.SYNCED,
+                val result = syncSelectedSubtitle(
+                    url = url,
+                    scope = candidateScope,
+                    isCurrent = { token == operationToken },
+                    toleranceMs = { AutoSyncPreferencesRepository.syncToleranceMs.value },
+                    takeOverWithAudio = { fallback?.takeOver(url) == true },
+                    writeRetimed = { writeRetimedSubtitle(it.subtitleUrl, it, subtitleLanguage) },
+                    search = { searchScope, onOutcome ->
+                        AutomaticSubtitleSync.findTimelineRetime(
+                            sourceKey = sourceUrl,
+                            sourceHeaders = sourceHeaders,
+                            selectedSubtitleUrl = url,
+                            selectedSubtitleHeaders = subtitleHeaders,
+                            preferredLanguage = subtitleLanguage,
+                            alternativeSubtitles = searchScope.alternativeCandidates(candidates),
+                            alternativeSubtitlesProvider = if (searchScope.usesAlternativeProvider) {
+                                { candidates }
+                            } else null,
+                            onAnalysisOutcome = onOutcome,
+                            allowLiveReference = false,
+                        )
+                    },
                 )
+                when (result) {
+                    SubtitleSyncResult.Superseded -> return@launch
+                    SubtitleSyncResult.AudioFallback -> audioTookOver = true
+                    is SubtitleSyncResult.Failed -> AutoSyncSyncedSubtitle.mark(url, result.state)
+                    is SubtitleSyncResult.Applied -> {
+                        result.replacementPath?.let { replaceExternalSubtitle(url, it) }
+                        base.setSubtitleDelayMs(0)
+                        appliedListener?.invoke(result.url, 0)
+                        AutoSyncSyncedSubtitle.mark(
+                            result.url,
+                            if (result.replacementPath == null) AutoSyncState.NOT_NEEDED else AutoSyncState.SYNCED,
+                        )
+                    }
+                }
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) {

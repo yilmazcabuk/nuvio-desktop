@@ -9,7 +9,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
-import kotlin.time.TimeMark
 
 /**
  * Lightweight, text-independent full-timeline subtitle retiming.
@@ -249,19 +248,19 @@ object AutoSyncTimelineRetimer {
         precomputedDelayOnlyEvidence: DelayOnlySearchEvidence? = null,
         allowPrecomputedDelayFastPath: Boolean = true,
         cancellationCheck: (() -> Unit)? = null,
-        markNow: (() -> TimeMark)? = null,
+        nowNs: (() -> Long)? = null,
         timingObserver: ((AutoSyncRetimePhaseTimings) -> Unit)? = null,
     ): AutoSyncTimelineRetimeResult? {
         val timingEnabled = timingObserver != null
-        val totalMark = if (timingEnabled) markNow?.invoke() else null
+        val totalMark = if (timingEnabled) nowNs?.invoke() else null
         var prepareActivityMs = 0L
         var delayValidationMs = 0L
         var activitySearchMs = 0L
         var dpMs = 0L
         var validationMs = 0L
 
-        fun elapsedMs(mark: TimeMark?): Long =
-            mark?.elapsedNow()?.inWholeMilliseconds ?: 0L
+        fun elapsedMs(mark: Long?): Long =
+            if (mark == null || nowNs == null) 0L else (nowNs() - mark) / 1_000_000L
 
         fun reportTimings(path: String) {
             timingObserver?.invoke(
@@ -278,7 +277,7 @@ object AutoSyncTimelineRetimer {
         }
 
         if (!discoverAlignment) {
-            val dpMark = if (timingEnabled) markNow?.invoke() else null
+            val dpMark = if (timingEnabled) nowNs?.invoke() else null
             val result = retimeWithSeed(
                 reference = reference,
                 target = target,
@@ -289,7 +288,7 @@ object AutoSyncTimelineRetimer {
             ) ?: return null
             dpMs += elapsedMs(dpMark)
 
-            val validationMark = if (timingEnabled) markNow?.invoke() else null
+            val validationMark = if (timingEnabled) nowNs?.invoke() else null
             var finalized = result.copy(
                 alignmentSource = "provided",
                 alignmentScale = coarseScale,
@@ -315,7 +314,7 @@ object AutoSyncTimelineRetimer {
             return finalized
         }
 
-        val prepareMark = if (timingEnabled) markNow?.invoke() else null
+        val prepareMark = if (timingEnabled) nowNs?.invoke() else null
         val referenceActivity =
             preparedReferenceActivity ?: prepareUnitActivity(reference) ?: return null
         val targetActivity =
@@ -334,7 +333,7 @@ object AutoSyncTimelineRetimer {
                 alignment.segmentsPassed >= DELAY_ONLY_FAST_PATH_REQUIRED_SEGMENTS
         }
         if (fastDelayOnly != null) {
-            val fastDpMark = if (timingEnabled) markNow?.invoke() else null
+            val fastDpMark = if (timingEnabled) nowNs?.invoke() else null
             val fastResult = retimeWithSeed(
                 reference = reference,
                 target = target,
@@ -347,7 +346,7 @@ object AutoSyncTimelineRetimer {
             dpMs += elapsedMs(fastDpMark)
             if (fastResult != null) {
                 val fastValidationMark =
-                    if (timingEnabled) markNow?.invoke() else null
+                    if (timingEnabled) nowNs?.invoke() else null
                 val validatedFast = finalizeDiscoveredResult(
                     result = fastResult,
                     referenceSize = reference.size,
@@ -409,7 +408,7 @@ object AutoSyncTimelineRetimer {
             return found
         }
 
-        fun trySparseFallback(activeValidationMark: TimeMark? = null): AutoSyncTimelineRetimeResult? {
+        fun trySparseFallback(activeValidationMark: Long? = null): AutoSyncTimelineRetimeResult? {
             if (!canTrySparseTarget(reference, target)) return null
             val sparse = findSparseTargetAlignment(reference, target, referenceActivity, cancellationCheck)
                 ?: return null
@@ -418,7 +417,7 @@ object AutoSyncTimelineRetimer {
             return sparse
         }
 
-        val activityMark = if (timingEnabled) markNow?.invoke() else null
+        val activityMark = if (timingEnabled) nowNs?.invoke() else null
         var alignment = discoverActivityAlignment(
             reference = reference,
             target = target,
@@ -431,7 +430,7 @@ object AutoSyncTimelineRetimer {
         activitySearchMs += elapsedMs(activityMark)
         if (alignment == null) return trySparseFallback()
 
-        val delayMark = if (timingEnabled) markNow?.invoke() else null
+        val delayMark = if (timingEnabled) nowNs?.invoke() else null
         var delayOnly = resolveDelayOnlyFor(alignment, precomputedDelayOnly)
         delayValidationMs += elapsedMs(delayMark)
 
@@ -520,7 +519,7 @@ object AutoSyncTimelineRetimer {
                 cancellationCheck = cancellationCheck,
             )
         ) {
-            val wideActivityMark = if (timingEnabled) markNow?.invoke() else null
+            val wideActivityMark = if (timingEnabled) nowNs?.invoke() else null
             val wideAlignment = discoverActivityAlignment(
                 reference = reference,
                 target = target,
@@ -532,7 +531,7 @@ object AutoSyncTimelineRetimer {
             )
             activitySearchMs += elapsedMs(wideActivityMark)
             if (wideAlignment != null) {
-                val wideDelayMark = if (timingEnabled) markNow?.invoke() else null
+                val wideDelayMark = if (timingEnabled) nowNs?.invoke() else null
                 val wideDelayOnly = resolveDelayOnlyFor(wideAlignment, reusablePrecomputed = null)
                 delayValidationMs += elapsedMs(wideDelayMark)
                 val wideScore = wideDelayOnly?.score ?: wideAlignment.score
@@ -597,7 +596,7 @@ object AutoSyncTimelineRetimer {
             )
         }
 
-        val dpMark = if (timingEnabled) markNow?.invoke() else null
+        val dpMark = if (timingEnabled) nowNs?.invoke() else null
         val result = retimeWithSeed(
             reference = reference,
             target = target,
@@ -610,7 +609,7 @@ object AutoSyncTimelineRetimer {
         dpMs += elapsedMs(dpMark)
         if (result == null) return trySparseFallback()
 
-        val validationMark = if (timingEnabled) markNow?.invoke() else null
+        val validationMark = if (timingEnabled) nowNs?.invoke() else null
         var finalized = finalizeDiscoveredResult(
             result = result,
             referenceSize = reference.size,
@@ -637,7 +636,7 @@ object AutoSyncTimelineRetimer {
                         abs(refined.second - candidateInterceptMs) >= AFFINE_REFINE_MIN_INTERCEPT_DELTA_MS
                     )
             ) {
-                val refinedDpMark = if (timingEnabled) markNow?.invoke() else null
+                val refinedDpMark = if (timingEnabled) nowNs?.invoke() else null
                 val refinedRaw = retimeWithSeed(
                     reference = reference,
                     target = target,

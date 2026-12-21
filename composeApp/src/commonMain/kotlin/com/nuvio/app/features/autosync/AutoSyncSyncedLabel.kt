@@ -51,20 +51,6 @@ import nuvio.composeapp.generated.resources.autosync_status_synced
 import nuvio.composeapp.generated.resources.autosync_status_title
 import org.jetbrains.compose.resources.stringResource
 
-internal enum class AutoSyncState { IN_PROGRESS, SYNCED, NOT_NEEDED, NO_FIT, NO_REFERENCE, FAILED }
-
-internal fun AutoSyncAnalysisOutcome?.toFailureState(): AutoSyncState =
-    when (this) {
-        AutoSyncAnalysisOutcome.NO_FIT -> AutoSyncState.NO_FIT
-        AutoSyncAnalysisOutcome.NO_SUBTITLE_TRACKS,
-        AutoSyncAnalysisOutcome.NO_USABLE_REFERENCE,
-        -> AutoSyncState.NO_REFERENCE
-        AutoSyncAnalysisOutcome.SUBTITLE_UNAVAILABLE,
-        AutoSyncAnalysisOutcome.INCONCLUSIVE,
-        null,
-        -> AutoSyncState.FAILED
-    }
-
 /**
  * Where AutoSync, or the audio sync after it, stands with the add-on subtitle it last handled.
  * Cleared whenever the sidecar starts or stops a subtitle, since that renders the original timing again.
