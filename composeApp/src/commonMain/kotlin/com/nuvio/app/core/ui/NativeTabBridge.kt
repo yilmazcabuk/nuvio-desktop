@@ -42,19 +42,19 @@ internal object NativeTabBridge {
     }
 
     fun publishSelectedTab(tab: NativeNavigationTab) {
-        publishNativeSelectedTab(tab.name)
+        nativeTabPublisher?.select(tab.name)
     }
 
     fun publishTabBarVisible(visible: Boolean) {
-        publishNativeTabBarVisible(visible && isLiquidGlassNativeTabBarSupported())
+        nativeTabPublisher?.setVisible(visible && isLiquidGlassNativeTabBarSupported())
     }
 
     fun publishLiquidGlassEnabled(enabled: Boolean) {
-        publishLiquidGlassNativeTabBarEnabled(enabled && isLiquidGlassNativeTabBarSupported())
+        nativeTabPublisher?.setLiquidGlassEnabled(enabled && isLiquidGlassNativeTabBarSupported())
     }
 
     fun publishAccentColor(hexColor: String) {
-        publishNativeTabAccentColor(hexColor)
+        nativeTabPublisher?.setAccentColor(hexColor)
     }
 
     fun publishTabTitles(
@@ -63,7 +63,7 @@ internal object NativeTabBridge {
         library: String,
         profile: String,
     ) {
-        publishNativeTabTitles(home, search, library, profile)
+        nativeTabPublisher?.setTitles(home, search, library, profile)
     }
 
     fun publishProfileTabIcon(
@@ -72,7 +72,7 @@ internal object NativeTabBridge {
         avatarImageUrl: String?,
         avatarBackgroundColorHex: String?,
     ) {
-        publishNativeProfileTabIcon(
+        nativeTabPublisher?.setProfileIcon(
             name = name,
             avatarColorHex = avatarColorHex,
             avatarImageUrl = avatarImageUrl,
@@ -196,26 +196,27 @@ fun nativeTabSelect(tabName: String) {
     NativeTabBridge.requestTab(tabName)
 }
 
-internal expect fun isLiquidGlassNativeTabBarSupported(): Boolean
+internal fun isLiquidGlassNativeTabBarSupported(): Boolean =
+    nativeTabPublisher?.isLiquidGlassNativeTabBarSupported() == true
 
-internal expect fun publishLiquidGlassNativeTabBarEnabled(enabled: Boolean)
+internal expect val nativeTabPublisher: NativeTabPublisher?
 
-internal expect fun publishNativeTabBarVisible(visible: Boolean)
-
-internal expect fun publishNativeSelectedTab(tabName: String)
-
-internal expect fun publishNativeTabAccentColor(hexColor: String)
-
-internal expect fun publishNativeTabTitles(
-    home: String,
-    search: String,
-    library: String,
-    profile: String,
-)
-
-internal expect fun publishNativeProfileTabIcon(
-    name: String?,
-    avatarColorHex: String?,
-    avatarImageUrl: String?,
-    avatarBackgroundColorHex: String?,
-)
+internal interface NativeTabPublisher {
+    fun isLiquidGlassNativeTabBarSupported(): Boolean
+    fun setLiquidGlassEnabled(enabled: Boolean)
+    fun setVisible(visible: Boolean)
+    fun select(tabName: String)
+    fun setAccentColor(hexColor: String)
+    fun setTitles(
+        home: String,
+        search: String,
+        library: String,
+        profile: String,
+    )
+    fun setProfileIcon(
+        name: String?,
+        avatarColorHex: String?,
+        avatarImageUrl: String?,
+        avatarBackgroundColorHex: String?,
+    )
+}

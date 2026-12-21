@@ -29,139 +29,139 @@ import platform.UIKit.UIViewController
 import platform.UIKit.presentationController
 import platform.darwin.NSObject
 
-internal actual val usesNativeNuvioBottomSheet: Boolean = true
+internal actual val nativeBottomSheet: NativeBottomSheet? = object : NativeBottomSheet {
+    private var activeNativeBottomSheet: UIViewController? = null
+    private var activeNativeBottomSheetDelegate: NuvioNativeBottomSheetDelegate? = null
 
-private var activeNativeBottomSheet: UIViewController? = null
-private var activeNativeBottomSheetDelegate: NuvioNativeBottomSheetDelegate? = null
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    override fun Show(
+        onDismissRequest: () -> Unit,
+        modifier: Modifier,
+        containerColor: Color,
+        contentColor: Color,
+        showDragHandle: Boolean,
+        fullHeight: Boolean,
+        content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+    ) {
+        val parentViewController = LocalUIViewController.current
+        val latestContent = rememberUpdatedState(content)
+        val latestOnDismissRequest = rememberUpdatedState(onDismissRequest)
+        val latestContainerColor = rememberUpdatedState(containerColor)
+        val latestContentColor = rememberUpdatedState(contentColor)
+        val latestModifier = rememberUpdatedState(modifier)
+        val colorScheme = MaterialTheme.colorScheme
+        val typography = MaterialTheme.typography
+        val shapes = MaterialTheme.shapes
+        val themeTokens = LocalNuvioThemeTokens.current
+        val typeScale = LocalNuvioTypeScale.current
+        val appTheme = LocalAppTheme.current
+        val themePalette = LocalThemePalette.current
+        val density = LocalDensity.current
+        val rippleConfiguration = LocalRippleConfiguration.current
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal actual fun NuvioNativeModalBottomSheet(
-    onDismissRequest: () -> Unit,
-    modifier: Modifier,
-    containerColor: Color,
-    contentColor: Color,
-    showDragHandle: Boolean,
-    fullHeight: Boolean,
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
-) {
-    val parentViewController = LocalUIViewController.current
-    val latestContent = rememberUpdatedState(content)
-    val latestOnDismissRequest = rememberUpdatedState(onDismissRequest)
-    val latestContainerColor = rememberUpdatedState(containerColor)
-    val latestContentColor = rememberUpdatedState(contentColor)
-    val latestModifier = rememberUpdatedState(modifier)
-    val colorScheme = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
-    val shapes = MaterialTheme.shapes
-    val themeTokens = LocalNuvioThemeTokens.current
-    val typeScale = LocalNuvioTypeScale.current
-    val appTheme = LocalAppTheme.current
-    val themePalette = LocalThemePalette.current
-    val density = LocalDensity.current
-    val rippleConfiguration = LocalRippleConfiguration.current
+        val latestColorScheme = rememberUpdatedState(colorScheme)
+        val latestTypography = rememberUpdatedState(typography)
+        val latestShapes = rememberUpdatedState(shapes)
+        val latestThemeTokens = rememberUpdatedState(themeTokens)
+        val latestTypeScale = rememberUpdatedState(typeScale)
+        val latestAppTheme = rememberUpdatedState(appTheme)
+        val latestThemePalette = rememberUpdatedState(themePalette)
+        val latestDensity = rememberUpdatedState(density)
+        val latestRippleConfiguration = rememberUpdatedState(rippleConfiguration)
 
-    val latestColorScheme = rememberUpdatedState(colorScheme)
-    val latestTypography = rememberUpdatedState(typography)
-    val latestShapes = rememberUpdatedState(shapes)
-    val latestThemeTokens = rememberUpdatedState(themeTokens)
-    val latestTypeScale = rememberUpdatedState(typeScale)
-    val latestAppTheme = rememberUpdatedState(appTheme)
-    val latestThemePalette = rememberUpdatedState(themePalette)
-    val latestDensity = rememberUpdatedState(density)
-    val latestRippleConfiguration = rememberUpdatedState(rippleConfiguration)
-
-    DisposableEffect(parentViewController) {
-        val contentController = ComposeUIViewController {
-            CompositionLocalProvider(
-                LocalDensity provides Density(
-                    density = latestDensity.value.density,
-                    fontScale = latestDensity.value.fontScale,
-                ),
-                LocalNuvioThemeTokens provides latestThemeTokens.value,
-                LocalNuvioTypeScale provides latestTypeScale.value,
-                LocalAppTheme provides latestAppTheme.value,
-                LocalThemePalette provides latestThemePalette.value,
-                LocalRippleConfiguration provides latestRippleConfiguration.value,
-            ) {
-                MaterialTheme(
-                    colorScheme = latestColorScheme.value,
-                    typography = latestTypography.value,
-                    shapes = latestShapes.value,
+        DisposableEffect(parentViewController) {
+            val contentController = ComposeUIViewController {
+                CompositionLocalProvider(
+                    LocalDensity provides Density(
+                        density = latestDensity.value.density,
+                        fontScale = latestDensity.value.fontScale,
+                    ),
+                    LocalNuvioThemeTokens provides latestThemeTokens.value,
+                    LocalNuvioTypeScale provides latestTypeScale.value,
+                    LocalAppTheme provides latestAppTheme.value,
+                    LocalThemePalette provides latestThemePalette.value,
+                    LocalRippleConfiguration provides latestRippleConfiguration.value,
                 ) {
-                    CompositionLocalProvider(
-                        LocalContentColor provides latestContentColor.value,
+                    MaterialTheme(
+                        colorScheme = latestColorScheme.value,
+                        typography = latestTypography.value,
+                        shapes = latestShapes.value,
                     ) {
-                        Column(
-                            modifier = latestModifier.value
-                                .fillMaxSize()
-                                .background(latestContainerColor.value)
-                                .padding(top = NuvioTokens.Space.s20),
+                        CompositionLocalProvider(
+                            LocalContentColor provides latestContentColor.value,
                         ) {
-                            latestContent.value(this)
+                            Column(
+                                modifier = latestModifier.value
+                                    .fillMaxSize()
+                                    .background(latestContainerColor.value)
+                                    .padding(top = NuvioTokens.Space.s20),
+                            ) {
+                                latestContent.value(this)
+                            }
                         }
                     }
                 }
             }
-        }
-        val sheetController = contentController
-        sheetController.modalPresentationStyle = UIModalPresentationPageSheet
-        sheetController.view.backgroundColor = latestContainerColor.value.toUIColor()
-        (sheetController.presentationController() as? UISheetPresentationController)?.apply {
-            if (fullHeight) {
-                detents = listOf(UISheetPresentationControllerDetent.largeDetent())
-            } else {
-                detents = listOf(
-                    UISheetPresentationControllerDetent.mediumDetent(),
-                    UISheetPresentationControllerDetent.largeDetent(),
-                )
-                selectedDetentIdentifier = UISheetPresentationControllerDetentIdentifierMedium
+            val sheetController = contentController
+            sheetController.modalPresentationStyle = UIModalPresentationPageSheet
+            sheetController.view.backgroundColor = latestContainerColor.value.toUIColor()
+            (sheetController.presentationController() as? UISheetPresentationController)?.apply {
+                if (fullHeight) {
+                    detents = listOf(UISheetPresentationControllerDetent.largeDetent())
+                } else {
+                    detents = listOf(
+                        UISheetPresentationControllerDetent.mediumDetent(),
+                        UISheetPresentationControllerDetent.largeDetent(),
+                    )
+                    selectedDetentIdentifier = UISheetPresentationControllerDetentIdentifierMedium
+                }
+                prefersGrabberVisible = showDragHandle
+                prefersScrollingExpandsWhenScrolledToEdge = false
             }
-            prefersGrabberVisible = showDragHandle
-            prefersScrollingExpandsWhenScrolledToEdge = false
-        }
 
-        val dismissalDelegate = NuvioNativeBottomSheetDelegate {
-            if (activeNativeBottomSheet === sheetController) {
-                activeNativeBottomSheet = null
-                activeNativeBottomSheetDelegate = null
+            val dismissalDelegate = NuvioNativeBottomSheetDelegate {
+                if (activeNativeBottomSheet === sheetController) {
+                    activeNativeBottomSheet = null
+                    activeNativeBottomSheetDelegate = null
+                }
+                latestOnDismissRequest.value()
             }
-            latestOnDismissRequest.value()
-        }
-        sheetController.presentationController()?.delegate = dismissalDelegate
+            sheetController.presentationController()?.delegate = dismissalDelegate
 
-        activeNativeBottomSheet?.dismissViewControllerAnimated(
-            flag = false,
-            completion = null,
-        )
-        activeNativeBottomSheet = sheetController
-        activeNativeBottomSheetDelegate = dismissalDelegate
-        parentViewController.presentViewController(
-            viewControllerToPresent = sheetController,
-            animated = true,
-            completion = null,
-        )
+            activeNativeBottomSheet?.dismissViewControllerAnimated(
+                flag = false,
+                completion = null,
+            )
+            activeNativeBottomSheet = sheetController
+            activeNativeBottomSheetDelegate = dismissalDelegate
+            parentViewController.presentViewController(
+                viewControllerToPresent = sheetController,
+                animated = true,
+                completion = null,
+            )
 
-        onDispose {
-            if (activeNativeBottomSheet === sheetController) {
-                activeNativeBottomSheet = null
-                activeNativeBottomSheetDelegate = null
-            }
-            if (sheetController.presentingViewController != null) {
-                sheetController.dismissViewControllerAnimated(
-                    flag = true,
-                    completion = null,
-                )
+            onDispose {
+                if (activeNativeBottomSheet === sheetController) {
+                    activeNativeBottomSheet = null
+                    activeNativeBottomSheetDelegate = null
+                }
+                if (sheetController.presentingViewController != null) {
+                    sheetController.dismissViewControllerAnimated(
+                        flag = true,
+                        completion = null,
+                    )
+                }
             }
         }
     }
-}
 
-internal actual fun dismissNativeNuvioBottomSheet() {
-    activeNativeBottomSheet?.dismissViewControllerAnimated(
-        flag = true,
-        completion = null,
-    )
+    override fun dismiss() {
+        activeNativeBottomSheet?.dismissViewControllerAnimated(
+            flag = true,
+            completion = null,
+        )
+    }
 }
 
 private class NuvioNativeBottomSheetDelegate(

@@ -98,8 +98,9 @@ fun NuvioModalBottomSheet(
         }
     }
 
-    if (usesNativeNuvioBottomSheet) {
-        NuvioNativeModalBottomSheet(
+    val nativeSheet = nativeBottomSheet
+    if (nativeSheet != null) {
+        nativeSheet.Show(
             onDismissRequest = onDismissRequest,
             modifier = modifier,
             containerColor = containerColor,
@@ -225,8 +226,9 @@ suspend fun dismissNuvioBottomSheet(
     sheetState: SheetState,
     onDismiss: () -> Unit,
 ) {
-    if (usesNativeNuvioBottomSheet) {
-        dismissNativeNuvioBottomSheet()
+    val nativeSheet = nativeBottomSheet
+    if (nativeSheet != null) {
+        nativeSheet.dismiss()
     } else if (sheetState.isVisible) {
         sheetState.hide()
     }

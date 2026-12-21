@@ -19,53 +19,55 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
-@Composable
-internal actual fun DesktopHorizontalScrollbar(state: LazyListState, modifier: Modifier) {
-    HorizontalScrollbar(
-        adapter = rememberScrollbarAdapter(state),
-        modifier = modifier,
-        style = nuvioDesktopScrollbarStyle(null),
-    )
-}
+internal actual val desktopScrollbars: DesktopScrollbars? = object : DesktopScrollbars {
+    @Composable
+    override fun Horizontal(state: LazyListState, modifier: Modifier) {
+        HorizontalScrollbar(
+            adapter = rememberScrollbarAdapter(state),
+            modifier = modifier,
+            style = nuvioDesktopScrollbarStyle(null),
+        )
+    }
 
-@Composable
-internal actual fun NuvioDesktopVerticalScrollbar(
-    state: LazyListState,
-    modifier: Modifier,
-    backgroundColor: Color?,
-) {
-    VerticalScrollbar(
-        // A density change resizes items without necessarily changing the list's pixel width.
-        adapter = remember(state, LocalDensity.current) { MeasuredLazyListScrollbarAdapter(state) },
-        modifier = modifier.recalculateWindowInsets().statusBarsPadding(),
-        style = nuvioDesktopScrollbarStyle(backgroundColor),
-    )
-}
+    @Composable
+    override fun Vertical(
+        state: LazyListState,
+        modifier: Modifier,
+        backgroundColor: Color?,
+    ) {
+        VerticalScrollbar(
+            // A density change resizes items without necessarily changing the list's pixel width.
+            adapter = remember(state, LocalDensity.current) { MeasuredLazyListScrollbarAdapter(state) },
+            modifier = modifier.recalculateWindowInsets().statusBarsPadding(),
+            style = nuvioDesktopScrollbarStyle(backgroundColor),
+        )
+    }
 
-@Composable
-internal actual fun NuvioDesktopVerticalScrollbar(
-    state: LazyGridState,
-    modifier: Modifier,
-    backgroundColor: Color?,
-) {
-    VerticalScrollbar(
-        adapter = rememberScrollbarAdapter(state),
-        modifier = modifier.recalculateWindowInsets().statusBarsPadding(),
-        style = nuvioDesktopScrollbarStyle(backgroundColor),
-    )
-}
+    @Composable
+    override fun Vertical(
+        state: LazyGridState,
+        modifier: Modifier,
+        backgroundColor: Color?,
+    ) {
+        VerticalScrollbar(
+            adapter = rememberScrollbarAdapter(state),
+            modifier = modifier.recalculateWindowInsets().statusBarsPadding(),
+            style = nuvioDesktopScrollbarStyle(backgroundColor),
+        )
+    }
 
-@Composable
-internal actual fun NuvioDesktopVerticalScrollbar(
-    state: ScrollState,
-    modifier: Modifier,
-    backgroundColor: Color?,
-) {
-    VerticalScrollbar(
-        adapter = rememberScrollbarAdapter(state),
-        modifier = modifier.recalculateWindowInsets().statusBarsPadding(),
-        style = nuvioDesktopScrollbarStyle(backgroundColor),
-    )
+    @Composable
+    override fun Vertical(
+        state: ScrollState,
+        modifier: Modifier,
+        backgroundColor: Color?,
+    ) {
+        VerticalScrollbar(
+            adapter = rememberScrollbarAdapter(state),
+            modifier = modifier.recalculateWindowInsets().statusBarsPadding(),
+            style = nuvioDesktopScrollbarStyle(backgroundColor),
+        )
+    }
 }
 
 private val DesktopScrollbarShape = RoundedCornerShape(100)
