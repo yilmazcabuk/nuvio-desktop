@@ -355,12 +355,7 @@ actual object PluginRepository {
 
     actual fun getEnabledScrapersForType(type: String): List<PluginScraper> {
         initialize()
-        val state = _uiState.value
-        if (!state.pluginsEnabled) return emptyList()
-        val enabledUrls = state.repositories.filter { it.enabled }.mapTo(mutableSetOf()) { it.manifestUrl }
-        return state.scrapers.filter { scraper ->
-            scraper.repositoryUrl in enabledUrls && scraper.enabled && scraper.supportsType(type)
-        }
+        return _uiState.value.enabledScrapers(type)
     }
 
     actual suspend fun testScraper(scraperId: String): Result<List<PluginRuntimeResult>> {
@@ -446,53 +441,40 @@ actual object PluginRepository {
         return withContext(Dispatchers.Default) {
             val payload = httpGetText(manifestUrl)
             val manifest = PluginManifestParser.parse(payload)
-            val baseUrl = manifestUrl.substringBefore("?").removeSuffix("/manifest.json")
-
-            val scrapers = manifest.scrapers
-                .filter { scraper -> scraper.isSupportedOnCurrentPlatform() }
-                .mapNotNull { info ->
-                    val codeUrl = if (info.filename.startsWith("http://") || info.filename.startsWith("https://")) {
-                        info.filename
-                    } else {
-                        "$baseUrl/${info.filename.trimStart('/')}"
-                    }
-                    runCatching {
-                        val code = httpGetText(codeUrl)
-                        val scraperId = "${manifestUrl.lowercase()}:${info.id}"
-                        val cached = PluginStorage.saveScraperCode(
-                            profileId = storageProfileId,
-                            scraperId = scraperId,
-                            code = code,
-                            overwrite = true,
-                        )
-                        if (!cached) {
-                            log.w { "Failed to cache plugin scraper $scraperId" }
-                        }
-                        val previous = previousScrapers[scraperId]
-                        val enabled = when {
-                            !info.enabled -> false
-                            previous != null -> previous.enabled
-                            else -> info.enabled
-                        }
-
-                        PluginScraper(
-                            id = scraperId,
-                            repositoryUrl = manifestUrl,
-                            name = info.name,
-                            description = info.description.orEmpty(),
-                            version = info.version,
-                            filename = info.filename,
-                            supportedTypes = info.supportedTypes,
-                            enabled = enabled,
-                            manifestEnabled = info.enabled,
-                            hasSettings = info.hasSettings,
-                            logo = info.logo,
-                            contentLanguage = info.contentLanguage ?: emptyList(),
-                            formats = info.formats ?: info.supportedFormats,
-                            code = code,
-                        )
-                    }.getOrNull()
-                }
+            val scrapers = loadPluginScrapers(
+                manifestUrl = manifestUrl,
+                definitions = manifest.scrapers,
+                platformTags = currentPluginPlatformTags(),
+                previous = previousScrapers,
+                fetch = { httpGetText(it) },
+                cache = { scraperId, code ->
+                    val cached = PluginStorage.saveScraperCode(
+                        profileId = storageProfileId,
+                        scraperId = scraperId,
+                        code = code,
+                        overwrite = true,
+                    )
+                    if (!cached) log.w { "Failed to cache plugin scraper $scraperId" }
+                },
+            ).map { loaded ->
+                val info = loaded.definition
+                PluginScraper(
+                    id = loaded.id,
+                    repositoryUrl = manifestUrl,
+                    name = info.name,
+                    description = info.description.orEmpty(),
+                    version = info.version,
+                    filename = info.filename,
+                    supportedTypes = info.supportedTypes,
+                    enabled = loaded.enabled,
+                    manifestEnabled = info.enabled,
+                    hasSettings = info.hasSettings,
+                    logo = info.logo,
+                    contentLanguage = info.contentLanguage ?: emptyList(),
+                    formats = info.formats ?: info.supportedFormats,
+                    code = loaded.code,
+                )
+            }
 
             val repo = PluginRepositoryItem(
                 manifestUrl = manifestUrl,
@@ -507,22 +489,6 @@ actual object PluginRepository {
             repo to scrapers
         }
     }
-
-    private fun PluginManifestScraper.isSupportedOnCurrentPlatform(): Boolean {
-        val platformTags = currentPluginPlatformTags().map { it.lowercase() }.toSet()
-        val supported = supportedPlatforms?.map { it.lowercase() }?.toSet().orEmpty()
-        val disabled = disabledPlatforms?.map { it.lowercase() }?.toSet().orEmpty()
-        if (supported.isNotEmpty() && platformTags.none { it in supported }) return false
-        if (platformTags.any { it in disabled }) return false
-        return true
-    }
-
-    private fun shouldRefreshRepository(
-        repository: PluginRepositoryItem,
-        scrapers: List<PluginScraper>,
-        nowEpochMs: Long,
-    ): Boolean = isPluginRepositoryRefreshDue(repository.lastUpdated, nowEpochMs) ||
-        scrapers.count { scraper -> scraper.repositoryUrl == repository.manifestUrl } < repository.scraperCount
 
     private fun markRefreshing(manifestUrl: String) {
         _uiState.update { state ->

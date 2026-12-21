@@ -3,14 +3,6 @@ package com.nuvio.app.features.plugins
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-internal const val PLUGIN_REPOSITORY_REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1_000L
-
-internal fun isPluginRepositoryRefreshDue(
-    lastUpdatedEpochMs: Long,
-    nowEpochMs: Long,
-): Boolean = lastUpdatedEpochMs <= 0L ||
-    nowEpochMs - lastUpdatedEpochMs >= PLUGIN_REPOSITORY_REFRESH_INTERVAL_MS
-
 @Serializable
 data class PluginManifest(
     val name: String,
@@ -22,58 +14,23 @@ data class PluginManifest(
 
 @Serializable
 data class PluginManifestScraper(
-    val id: String,
+    override val id: String,
     val name: String,
     val description: String? = null,
     val version: String,
-    val filename: String,
+    override val filename: String,
     @SerialName("supportedTypes") val supportedTypes: List<String> = listOf("movie", "tv"),
-    val enabled: Boolean = true,
+    override val enabled: Boolean = true,
     val hasSettings: Boolean = false,
     val logo: String? = null,
     @SerialName("contentLanguage") val contentLanguage: List<String>? = null,
-    @SerialName("supportedPlatforms") val supportedPlatforms: List<String>? = null,
-    @SerialName("disabledPlatforms") val disabledPlatforms: List<String>? = null,
+    @SerialName("supportedPlatforms") override val supportedPlatforms: List<String>? = null,
+    @SerialName("disabledPlatforms") override val disabledPlatforms: List<String>? = null,
     val formats: List<String>? = null,
     @SerialName("supportedFormats") val supportedFormats: List<String>? = null,
     @SerialName("supportsExternalPlayer") val supportsExternalPlayer: Boolean? = null,
     val limited: Boolean? = null,
-)
-
-data class PluginRepositoryItem(
-    val manifestUrl: String,
-    val name: String,
-    val description: String? = null,
-    val version: String? = null,
-    val scraperCount: Int = 0,
-    val lastUpdated: Long = 0L,
-    val isRefreshing: Boolean = false,
-    val errorMessage: String? = null,
-    val enabled: Boolean = true,
-    val repoType: String? = null,
-)
-
-data class PluginScraper(
-    val id: String,
-    val repositoryUrl: String,
-    val name: String,
-    val description: String,
-    val version: String,
-    val filename: String,
-    val supportedTypes: List<String>,
-    val enabled: Boolean,
-    val manifestEnabled: Boolean,
-    val hasSettings: Boolean = false,
-    val logo: String? = null,
-    val contentLanguage: List<String> = emptyList(),
-    val formats: List<String>? = null,
-    val code: String,
-) {
-    fun supportsType(type: String): Boolean {
-        val normalizedType = normalizePluginType(type)
-        return supportedTypes.map { normalizePluginType(it) }.contains(normalizedType)
-    }
-}
+) : ScraperDefinition
 
 data class PluginRuntimeResult(
     val title: String,
@@ -98,13 +55,6 @@ data class PluginSubtitleResult(
     val language: String,
     val name: String? = null,
     val headers: Map<String, String>? = null
-)
-
-data class PluginsUiState(
-    val pluginsEnabled: Boolean = true,
-    val groupStreamsByRepository: Boolean = false,
-    val repositories: List<PluginRepositoryItem> = emptyList(),
-    val scrapers: List<PluginScraper> = emptyList(),
 )
 
 sealed interface AddPluginRepositoryResult {
