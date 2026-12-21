@@ -88,7 +88,7 @@ class PlayerSubtitleRtlFixTest {
             "\uFEFFLine 2",
             "\uFEFFLine 3"
         ))
-        assertEquals(PlayerSubtitleRtlFix.ReorderMode.LOGICAL, profile.reorder)
+        assertEquals(SubtitleRtlRepair.ReorderMode.LOGICAL, profile.reorder)
         assertFalse(profile.normalizePresentationForms)
     }
 
@@ -98,7 +98,7 @@ class PlayerSubtitleRtlFixTest {
         assertFalse(PlayerSubtitleRtlFix.containsStrongRtl("۲۰۱۹"))
 
         val profile = PlayerSubtitleRtlFix.analyzeLines(sequenceOf("؟؟", "؟!", "؛؛", "مرحبا"))
-        assertEquals(PlayerSubtitleRtlFix.ReorderMode.LOGICAL, profile.reorder)
+        assertEquals(SubtitleRtlRepair.ReorderMode.LOGICAL, profile.reorder)
     }
 
     @Test
@@ -111,7 +111,7 @@ class PlayerSubtitleRtlFixTest {
         )
         lines.forEach { assertTrue(PlayerSubtitleRtlFix.containsStrongRtl(it)) }
         val profile = PlayerSubtitleRtlFix.analyzeLines(lines.asSequence())
-        assertEquals(PlayerSubtitleRtlFix.ReorderMode.LOGICAL, profile.reorder)
+        assertEquals(SubtitleRtlRepair.ReorderMode.LOGICAL, profile.reorder)
     }
 
     @Test
@@ -125,7 +125,7 @@ class PlayerSubtitleRtlFixTest {
         )
         lines.forEach { assertTrue(PlayerSubtitleRtlFix.containsStrongRtl(it)) }
         val profile = PlayerSubtitleRtlFix.analyzeLines(lines.asSequence())
-        assertEquals(PlayerSubtitleRtlFix.ReorderMode.LOGICAL, profile.reorder)
+        assertEquals(SubtitleRtlRepair.ReorderMode.LOGICAL, profile.reorder)
     }
 
     @Test
@@ -136,7 +136,7 @@ class PlayerSubtitleRtlFixTest {
             "- هذا فيلم من عام 2019.",
             "- اسم الشركة Netflix داخل السطر"
         ))
-        assertEquals(PlayerSubtitleRtlFix.ReorderMode.LOGICAL, arabicProfile.reorder)
+        assertEquals(SubtitleRtlRepair.ReorderMode.LOGICAL, arabicProfile.reorder)
         assertFalse(arabicProfile.reverseAsciiNumbers)
 
         val hebrewProfile = PlayerSubtitleRtlFix.analyzeLines(sequenceOf(
@@ -145,12 +145,12 @@ class PlayerSubtitleRtlFixTest {
             "- זה סרט משנת 2019.",
             "- שם החברה Netflix בתוך השורה"
         ))
-        assertEquals(PlayerSubtitleRtlFix.ReorderMode.LOGICAL, hebrewProfile.reorder)
+        assertEquals(SubtitleRtlRepair.ReorderMode.LOGICAL, hebrewProfile.reorder)
     }
 
     @Test
     fun logicalTrack_doesNotRemoveSpacesBeforePunctuationOrReorder() {
-        val profile = PlayerSubtitleRtlFix.Profile(reorder = PlayerSubtitleRtlFix.ReorderMode.LOGICAL)
+        val profile = SubtitleRtlRepair.Profile(reorder = SubtitleRtlRepair.ReorderMode.LOGICAL)
         assertEquals(
             wrapped("שלום - מה קורה ?"),
             PlayerSubtitleRtlFix.fixLine("שלום - מה קורה ?", profile)
@@ -176,7 +176,7 @@ class PlayerSubtitleRtlFixTest {
             "שורה תקינה שביעית",
             "שורה תקינה שמינית"
         ))
-        assertEquals(PlayerSubtitleRtlFix.ReorderMode.MIXED_BOUNDARY, profile.reorder)
+        assertEquals(SubtitleRtlRepair.ReorderMode.MIXED_BOUNDARY, profile.reorder)
 
         assertEquals(wrapped("שלום."), PlayerSubtitleRtlFix.fixLine(".שלום", profile))
         assertEquals(
@@ -199,13 +199,13 @@ class PlayerSubtitleRtlFixTest {
             ")בדיקה",
             "טקסט תקין"
         ))
-        assertEquals(PlayerSubtitleRtlFix.ReorderMode.BOUNDARY_SWAPPED, profile.reorder)
+        assertEquals(SubtitleRtlRepair.ReorderMode.BOUNDARY_SWAPPED, profile.reorder)
     }
 
     @Test
     fun boundarySwapped_preservesQuotesBracketsGershayimPhonesAndDialogueDashes() {
-        val swapped = PlayerSubtitleRtlFix.Profile(
-            reorder = PlayerSubtitleRtlFix.ReorderMode.BOUNDARY_SWAPPED,
+        val swapped = SubtitleRtlRepair.Profile(
+            reorder = SubtitleRtlRepair.ReorderMode.BOUNDARY_SWAPPED,
             numbersMoved = true,
             dashesIntact = true,
             quotesIntact = false
@@ -230,8 +230,8 @@ class PlayerSubtitleRtlFixTest {
 
     @Test
     fun multiLineQuoteEdges_arePreservedWhenQuotesBalanced() {
-        val profile = PlayerSubtitleRtlFix.Profile(
-            reorder = PlayerSubtitleRtlFix.ReorderMode.MIXED_BOUNDARY,
+        val profile = SubtitleRtlRepair.Profile(
+            reorder = SubtitleRtlRepair.ReorderMode.MIXED_BOUNDARY,
             quotesIntact = true
         )
         assertEquals(wrapped("\"שורה ראשונה"), PlayerSubtitleRtlFix.fixLine("\"שורה ראשונה", profile))
@@ -243,18 +243,18 @@ class PlayerSubtitleRtlFixTest {
         val visual = PlayerSubtitleRtlFix.analyzeLines(sequenceOf(
             "םולש", "ךלמ", "ןחבמ", "ףוס", "ץיק"
         ))
-        assertEquals(PlayerSubtitleRtlFix.ReorderMode.FULLY_VISUAL, visual.reorder)
+        assertEquals(SubtitleRtlRepair.ReorderMode.FULLY_VISUAL, visual.reorder)
 
         val normal = PlayerSubtitleRtlFix.analyzeLines(sequenceOf(
             "שלום", "מלך", "מבחן", "סוף", "קיץ"
         ))
-        assertEquals(PlayerSubtitleRtlFix.ReorderMode.LOGICAL, normal.reorder)
+        assertEquals(SubtitleRtlRepair.ReorderMode.LOGICAL, normal.reorder)
     }
 
     @Test
     fun fullyVisual_preservesLatinAndForwardNumbers_andDoesNotDoubleReverseReversedNumbers() {
-        val forwardNumberProfile = PlayerSubtitleRtlFix.Profile(
-            reorder = PlayerSubtitleRtlFix.ReorderMode.FULLY_VISUAL,
+        val forwardNumberProfile = SubtitleRtlRepair.Profile(
+            reorder = SubtitleRtlRepair.ReorderMode.FULLY_VISUAL,
             reverseAsciiNumbers = false
         )
         assertEquals(
@@ -286,7 +286,7 @@ class PlayerSubtitleRtlFixTest {
             "ןחבמ"
         )
         val analyzed = PlayerSubtitleRtlFix.analyzeLines(reversedNumberTrack.asSequence())
-        assertEquals(PlayerSubtitleRtlFix.ReorderMode.FULLY_VISUAL, analyzed.reorder)
+        assertEquals(SubtitleRtlRepair.ReorderMode.FULLY_VISUAL, analyzed.reorder)
         assertTrue(analyzed.reverseAsciiNumbers)
         assertEquals(
             wrapped("הסרט יצא בשנת 2019"),
@@ -328,7 +328,7 @@ class PlayerSubtitleRtlFixTest {
         )
         val profile = PlayerSubtitleRtlFix.analyzeLines(lines.asSequence())
         assertTrue(profile.normalizePresentationForms)
-        assertEquals(PlayerSubtitleRtlFix.ReorderMode.LOGICAL, profile.reorder)
+        assertEquals(SubtitleRtlRepair.ReorderMode.LOGICAL, profile.reorder)
 
         val fixed = PlayerSubtitleRtlFix.fixLine(lines[0], profile)
         assertEquals(wrapped("اليوم"), fixed)
@@ -337,8 +337,8 @@ class PlayerSubtitleRtlFixTest {
     @Test
     fun presentationFormNormalization_preservesLineLengthSpansAndNonArabicChars() {
         PlayerSubtitleRtlFix.spannedBuilderFactory = { FakeSpannableBuilder() }
-        val profile = PlayerSubtitleRtlFix.Profile(
-            reorder = PlayerSubtitleRtlFix.ReorderMode.LOGICAL,
+        val profile = SubtitleRtlRepair.Profile(
+            reorder = SubtitleRtlRepair.ReorderMode.LOGICAL,
             normalizePresentationForms = true
         )
 
@@ -563,8 +563,8 @@ class PlayerSubtitleRtlFixTest {
         )
 
         for ((idx, c) in cases.withIndex()) {
-            val profile = PlayerSubtitleRtlFix.Profile(
-                reorder = PlayerSubtitleRtlFix.ReorderMode.BOUNDARY_SWAPPED,
+            val profile = SubtitleRtlRepair.Profile(
+                reorder = SubtitleRtlRepair.ReorderMode.BOUNDARY_SWAPPED,
                 numbersMoved = c.numbersMoved,
                 reverseAsciiNumbers = c.numbersReversed,
                 dashesIntact = c.dialogueDashesIntact,
@@ -598,7 +598,7 @@ class PlayerSubtitleRtlFixTest {
         ) + padding
 
         val profile = PlayerSubtitleRtlFix.analyzeLines(track.asSequence())
-        assertEquals(PlayerSubtitleRtlFix.ReorderMode.MIXED_BOUNDARY, profile.reorder)
+        assertEquals(SubtitleRtlRepair.ReorderMode.MIXED_BOUNDARY, profile.reorder)
         assertFalse(profile.dashesIntact)
 
         assertEquals(
@@ -668,7 +668,7 @@ class PlayerSubtitleRtlFixTest {
             "سطر عادي"
         )
         val profile = PlayerSubtitleRtlFix.analyzeLines(visualTrack.asSequence())
-        assertEquals(PlayerSubtitleRtlFix.ReorderMode.BOUNDARY_SWAPPED, profile.reorder)
+        assertEquals(SubtitleRtlRepair.ReorderMode.BOUNDARY_SWAPPED, profile.reorder)
 
         assertEquals(wrapped("(موسيقى)"), PlayerSubtitleRtlFix.fixLine(")موسيقى(", profile))
         assertEquals(wrapped("[صوت خطوات]"), PlayerSubtitleRtlFix.fixLine("]صوت خطوات[", profile))
@@ -685,7 +685,7 @@ class PlayerSubtitleRtlFixTest {
             "انتظر--"
         )
         val logicalProfile = PlayerSubtitleRtlFix.analyzeLines(logicalTrack.asSequence())
-        assertEquals(PlayerSubtitleRtlFix.ReorderMode.LOGICAL, logicalProfile.reorder)
+        assertEquals(SubtitleRtlRepair.ReorderMode.LOGICAL, logicalProfile.reorder)
         for (line in logicalTrack) {
             assertEquals(wrapped(line), PlayerSubtitleRtlFix.fixLine(line, logicalProfile))
         }
@@ -714,7 +714,7 @@ class PlayerSubtitleRtlFixTest {
         ) + padding
 
         val profile = PlayerSubtitleRtlFix.analyzeLines(track.asSequence())
-        assertEquals(PlayerSubtitleRtlFix.ReorderMode.MIXED_BOUNDARY, profile.reorder)
+        assertEquals(SubtitleRtlRepair.ReorderMode.MIXED_BOUNDARY, profile.reorder)
         assertFalse(profile.dashesIntact)
 
         assertEquals(wrapped("- \"أحثك على التحدث\""), PlayerSubtitleRtlFix.fixLine("\"أحثك على التحدث\" -", profile))
@@ -757,7 +757,7 @@ class PlayerSubtitleRtlFixTest {
             "\"...أريد أن أقتل\""
         ) + padding.take(40)
         val sparseProfile = PlayerSubtitleRtlFix.analyzeLines(sparseQuotedTrack.asSequence())
-        assertEquals(PlayerSubtitleRtlFix.ReorderMode.MIXED_BOUNDARY, sparseProfile.reorder)
+        assertEquals(SubtitleRtlRepair.ReorderMode.MIXED_BOUNDARY, sparseProfile.reorder)
         assertEquals(wrapped("\"اسمي (مويرا)\""), PlayerSubtitleRtlFix.fixLine("\"(اسمي (مويرا\"", sparseProfile))
         assertEquals(wrapped("\"(إميلي)؟\""), PlayerSubtitleRtlFix.fixLine("\"إميلي)؟)\"", sparseProfile))
         assertEquals(wrapped("\"أريد أن أقتل...\""), PlayerSubtitleRtlFix.fixLine("\"...أريد أن أقتل\"", sparseProfile))
@@ -796,11 +796,11 @@ class PlayerSubtitleRtlFixTest {
 
         session.fixText(".שלום\n?מה קורה")
         assertEquals(2, session.sampleCount)
-        assertEquals(PlayerSubtitleRtlFix.ReorderMode.MIXED_BOUNDARY, session.profile.reorder)
+        assertEquals(SubtitleRtlRepair.ReorderMode.MIXED_BOUNDARY, session.profile.reorder)
 
         val repaired = session.fixText("!תראה\n:אמרתי לך")
         assertEquals(4, session.sampleCount)
-        assertEquals(PlayerSubtitleRtlFix.ReorderMode.BOUNDARY_SWAPPED, session.profile.reorder)
+        assertEquals(SubtitleRtlRepair.ReorderMode.BOUNDARY_SWAPPED, session.profile.reorder)
         assertEquals("${wrapped("תראה!")}\n${wrapped("אמרתי לך:")}", repaired)
 
         assertNull(session.fixText(repaired!!))
@@ -808,11 +808,11 @@ class PlayerSubtitleRtlFixTest {
 
         session.reset()
         assertEquals(0, session.sampleCount)
-        assertEquals(PlayerSubtitleRtlFix.ReorderMode.LOGICAL, session.profile.reorder)
+        assertEquals(SubtitleRtlRepair.ReorderMode.LOGICAL, session.profile.reorder)
 
         val logicalAfterReset = session.fixText("- نحن نتحدث بالعربية")
         assertEquals(wrapped("- نحن نتحدث بالعربية"), logicalAfterReset)
-        assertEquals(PlayerSubtitleRtlFix.ReorderMode.LOGICAL, session.profile.reorder)
+        assertEquals(SubtitleRtlRepair.ReorderMode.LOGICAL, session.profile.reorder)
     }
 
     @Test
@@ -837,7 +837,7 @@ class PlayerSubtitleRtlFixTest {
             append('.')
             appendWithSpan("שלום", "BOLD")
         }
-        val swappedProfile = PlayerSubtitleRtlFix.Profile(reorder = PlayerSubtitleRtlFix.ReorderMode.BOUNDARY_SWAPPED)
+        val swappedProfile = SubtitleRtlRepair.Profile(reorder = SubtitleRtlRepair.ReorderMode.BOUNDARY_SWAPPED)
         val fixedSwapped = PlayerSubtitleRtlFix.fixText(swappedSpanned, swappedProfile) as? FakeSpannableBuilder
         assertNotNull(fixedSwapped)
         assertEquals(wrapped("שלום."), fixedSwapped!!.toString())

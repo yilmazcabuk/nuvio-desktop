@@ -42,8 +42,8 @@ class PlayerSubtitleRtlFixSpannedTest {
             setSpan(italic, l1Start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
 
-        val profile = PlayerSubtitleRtlFix.Profile(
-            reorder = PlayerSubtitleRtlFix.ReorderMode.LOGICAL,
+        val profile = SubtitleRtlRepair.Profile(
+            reorder = SubtitleRtlRepair.ReorderMode.LOGICAL,
             normalizePresentationForms = true,
         )
         val fixed = PlayerSubtitleRtlFix.fixText(input, profile)
