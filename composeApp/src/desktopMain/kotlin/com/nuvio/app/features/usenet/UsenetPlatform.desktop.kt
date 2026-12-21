@@ -5,7 +5,7 @@ import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 
 /** The desktop runs the engine as a child process, as Android does; see [DesktopUsenetEngineBinary]. */
-internal actual object UsenetPlatform : JvmUsenetPlatform() {
+internal actual val platformUsenetOperations: UsenetOperations = object : JvmUsenetPlatform() {
     private val sourceStorage by lazy { DesktopUsenetSourceStorage() }
     private val engineStorage by lazy { DesktopUsenetEngineSettingsStorage() }
     override val indexerStateStorage by lazy { DesktopNewznabStateStorage() }

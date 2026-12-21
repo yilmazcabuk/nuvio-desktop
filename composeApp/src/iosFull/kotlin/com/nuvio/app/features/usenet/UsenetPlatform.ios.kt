@@ -13,7 +13,7 @@ import platform.Foundation.dateWithTimeIntervalSince1970
  * process). Sources live in the Keychain on this device; search state and statistics in its
  * preferences. The provider test and tuner need raw NNTP sockets and are not offered yet.
  */
-internal actual object UsenetPlatform : EngineUsenetPlatform() {
+internal actual val platformUsenetOperations: UsenetOperations = object : EngineUsenetPlatform() {
     private val sourceStorage by lazy { KeychainUsenetSourceStorage() }
     private val engineStorage by lazy { DefaultsUsenetPreferences("usenet_performance") }
     override val indexerStateStorage by lazy { DefaultsNewznabStateStorage() }

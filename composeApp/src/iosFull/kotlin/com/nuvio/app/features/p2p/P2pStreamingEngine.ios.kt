@@ -65,7 +65,7 @@ import platform.Foundation.NSProcessInfo
 private const val CacheStatsPollIntervalMs = 1_000L
 private const val MemoryCacheCapacityBytes = 64L * 1024L * 1024L
 
-actual object P2pStreamingEngine : P2pStreams by StreamTorrent(
+internal actual val platformTorrentStreams: P2pStreams = StreamTorrent(
     scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     configuration = ::currentP2pConfiguration,
     createEngine = { IosTorrentEngine(it) },

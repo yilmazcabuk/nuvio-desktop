@@ -33,7 +33,9 @@ data class UsenetSearchUpdate(
  * tests and the engine itself. Android launches the engine as a child process; iOS Full links it as
  * a library.
  */
-internal expect object UsenetPlatform : UsenetOperations
+internal object UsenetPlatform : UsenetOperations by platformUsenetOperations
+
+internal expect val platformUsenetOperations: UsenetOperations
 
 internal interface UsenetOperations {
     val isSupported: Boolean

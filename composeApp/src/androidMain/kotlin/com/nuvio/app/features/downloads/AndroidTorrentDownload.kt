@@ -2,7 +2,7 @@ package com.nuvio.app.features.downloads
 
 import android.content.Context
 import com.nuvio.app.features.p2p.P2pSettingsStorage
-import com.nuvio.app.features.p2p.P2pStreamingEngine
+import com.nuvio.app.features.p2p.AndroidTorrentEngine
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -19,7 +19,7 @@ internal suspend fun transferTorrentDownload(
     onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
 ): File {
     P2pSettingsStorage.initialize(context)
-    P2pStreamingEngine.initialize(context)
+    AndroidTorrentEngine.initialize(context)
     val partial = File(directory, "${item.fileName}.part")
     return transferFromTorrentStream(item, source, partialBytes = partial::length) { streamUrl ->
         transferAndroidDownload(

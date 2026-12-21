@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 
 /** The App Store build links no Usenet engine: the feature stays hidden. */
-internal actual object UsenetPlatform : UsenetOperations {
+internal actual val platformUsenetOperations: UsenetOperations = object : UsenetOperations {
     private val unchanged = MutableStateFlow(0).asStateFlow()
 
     override val isSupported: Boolean = false

@@ -7,7 +7,7 @@ import com.nuvio.engine.NuvioEngineRuntime
 import com.sun.management.OperatingSystemMXBean
 import java.lang.management.ManagementFactory
 
-actual object P2pStreamingEngine : P2pStreams by jvmTorrentPlayback(createEngine = DesktopTorrentEngine::open)
+internal actual val platformTorrentStreams: P2pStreams = jvmTorrentPlayback(createEngine = DesktopTorrentEngine::open)
 
 private object DesktopTorrentEngine {
     private val log = Logger.withTag("P2pStreamingEngine")

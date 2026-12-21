@@ -29,11 +29,9 @@ private fun allocatedFileBytes(file: File): Long = try {
     0L
 }
 
-actual object P2pStreamingEngine : P2pStreams by AndroidTorrentEngine.playback {
-    fun initialize(context: Context) = AndroidTorrentEngine.initialize(context)
-}
+internal actual val platformTorrentStreams: P2pStreams get() = AndroidTorrentEngine.playback
 
-private object AndroidTorrentEngine {
+internal object AndroidTorrentEngine {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var appContext: Context? = null
     @Volatile private var running = false

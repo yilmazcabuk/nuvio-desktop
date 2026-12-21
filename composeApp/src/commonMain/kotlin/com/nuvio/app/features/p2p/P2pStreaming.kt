@@ -111,7 +111,9 @@ object P2pSettingsRepository {
     }
 }
 
-expect object P2pStreamingEngine : P2pStreams
+object P2pStreamingEngine : P2pStreams by platformTorrentStreams
+
+internal expect val platformTorrentStreams: P2pStreams
 
 internal fun formatP2pSpeed(bytesPerSec: Long): String {
     return when {

@@ -4,7 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-actual object P2pStreamingEngine : P2pStreams {
+internal actual val platformTorrentStreams: P2pStreams = object : P2pStreams {
     private val _state = MutableStateFlow<P2pStreamingState>(P2pStreamingState.Idle)
     override val state: StateFlow<P2pStreamingState> = _state.asStateFlow()
     private val _cacheState = MutableStateFlow(P2pCacheUiState())

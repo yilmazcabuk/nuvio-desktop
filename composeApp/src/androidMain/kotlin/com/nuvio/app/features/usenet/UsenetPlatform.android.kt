@@ -2,8 +2,10 @@ package com.nuvio.app.features.usenet
 
 import android.content.Context
 
+internal actual val platformUsenetOperations: UsenetOperations get() = AndroidUsenetPlatform
+
 /** Android runs the engine as a child process, launched from the APK's native library directory. */
-internal actual object UsenetPlatform : JvmUsenetPlatform() {
+internal object AndroidUsenetPlatform : JvmUsenetPlatform() {
     private lateinit var appContext: Context
     private val sourceStorage by lazy { UsenetSourceStorage(appContext) }
     private val engineStorage by lazy { UsenetEngineSettingsStorage(appContext) }
