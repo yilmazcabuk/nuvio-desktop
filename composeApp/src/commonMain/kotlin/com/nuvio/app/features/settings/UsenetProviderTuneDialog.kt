@@ -176,11 +176,12 @@ private fun changes(outcome: TuneOutcome.Success, provider: UsenetProvider) = ou
 @Composable
 private fun Summary(outcome: TuneOutcome.Success, provider: UsenetProvider) {
     val result = outcome.result
+    val limit = result.limit
     Body(
-        if (result.limit != null) stringResource(Res.string.usenet_provider_tune_limit, result.limit)
+        if (limit != null) stringResource(Res.string.usenet_provider_tune_limit, limit)
         else stringResource(Res.string.usenet_provider_tune_no_limit, result.tried),
     )
-    if (result.limit != null && provider.connections > result.limit) {
+    if (limit != null && provider.connections > limit) {
         Body(stringResource(Res.string.usenet_provider_tune_over_limit, provider.connections))
     }
     val fastest = result.readings
