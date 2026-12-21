@@ -48,9 +48,11 @@ internal object AppPartyEnvironment : PartyEnvironment {
     }
 }
 
+typealias PartyUiState = PartySessionState
+
 object PartyRepository {
     private val log = Logger.withTag("Party")
-    private val session = ManagePartySession(
+    private val session: ManagePartySession = ManagePartySession(
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1)),
         remote = PartyApi,
         environment = AppPartyEnvironment,

@@ -26,7 +26,7 @@ object PartyChat {
 
     private val log = Logger.withTag("PartyChat")
     val draft = MutableStateFlow("")
-    internal val session = ManagePartyChat(
+    internal val session: ManagePartyChat = ManagePartyChat(
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1)),
         remote = PartyChatApi,
         nowMs = { PartyRepository.nowMs() },

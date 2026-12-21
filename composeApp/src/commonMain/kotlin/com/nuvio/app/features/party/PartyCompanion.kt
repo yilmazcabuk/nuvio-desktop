@@ -7,7 +7,7 @@ import kotlinx.coroutines.SupervisorJob
 
 object PartyCompanion {
     private val log = Logger.withTag("PartyCompanion")
-    private val companion = ManagePartyCompanion(
+    private val companion: ManagePartyCompanion = ManagePartyCompanion(
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1)),
         remote = PartyApi,
         environment = AppPartyEnvironment,
@@ -23,5 +23,5 @@ object PartyCompanion {
     val state = companion.state
     fun start() = companion.start()
     fun leave() = companion.leave()
-    internal suspend fun stop() = companion.stop()
+    internal suspend fun stop(): Unit = companion.stop()
 }
