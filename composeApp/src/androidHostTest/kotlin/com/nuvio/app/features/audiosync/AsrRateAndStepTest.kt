@@ -149,7 +149,7 @@ class AsrRateAndStepTest {
     /** Clean speech exactly where [cues] are. */
     private fun speech(cues: List<Triple<Long, Long, String>>): SpeechTimeline {
         val frameMs = SpeechTimeline.FRAME_DURATION_MS
-        val timeline = SpeechTimeline()
+        val timeline = SpeechTimeline(PlatformAudioSyncLock())
         val frames = ((cues.maxOf { it.second } + 30_000) / frameMs).toInt()
         val speaking = BooleanArray(frames)
         for ((a, b, _) in cues) {

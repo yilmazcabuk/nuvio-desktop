@@ -51,7 +51,7 @@ internal class AudioSubtitleSyncController(
     private val requestSwitch: (url: String) -> Unit,
 ) : AudioSampleSink, PlaybackPcmListener {
     private val appContext = context.applicationContext
-    private val timeline = SpeechTimeline()
+    private val timeline = SpeechTimeline(PlatformAudioSyncLock())
     private val aligner: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
         Thread({
             Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
@@ -437,7 +437,7 @@ internal class AudioSubtitleSyncController(
         val newWorker = {
             val analyzer = SpeechAnalyzer(SileroVad(weights), timeline)
             asr?.let { engine ->
-                val segmenter = SpeechSegmenter { startFrame, samples ->
+                val segmenter = SpeechSegmenter(PlatformAudioSyncLock()) { startFrame, samples ->
                     engine.offerSegment(startFrame, samples, spread = true)
                 }
                 synchronized(segmenters) { segmenters += segmenter }
@@ -752,7 +752,7 @@ internal class AudioSubtitleSyncController(
             if (poolSession !== current) {
                 poolRequested.clear()
                 poolSession = current
-                pool = SubtitleCandidatePool(current.track) { SyncLog.i(it) }.apply { mediaDurationMs = this@AudioSubtitleSyncController.mediaDurationMs }
+                pool = SubtitleCandidatePool(PlatformAudioSyncLock(), current.track) { SyncLog.i(it) }.apply { mediaDurationMs = this@AudioSubtitleSyncController.mediaDurationMs }
                 SyncLog.i("testing ${alternatives.size} other $language subtitles against the audio")
             }
             pool
@@ -1234,8 +1234,8 @@ internal class AudioSubtitleSyncController(
             recognizer?.let(engine::setRecognizer)
             asr = engine
         }
-        analyzer.chunkListener = SpeechSegmenter(engine::offerSegment)
-        liveAnalyzer.chunkListener = SpeechSegmenter(engine::offerSegment)
+        analyzer.chunkListener = SpeechSegmenter(PlatformAudioSyncLock(), engine::offerSegment)
+        liveAnalyzer.chunkListener = SpeechSegmenter(PlatformAudioSyncLock(), engine::offerSegment)
         return AudioSyncDecoder(analyzer, liveAnalyzer) { mime ->
             SyncLog.i("look-ahead capture unavailable for $mime; syncing from playback audio instead")
             liveOnly = true

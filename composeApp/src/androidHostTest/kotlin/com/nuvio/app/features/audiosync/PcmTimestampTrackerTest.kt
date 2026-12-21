@@ -40,7 +40,7 @@ class PcmTimestampTrackerTest {
     @Test
     fun groupedCapturePcmGetsPastSpeechDetectorWarmupWithoutFillingGaps() {
         val clock = PcmTimestampTracker()
-        val timeline = SpeechTimeline()
+        val timeline = SpeechTimeline(PlatformAudioSyncLock())
         val analyzer = analyzer(timeline)
         val pcm = FloatArray(960)
         for (startUs in listOf(352_000_000L, 420_000_000L)) {
@@ -56,7 +56,7 @@ class PcmTimestampTrackerTest {
 
     @Test
     fun playbackWithGroupedTimestampsBuildsSpeechEvidence() {
-        val timeline = SpeechTimeline()
+        val timeline = SpeechTimeline(PlatformAudioSyncLock())
         val analyzer = analyzer(timeline)
         var deliveredFrames = 0
         val tap = PlaybackAudioTap(sink { buffer -> buffer.position(buffer.limit()); true }, object : PlaybackPcmListener {

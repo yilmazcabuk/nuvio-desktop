@@ -95,7 +95,7 @@ internal class SpotAudioSyncEngine(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val serial = Dispatchers.Default.limitedParallelism(1)
-    private val timeline = SpeechTimeline()
+    private val timeline = SpeechTimeline(PlatformAudioSyncLock())
     private val asr = AsrSyncEngine(timeline = timeline, onLock = ::onAsrLock, log = log)
     private val sessionRequest = atomic(0)
     private val alignRunning = atomic(false)
@@ -547,7 +547,7 @@ internal class SpotAudioSyncEngine(
                 poolCandidatesRequested.clear()
                 poolReferencesRequested.clear()
                 poolSession = current
-                pool = SubtitleCandidatePool(current.track, log).apply {
+                pool = SubtitleCandidatePool(PlatformAudioSyncLock(), current.track, log).apply {
                     mediaDurationMs = this@SpotAudioSyncEngine.mediaDurationMs
                 }
                 log("testing ${alternatives.size} other $language subtitles against the audio")
@@ -770,7 +770,7 @@ internal class SpotAudioSyncEngine(
             return
         }
         val analyzer = SpeechAnalyzer(SileroVad(weights), timeline)
-        val segmenter = SpeechSegmenter { startFrame, samples -> asr.offerSegment(startFrame, samples, spread = true) }
+        val segmenter = SpeechSegmenter(PlatformAudioSyncLock()) { startFrame, samples -> asr.offerSegment(startFrame, samples, spread = true) }
         analyzer.chunkListener = segmenter
         var planned = 0
         var sampled = 0

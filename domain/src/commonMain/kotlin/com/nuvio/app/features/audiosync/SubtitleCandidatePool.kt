@@ -6,8 +6,6 @@ import com.nuvio.app.features.audiosync.asr.WordAnchorMatcher
 import kotlin.concurrent.Volatile
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlinx.atomicfu.locks.SynchronizedObject
-import kotlinx.atomicfu.locks.synchronized
 
 /**
  * The other subtitles in the chosen subtitle's language, tested against the same audio evidence so
@@ -27,7 +25,8 @@ import kotlinx.atomicfu.locks.synchronized
  *
  * [addCandidate] and [addReference] may be called from any thread; [update] from one thread.
  */
-internal class SubtitleCandidatePool(
+class SubtitleCandidatePool(
+    private val lock: AudioSyncLock,
     private val target: SubtitleSpeechTrack,
     private val log: (String) -> Unit = {},
 ) {
@@ -41,7 +40,6 @@ internal class SubtitleCandidatePool(
 
     private class Reference(val key: String, val track: SubtitleSpeechTrack, val matcher: WordAnchorMatcher)
 
-    private val lock = SynchronizedObject()
     private val active = ArrayList<Candidate>()
     private val references = ArrayList<Reference>()
     private val fingerprints = hashSetOf(fingerprint(target))
@@ -66,7 +64,7 @@ internal class SubtitleCandidatePool(
 
     /** Short progress line, e.g. "testing 4 · 7 ruled out". */
     val summary: String
-        get() = synchronized(lock) {
+        get() = lock.withLock {
             when {
                 arrived == 0 -> ""
                 active.isEmpty() -> "none of $arrived fit the audio"
@@ -77,25 +75,25 @@ internal class SubtitleCandidatePool(
     /** Adds an alternative subtitle file; false when it was a copy or obviously unusable. */
     fun addCandidate(key: String, cues: List<Triple<Long, Long, String>>): Boolean {
         val track = SubtitleSpeechTrack.fromCues(cues)
-        synchronized(lock) {
-            if (finished) return false
+        return lock.withLock {
+            if (finished) return@withLock false
             arrived++
             val accepted = track.size >= MIN_CUES && fingerprints.add(fingerprint(track))
             if (!accepted) {
                 ruledOut++
-                return false
+                return@withLock false
             }
             active += Candidate(key, track)
             dirty = true
+            true
         }
-        return true
     }
 
     /** Adds an English subtitle that recognised words can be matched against. */
     fun addReference(key: String, cues: List<Triple<Long, Long, String>>) {
         val reference = Reference(key, SubtitleSpeechTrack.fromCues(cues), WordAnchorMatcher(cues))
         if (reference.matcher.isEmpty) return
-        synchronized(lock) {
+        lock.withLock {
             if (references.none { it.key == key }) {
                 references += reference
                 dirty = true
@@ -106,7 +104,7 @@ internal class SubtitleCandidatePool(
     /** True when [update] still has candidates or new evidence to score. */
     fun hasPendingWork(timelineVersion: Long, wordCount: Int): Boolean {
         if (finished) return false
-        return synchronized(lock) {
+        return lock.withLock {
             active.isNotEmpty() && (
                 timelineVersion != lastVersion ||
                     wordCount != lastWordCount ||
@@ -129,10 +127,10 @@ internal class SubtitleCandidatePool(
         var versionChanged = false
         var newWords = false
         var wasDirty = false
-        val candidates = synchronized(lock) {
+        val candidates = lock.withLock {
             applyShapeCheck()
             val list = active.toList()
-            if (list.isEmpty()) return null
+            if (list.isEmpty()) return@withLock null
             versionChanged = version != lastVersion
             newWords = wordCount != lastWordCount
             wasDirty = dirty
@@ -141,7 +139,7 @@ internal class SubtitleCandidatePool(
             lastWordCount = wordCount
             if (versionChanged || wasDirty) scoredInPass = 0
             list
-        }
+        } ?: return null
         lastUpdateAtMs = nowMs
         if ((newWords || wasDirty) && !words.isNullOrEmpty()) {
             fromRecognition(words, candidates)?.let { return it }
@@ -182,7 +180,7 @@ internal class SubtitleCandidatePool(
         val segments = timeline.segments(maxFrames = WINDOW_FRAMES)
         val knownFrames = segments.sumOf { it.knownFrames }
         if (knownFrames < MIN_SCORING_FRAMES) {
-            synchronized(lock) { scoredInPass = candidates.size }
+            lock.withLock { scoredInPass = candidates.size }
             return null
         }
         val speech = SubtitleAudioAligner.prepare(
@@ -190,14 +188,14 @@ internal class SubtitleCandidatePool(
             minShiftMs = -AudioSyncTracker.MAX_SHIFT_MS,
             maxShiftMs = AudioSyncTracker.MAX_SHIFT_MS,
         ) ?: run {
-            synchronized(lock) { scoredInPass = candidates.size }
+            lock.withLock { scoredInPass = candidates.size }
             return null
         }
 
         var best: Pair<Candidate, SubtitleAudioAligner.Estimate>? = null
         val batch = List(minOf(BATCH_SIZE, candidates.size)) { candidates[(cursor + it) % candidates.size] }
         cursor = (cursor + batch.size) % candidates.size
-        synchronized(lock) { scoredInPass += batch.size }
+        lock.withLock { scoredInPass += batch.size }
         for (candidate in batch) {
             val scales = candidate.scales ?: SubtitleAudioAligner.CANDIDATE_SCALES
             val estimate = speech.estimate(candidate.track, scales)
@@ -224,7 +222,7 @@ internal class SubtitleCandidatePool(
      * timeline, and each candidate is aligned to it like one subtitle file to another.
      */
     private fun fromRecognition(words: List<HeardWord>, candidates: List<Candidate>): Winner? {
-        val refs = synchronized(lock) { references.toList() }
+        val refs = lock.withLock { references.toList() }
         var pinned: Pair<Reference, AnchorFit>? = null
         for (reference in refs) {
             val fit = reference.matcher.fit(words) ?: continue
@@ -346,12 +344,12 @@ internal class SubtitleCandidatePool(
          * "zh-Hant" -> "zho-Hant"). Without a region, these languages count as the European and
          * Simplified variants.
          */
-        fun languageKey(language: String?): String? {
+        fun languageKey(language: String?, iso3Language: (String, String) -> String?): String? {
             val value = language?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
             val words = value.split('-', '_', ' ', '(', ')', ',', '/').filter { it.isNotEmpty() }
             val code = words.firstOrNull() ?: return value
             variantCodes[code]?.let { return it }
-            val base = baseLanguageKey(value, code)
+            val base = baseLanguageKey(value, code, iso3Language)
             val variant = when (base) {
                 "por" -> "BR".takeIf { words.any { it in brazilian } }
                 "spa" -> "419".takeIf { words.any { it in latinAmerican } }
@@ -361,9 +359,9 @@ internal class SubtitleCandidatePool(
             return if (variant == null) base else "$base-$variant"
         }
 
-        private fun baseLanguageKey(value: String, code: String): String {
+        private fun baseLanguageKey(value: String, code: String, iso3Language: (String, String) -> String?): String {
             bibliographic[code]?.let { return it }
-            audioSyncIso3Language(value, code)?.let { iso3 ->
+            iso3Language(value, code)?.let { iso3 ->
                 return bibliographic[iso3] ?: iso3
             }
             return value

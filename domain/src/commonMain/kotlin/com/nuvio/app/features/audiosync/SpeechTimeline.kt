@@ -1,8 +1,6 @@
 package com.nuvio.app.features.audiosync
 
 import kotlin.concurrent.Volatile
-import kotlinx.atomicfu.locks.SynchronizedObject
-import kotlinx.atomicfu.locks.synchronized
 
 /**
  * Speech probability per 32 ms frame on the media timeline (frame n covers [n * 32 ms, (n + 1) * 32 ms)).
@@ -12,7 +10,7 @@ import kotlinx.atomicfu.locks.synchronized
  * analysed stay unknown and are excluded from alignment. Thread-safe: the decoder thread writes while
  * the aligner takes snapshots.
  */
-internal class SpeechTimeline {
+class SpeechTimeline(private val lock: AudioSyncLock) {
     // Written under the lock; read without it on the hot paths (the player's playback and loader
     // threads ask per buffer whether a stretch is still unknown). A stale answer there only
     // decides whether a buffer gets analysed, so it is harmless, while waiting on a lock held by a
@@ -22,12 +20,11 @@ internal class SpeechTimeline {
     /** One past the highest frame ever recorded, so scans stop there rather than at capacity. */
     @Volatile private var knownEnd = 0
     private var probabilitySum = 0.0
-    private val lock = SynchronizedObject()
 
     data class Diagnostics(val analysedSeconds: Double, val speechSeconds: Double, val lastMediaMs: Long?)
 
     /** Constant-time summary; repeated analysis of a frame replaces its earlier contribution. */
-    fun diagnostics(): Diagnostics = synchronized(lock) {
+    fun diagnostics(): Diagnostics = lock.withLock {
         Diagnostics(
             knownFrames * FRAME_DURATION_MS / 1_000.0,
             probabilitySum * FRAME_DURATION_MS / 1_000.0,
@@ -40,8 +37,8 @@ internal class SpeechTimeline {
         private set
 
     fun record(frame: Int, probability: Float) {
-        synchronized(lock) {
-            if (frame < 0 || frame >= MAX_FRAMES) return
+        lock.withLock {
+            if (frame < 0 || frame >= MAX_FRAMES) return@withLock
             ensureCapacity(frame + 1)
             val quantized = 1 + (kotlin.math.sqrt(probability.coerceIn(0f, 1f)) * 254f + 0.5f).toInt()
             val current = values
@@ -54,7 +51,7 @@ internal class SpeechTimeline {
     }
 
     fun clear() {
-        synchronized(lock) {
+        lock.withLock {
             values.fill(0)
             knownFrames = 0
             knownEnd = 0
@@ -124,7 +121,7 @@ internal class SpeechTimeline {
      * A copy of the raw values for [fromFrame, toFrame), clipped to what was ever recorded. Only
      * the copy happens under the lock; callers scan and convert outside it.
      */
-    private fun copyRange(fromFrame: Int, toFrame: Int): ByteArray = synchronized(lock) {
+    private fun copyRange(fromFrame: Int, toFrame: Int): ByteArray = lock.withLock {
         val start = fromFrame.coerceAtLeast(0)
         val end = toFrame.coerceAtMost(minOf(values.size, knownEnd))
         if (end <= start) EMPTY else values.copyOfRange(start, end)

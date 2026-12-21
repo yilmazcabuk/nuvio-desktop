@@ -19,7 +19,7 @@ class SpotSamplingTest {
     fun shortPlaybackBuffersBuildEvidenceWhenCaptureHasNone() {
         val weights = SileroVadWeights.read(File("src/commonMain/composeResources/files/silero_vad_v5_16k.bin").readBytes())
         for ((rate, frames) in listOf(48_000 to 960, 16_000 to 320, 48_000 to 320)) {
-            val timeline = SpeechTimeline()
+            val timeline = SpeechTimeline(PlatformAudioSyncLock())
             val analyzer = SpeechAnalyzer(SileroVad(weights), timeline)
             val samples = FloatArray(frames)
             val durationUs = frames * 1_000_000L / rate
@@ -41,12 +41,12 @@ class SpotSamplingTest {
 
     @Test
     fun sampledPcmStillBuildsSpeechActivityWithRecognitionDisabled() {
-        val timeline = SpeechTimeline()
+        val timeline = SpeechTimeline(PlatformAudioSyncLock())
         val engine = AsrSyncEngine(timeline, onLock = { error("Recognition must remain idle") })
         engine.setListening(false) // Japanese audio, or no usable English reference.
         engine.setRecognizer { error("Sampled speech must not invoke English recognition") }
         val weights = SileroVadWeights.read(File("src/commonMain/composeResources/files/silero_vad_v5_16k.bin").readBytes())
-        val segmenter = SpeechSegmenter { frame, samples -> engine.offerSegment(frame, samples, spread = true) }
+        val segmenter = SpeechSegmenter(PlatformAudioSyncLock()) { frame, samples -> engine.offerSegment(frame, samples, spread = true) }
         val analyzer = SpeechAnalyzer(SileroVad(weights), timeline).apply { chunkListener = segmenter }
         val random = Random(721)
         try {
@@ -124,7 +124,7 @@ class SpotSamplingTest {
         val track = SubtitleSpeechTrack.fromCues(subtitle)
         val full = speechFor(spoken, Random(41))
         // Only the first 90 s near the playhead plus four sampled spots are known.
-        val live = SpeechTimeline()
+        val live = SpeechTimeline(PlatformAudioSyncLock())
         val spots = DialogueSpotPlanner.plan(listOf(track), filmMs, count = 4, spotMs = 30_000L, notBeforeMs = 90_000L)
         val frameMs = SpeechTimeline.FRAME_DURATION_MS
         val known = listOf(0L to 90_000L) + spots.map { it to it + 30_000L }
@@ -150,7 +150,7 @@ class SpotSamplingTest {
         val frames = (25 * 60_000 / SpeechTimeline.FRAME_DURATION_MS).toInt()
         val whole = timeline.snapshot(0, frames)
         // Blank out a 5 minute hole so the timeline splits into two stretches.
-        val holed = SpeechTimeline()
+        val holed = SpeechTimeline(PlatformAudioSyncLock())
         val holeFrom = frames / 3
         val holeTo = holeFrom + (5 * 60_000 / SpeechTimeline.FRAME_DURATION_MS).toInt()
         for (f in 0 until frames) if (f !in holeFrom until holeTo) holed.record(f, whole[f])
@@ -227,7 +227,7 @@ class SpotSamplingTest {
             val to = ((stop + latencyMs) / frameMs).roundToInt().coerceIn(0, frames)
             for (f in from until to) speaking[f] = true
         }
-        val timeline = SpeechTimeline()
+        val timeline = SpeechTimeline(PlatformAudioSyncLock())
         for (f in 0 until frames) {
             val p = if (speaking[f]) {
                 if (random.nextFloat() < 0.25f) random.nextFloat() * 0.3f else 0.7f + random.nextFloat() * 0.3f

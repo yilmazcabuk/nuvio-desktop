@@ -14,7 +14,7 @@ import kotlin.math.sqrt
  * 1x1 projection. Running it directly avoids shipping a native inference runtime. Each call to
  * [process] consumes 512 samples (32 ms) at 16 kHz and costs roughly 0.4M multiply-adds.
  */
-internal class SileroVad(private val weights: SileroVadWeights) {
+class SileroVad(private val weights: SileroVadWeights) {
     private val context = FloatArray(CONTEXT_SAMPLES)
     private val padded = FloatArray(PADDED_SAMPLES)
     private val magnitude = FloatArray(STFT_BINS * STFT_FRAMES)
@@ -180,7 +180,7 @@ internal class SileroVad(private val weights: SileroVadWeights) {
     }
 }
 
-internal class SileroVadWeights(
+class SileroVadWeights(
     val enc0Weight: FloatArray,
     val enc0Bias: FloatArray,
     val enc1Weight: FloatArray,

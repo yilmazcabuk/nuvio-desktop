@@ -51,7 +51,7 @@ class AudioSubtitleSyncTest {
 
     @Test
     fun analyzerAlignsFramesToMediaTime() {
-        val timeline = SpeechTimeline()
+        val timeline = SpeechTimeline(PlatformAudioSyncLock())
         val analyzer = SpeechAnalyzer(SileroVad(loadWeights()), timeline)
         val rate = 48_000
         val block = FloatArray(1_024) { (0.1 * sin(2 * PI * 220 * it / rate)).toFloat() }
@@ -161,7 +161,7 @@ class AudioSubtitleSyncTest {
     fun trackerFollowsJumpInSubtitleTiming() {
         val cues = syntheticCues(Random(31), durationMs = 30 * 60_000L)
         // Subtitles made for a cut that lacks 6 seconds after the 12 minute mark.
-        val speech = SpeechTimeline()
+        val speech = SpeechTimeline(PlatformAudioSyncLock())
         val early = speechFor(cues.filter { it.first < 720_000L }, SubtitleSyncSegment(0L, 1.0, 1_000.0), Random(32))
         val late = speechFor(cues.filter { it.first >= 720_000L }, SubtitleSyncSegment(0L, 1.0, 7_000.0), Random(33))
         val known = maxOf(early.knownRange()!!.last, late.knownRange()!!.last)
@@ -183,7 +183,7 @@ class AudioSubtitleSyncTest {
         val full = speechFor(cues, truth, Random(42))
         val tracker = AudioSyncTracker(SubtitleSpeechTrack.fromCues(cues))
         val all = full.snapshot(0, full.knownRange()!!.last + 1)
-        val live = SpeechTimeline()
+        val live = SpeechTimeline(PlatformAudioSyncLock())
         var copied = 0
         var positionMs = 0L
         var firstMoveMs: Long? = null
@@ -261,7 +261,7 @@ class AudioSubtitleSyncTest {
             val to = ((stop * mapping.scale + mapping.shiftMs + latencyMs) / frameMs).roundToInt().coerceIn(0, frames)
             for (f in from until to) speaking[f] = true
         }
-        val timeline = SpeechTimeline()
+        val timeline = SpeechTimeline(PlatformAudioSyncLock())
         for (f in 0 until frames) {
             val p = if (speaking[f]) {
                 if (random.nextFloat() < 0.25f) random.nextFloat() * 0.3f else 0.7f + random.nextFloat() * 0.3f
@@ -292,7 +292,7 @@ class AudioSubtitleSyncTest {
     ): SubtitleSyncModel? {
         val range = full.knownRange()!!
         val all = full.snapshot(0, range.last + 1)
-        val live = SpeechTimeline()
+        val live = SpeechTimeline(PlatformAudioSyncLock())
         var copied = 0
         val endMs = ((range.last + 1) * SpeechTimeline.FRAME_DURATION_MS).toLong()
         var positionMs = 0L

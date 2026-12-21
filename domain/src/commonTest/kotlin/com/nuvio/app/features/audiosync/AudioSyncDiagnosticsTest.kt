@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 class AudioSyncDiagnosticsTest {
     @Test
     fun timelineCountsUniqueAudioAndReplacesOverlappingSpeechEvidence() {
-        val timeline = SpeechTimeline()
+        val timeline = SpeechTimeline(SingleThreadAudioSyncLock)
         timeline.record(100, 1f)
         timeline.record(101, 0f)
         timeline.record(100, 0f) // Playback and look-ahead can analyse the same media frame.
@@ -25,7 +25,7 @@ class AudioSyncDiagnosticsTest {
 
     @Test
     fun speechSummaryMatchesQuantizedTimelineWithRepeatedWrites() {
-        val timeline = SpeechTimeline()
+        val timeline = SpeechTimeline(SingleThreadAudioSyncLock)
         repeat(500) { frame -> timeline.record(frame, (frame % 100) / 100f) }
         repeat(500) { frame -> timeline.record(frame, (frame % 17) / 17f) }
         val expected = timeline.snapshot(0, 500).sumOf { it.toDouble() } * 0.032
@@ -35,7 +35,7 @@ class AudioSyncDiagnosticsTest {
     @Test
     fun trackerExplainsMissingAndInsufficientAudio() {
         val tracker = AudioSyncTracker(track())
-        val timeline = SpeechTimeline()
+        val timeline = SpeechTimeline(SingleThreadAudioSyncLock)
         assertEquals(AudioSyncTracker.Outcome.NotEnoughEvidence, tracker.update(timeline, 0))
         assertEquals("Waiting for analysed audio", tracker.waitingReason)
         repeat(100) { timeline.record(it, 0.5f) }
@@ -47,7 +47,7 @@ class AudioSyncDiagnosticsTest {
     fun trackerExplainsFlatDetectorOutputRatherThanSilentlyWaiting() {
         for (probability in listOf(0f, 0.5f, 1f)) {
             val tracker = AudioSyncTracker(track())
-            val timeline = SpeechTimeline()
+            val timeline = SpeechTimeline(SingleThreadAudioSyncLock)
             repeat(800) { timeline.record(it, probability) }
             assertEquals(AudioSyncTracker.Outcome.NotEnoughEvidence, tracker.update(timeline, 25_000))
             assertTrue(tracker.waitingReason.startsWith("Speech activity is too constant"))
@@ -58,7 +58,7 @@ class AudioSyncDiagnosticsTest {
     @Test
     fun trackerExplainsNoSubtitleOverlap() {
         val tracker = AudioSyncTracker(track(startMs = 600_000L))
-        val timeline = SpeechTimeline()
+        val timeline = SpeechTimeline(SingleThreadAudioSyncLock)
         repeat(800) { timeline.record(it, if (it % 41 < 17) 0.9f else 0.1f) }
         assertEquals(AudioSyncTracker.Outcome.NotEnoughEvidence, tracker.update(timeline, 25_000))
         assertTrue(tracker.waitingReason.startsWith("No usable subtitle overlap"))

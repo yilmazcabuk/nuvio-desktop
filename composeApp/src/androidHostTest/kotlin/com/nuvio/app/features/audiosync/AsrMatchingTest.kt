@@ -99,7 +99,7 @@ class AsrMatchingTest {
     fun recognitionRunsAheadOfExpectedReferencesAndStopsListeningWhenUseless() {
         val cues = script(Random(12), 30)
         val recognised = java.util.concurrent.atomic.AtomicInteger()
-        val engine = AsrSyncEngine(SpeechTimeline(), onLock = {})
+        val engine = AsrSyncEngine(SpeechTimeline(PlatformAudioSyncLock()), onLock = {})
         engine.setRecognizer { recognised.incrementAndGet(); emptyList() }
         engine.startSession(SubtitleSpeechTrack.fromCues(cues), emptyList())
         fun segment(frame: Int) = FloatArray(SileroVad.CHUNK_SAMPLES * 10) { frame.toFloat() }
@@ -166,7 +166,7 @@ class AsrMatchingTest {
     @Test
     fun recognitionStopsWhenExpectedReferencesNeverArrive() {
         val recognised = java.util.concurrent.atomic.AtomicInteger()
-        val engine = AsrSyncEngine(SpeechTimeline(), onLock = {})
+        val engine = AsrSyncEngine(SpeechTimeline(PlatformAudioSyncLock()), onLock = {})
         engine.setRecognizer { recognised.incrementAndGet(); emptyList() }
         engine.startSession(SubtitleSpeechTrack.fromCues(script(Random(13), 30)), emptyList())
         fun segment(frame: Int) = FloatArray(SileroVad.CHUNK_SAMPLES * 10) { frame.toFloat() }
@@ -210,7 +210,7 @@ class AsrMatchingTest {
     fun sampledSpeechIsRecognisedFirstAcrossPlaces() {
         val order = java.util.Collections.synchronizedList(ArrayList<Int>())
         val done = java.util.concurrent.CountDownLatch(6)
-        val engine = AsrSyncEngine(SpeechTimeline(), onLock = {})
+        val engine = AsrSyncEngine(SpeechTimeline(PlatformAudioSyncLock()), onLock = {})
         val cues = script(Random(6), 30)
         engine.startSession(SubtitleSpeechTrack.fromCues(cues), listOf(ReferenceSubtitle("en", cues, null)))
         fun segment(frame: Int) = FloatArray(SileroVad.CHUNK_SAMPLES * 10) { frame.toFloat() }
@@ -337,7 +337,7 @@ class AsrMatchingTest {
         val locks = locksFromHeardWords(
             english, target,
             listOf(com.nuvio.app.features.audiosync.asr.ReferenceSubtitle("en", english, wrongBridge)),
-            listOf(30..150, 500..700), SpeechTimeline(),
+            listOf(30..150, 500..700), SpeechTimeline(PlatformAudioSyncLock()),
         )
         assertTrue(locks.isNotEmpty(), "no estimate at all")
         assertTrue(locks.none { it.final }, "confirmed through an uncorroborated bridge: $locks")
@@ -355,7 +355,7 @@ class AsrMatchingTest {
             val bridge = assertNotNull(SubtitleBridge.align(target, SubtitleSpeechTrack.fromCues(cues)))
             com.nuvio.app.features.audiosync.asr.ReferenceSubtitle("en$index", cues, bridge)
         }
-        val locks = locksFromHeardWords(english, target, references, listOf(30..150, 500..700), SpeechTimeline())
+        val locks = locksFromHeardWords(english, target, references, listOf(30..150, 500..700), SpeechTimeline(PlatformAudioSyncLock()))
         val final = locks.lastOrNull { it.final }
         assertNotNull(final, "not confirmed: $locks")
         assertTrue(abs(final.segments.first().shiftMs) < 300.0, "lock $final")
@@ -499,7 +499,7 @@ class AsrMatchingTest {
     /** Clean speech exactly where [cues] are. */
     private fun speech(cues: List<Triple<Long, Long, String>>, heardMs: Long = Long.MAX_VALUE): SpeechTimeline {
         val frameMs = SpeechTimeline.FRAME_DURATION_MS
-        val timeline = SpeechTimeline()
+        val timeline = SpeechTimeline(PlatformAudioSyncLock())
         val frames = (minOf(cues.maxOf { it.second } + 30_000, heardMs) / frameMs).toInt()
         val speaking = BooleanArray(frames)
         for ((a, b, _) in cues) {

@@ -5,7 +5,7 @@ import com.nuvio.app.features.audiosync.SubtitleAudioAligner
 import com.nuvio.app.features.audiosync.SubtitleSpeechTrack
 
 /** Reference time = target subtitle time * [scale] + [shiftSec]. */
-internal data class BridgeFit(val scale: Double, val shiftSec: Double, val peak: Double, val prominence: Double)
+data class BridgeFit(val scale: Double, val shiftSec: Double, val peak: Double, val prominence: Double)
 
 /**
  * Aligns a subtitle in any language to a reference subtitle of the same film by their timing
@@ -13,7 +13,7 @@ internal data class BridgeFit(val scale: Double, val shiftSec: Double, val peak:
  * the two on-screen patterns match almost exactly. No audio is needed, so this runs in a few
  * milliseconds as soon as both files are downloaded.
  */
-internal object SubtitleBridge {
+object SubtitleBridge {
     private const val MIN_PROMINENCE = 0.15
     private const val MIN_PEAK = 0.35
 

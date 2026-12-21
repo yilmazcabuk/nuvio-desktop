@@ -15,7 +15,7 @@ import kotlin.math.sin
  * Blocks must arrive in presentation order. A timestamp jump, a rate change or [reset] restarts the
  * resampler and the VAD state, so seeks and dropped input never smear speech across the gap.
  */
-internal class SpeechAnalyzer(
+class SpeechAnalyzer(
     private val vad: SileroVad,
     private val timeline: SpeechTimeline,
 ) {

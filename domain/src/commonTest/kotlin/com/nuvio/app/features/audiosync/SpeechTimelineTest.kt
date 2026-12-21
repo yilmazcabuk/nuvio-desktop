@@ -9,7 +9,7 @@ class SpeechTimelineTest {
     fun firstStretchMatchesFirstSegment() {
         val random = Random(7)
         repeat(200) {
-            val timeline = SpeechTimeline()
+            val timeline = SpeechTimeline(SingleThreadAudioSyncLock)
             var frame = random.nextInt(0, 2_000)
             repeat(random.nextInt(0, 12)) {
                 val length = random.nextInt(1, 3_000)

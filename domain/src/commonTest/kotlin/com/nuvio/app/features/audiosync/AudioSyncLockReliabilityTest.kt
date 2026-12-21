@@ -40,7 +40,7 @@ class AudioSyncLockReliabilityTest {
         val spotSpeech = speechFor(cues, spotted, Random(62))
         val playSpeech = speechFor(cues, played, Random(63))
         val tracker = AudioSyncTracker(SubtitleSpeechTrack.fromCues(cues))
-        val live = SpeechTimeline()
+        val live = SpeechTimeline(SingleThreadAudioSyncLock)
         val frameMs = SpeechTimeline.FRAME_DURATION_MS
 
         // Look-ahead spots far from the playhead that support the wrong offset.
@@ -132,7 +132,7 @@ class AudioSyncLockReliabilityTest {
             val to = ((stop * mapping.scale + mapping.shiftMs + latencyMs) / frameMs).roundToInt().coerceIn(0, frames)
             for (f in from until to) speaking[f] = true
         }
-        val timeline = SpeechTimeline()
+        val timeline = SpeechTimeline(SingleThreadAudioSyncLock)
         for (f in 0 until frames) {
             val p = if (speaking[f]) {
                 if (random.nextFloat() < 0.25f) random.nextFloat() * 0.3f else 0.7f + random.nextFloat() * 0.3f

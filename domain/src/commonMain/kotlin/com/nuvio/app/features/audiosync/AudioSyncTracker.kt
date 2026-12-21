@@ -1,9 +1,10 @@
 package com.nuvio.app.features.audiosync
 
 import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.math.abs
 import kotlin.math.roundToLong
-import kotlinx.atomicfu.atomic
 
 /**
  * Decides when the audio evidence is strong enough to move subtitles, then keeps refining the
@@ -12,7 +13,8 @@ import kotlinx.atomicfu.atomic
  * Pure logic so it can be replayed off-device; [update] is called periodically from a background
  * thread with the growing [SpeechTimeline].
  */
-internal class AudioSyncTracker(
+@OptIn(ExperimentalAtomicApi::class)
+class AudioSyncTracker(
     private val track: SubtitleSpeechTrack,
     private val provisionalPolicy: ProvisionalPolicy = ProvisionalPolicy(),
 ) {
@@ -758,13 +760,13 @@ internal class AudioSyncTracker(
 
         /** Splits [segments] in time into two parts holding half of the known frames each. */
         /** The last line-start search prepared, reused while the same [segments] are checked. */
-        private val lastStarts = atomic<Pair<List<SpeechSegment>, SubtitleAudioAligner.PreparedSpeech?>?>(null)
+        private val lastStarts = AtomicReference<Pair<List<SpeechSegment>, SubtitleAudioAligner.PreparedSpeech?>?>(null)
 
         /** Line starts of [segments] prepared for a full-range search; one search checks them several times. */
         private fun preparedStarts(segments: List<SpeechSegment>): SubtitleAudioAligner.PreparedSpeech? {
-            lastStarts.value?.let { (key, prepared) -> if (key === segments) return prepared }
+            lastStarts.load()?.let { (key, prepared) -> if (key === segments) return prepared }
             val prepared = SubtitleAudioAligner.prepare(SubtitleAudioAligner.speechStarts(segments), -MAX_SHIFT_MS, MAX_SHIFT_MS)
-            lastStarts.value = segments to prepared
+            lastStarts.store(segments to prepared)
             return prepared
         }
 

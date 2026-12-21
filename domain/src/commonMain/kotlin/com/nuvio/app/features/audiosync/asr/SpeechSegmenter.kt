@@ -1,9 +1,8 @@
 package com.nuvio.app.features.audiosync.asr
 
+import com.nuvio.app.features.audiosync.AudioSyncLock
 import com.nuvio.app.features.audiosync.SileroVad
 import com.nuvio.app.features.audiosync.SpeechAnalyzer
-import kotlinx.atomicfu.locks.SynchronizedObject
-import kotlinx.atomicfu.locks.synchronized
 
 /**
  * Cuts the analysed 16 kHz audio into speech segments using the Silero probabilities that are
@@ -12,7 +11,8 @@ import kotlinx.atomicfu.locks.synchronized
  * Speech still running when the audio breaks off (a sampled spot ends, a seek) is handed on as it
  * is rather than dropped: its words are as good as any other.
  */
-internal class SpeechSegmenter(
+class SpeechSegmenter(
+    private val lock: AudioSyncLock,
     private val onSegment: (startFrame: Int, samples: FloatArray) -> Unit,
 ) : SpeechAnalyzer.ChunkListener {
     private val chunk = SileroVad.CHUNK_SAMPLES
@@ -23,10 +23,9 @@ internal class SpeechSegmenter(
     private var startFrame = 0
     private var lastSpeechFrame = 0
     private var expectedFrame = Int.MIN_VALUE
-    private val lock = SynchronizedObject()
 
     override fun onChunk(frame: Int, chunk: FloatArray, probability: Float) {
-        synchronized(lock) { onChunkLocked(frame, chunk, probability) }
+        lock.withLock { onChunkLocked(frame, chunk, probability) }
     }
 
     private fun onChunkLocked(frame: Int, chunk: FloatArray, probability: Float) {
@@ -53,10 +52,10 @@ internal class SpeechSegmenter(
         if (frame - lastSpeechFrame > HANGOVER_FRAMES || bufferFrames >= MAX_SEGMENT_FRAMES) finish()
     }
 
-    override fun onReset() = synchronized(lock) { flushPending() }
+    override fun onReset() = lock.withLock { flushPending() }
 
     /** The audio ends here (e.g. sampling is done): hands on the speech in progress. */
-    fun flush() = synchronized(lock) { flushPending() }
+    fun flush() = lock.withLock { flushPending() }
 
     private fun flushPending() {
         if (inSpeech) finish()
