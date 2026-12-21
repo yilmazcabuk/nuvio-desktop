@@ -140,6 +140,25 @@ internal expect fun sampleArtwork(image: coil3.Image): ArtworkSample?
 
 internal expect fun prepareArtworkBackdrop(image: coil3.Image): ImageBitmap
 
+/** Skia supplies straight-alpha RGBA bytes. The blur works on packed ARGB. */
+internal fun blurBackdropRgba(bytes: ByteArray, width: Int, height: Int) {
+    val pixels = IntArray(width * height) { index ->
+        val offset = index * 4
+        ((bytes[offset + 3].toInt() and 255) shl 24) or
+            ((bytes[offset].toInt() and 255) shl 16) or
+            ((bytes[offset + 1].toInt() and 255) shl 8) or
+            (bytes[offset + 2].toInt() and 255)
+    }
+    blurBackdropPixels(pixels, width, height)
+    pixels.forEachIndexed { index, pixel ->
+        val offset = index * 4
+        bytes[offset] = (pixel ushr 16).toByte()
+        bytes[offset + 1] = (pixel ushr 8).toByte()
+        bytes[offset + 2] = pixel.toByte()
+        bytes[offset + 3] = (pixel ushr 24).toByte()
+    }
+}
+
 internal fun blurBackdropPixels(pixels: IntArray, width: Int, height: Int) {
     require(width > 0 && height > 0 && pixels.size == width * height)
     val scratch = IntArray(pixels.size)

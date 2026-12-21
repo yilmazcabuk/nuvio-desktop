@@ -10,7 +10,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.interop.UIKitView
 import androidx.compose.ui.layout.ContentScale
-import coil3.compose.AsyncImage
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.UIKit.UIImage
 import platform.UIKit.UIImageView
@@ -37,12 +36,7 @@ internal actual fun CollectionCardRemoteImage(
     animateIfPossible: Boolean,
 ) {
     if (!animateIfPossible) {
-        AsyncImage(
-            model = imageUrl,
-            contentDescription = contentDescription,
-            modifier = modifier,
-            contentScale = contentScale,
-        )
+        CollectionCardPoster(imageUrl, contentDescription, modifier, contentScale)
         return
     }
 

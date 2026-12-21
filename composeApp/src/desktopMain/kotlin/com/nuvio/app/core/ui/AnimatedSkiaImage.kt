@@ -10,7 +10,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import coil3.Extras
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.max
@@ -35,13 +34,6 @@ import org.jetbrains.skia.Paint as SkiaPaint
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.SamplingMode
 import org.jetbrains.skia.Surface
-
-/**
- * Per-request switch for animated playback of GIF / animated WebP images.
- *
- * `true` decodes animated images into an [AnimatedSkiaImage]; unset or `false` keeps a still first frame.
- */
-internal val NuvioAnimatedImageKey = Extras.Key<Boolean?>(default = null)
 
 /**
  * Animations are limited by pixel count rather than by edge length, so a 1280x720 background and a
@@ -81,7 +73,7 @@ internal class AnimatedSkiaImage(
     val firstFrame: SkiaImage,
     /** Hash of the encoded bytes. Identical animations share one player however many times they were loaded. */
     val contentKey: String,
-) : coil3.Image {
+) : coil3.Image, AnimatedArtwork {
 
     override val size: Long = data.size.toLong() + width.toLong() * height.toLong() * 4L
 
@@ -101,7 +93,7 @@ internal class AnimatedSkiaImage(
      * Painter that plays the animation while [playing] returns true and shows the first frame otherwise.
      * [playing] is read while drawing, so a change redraws without recomposing.
      */
-    fun painter(playing: () -> Boolean): Painter = AnimatedSkiaPainter(this, playing)
+    override fun painter(playing: () -> Boolean): Painter = AnimatedSkiaPainter(this, playing)
 }
 
 private class AnimatedSkiaPainter(

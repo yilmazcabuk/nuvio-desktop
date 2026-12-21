@@ -16,10 +16,6 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import coil3.compose.LocalPlatformContext
-import coil3.request.ImageRequest
-import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
-import com.nuvio.app.core.ui.NuvioDesktopImageScaling
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -103,30 +99,14 @@ internal actual fun CollectionCardRemoteImage(
         composeBitmap = null
     }
 
-    val context = LocalPlatformContext.current
     val displayImageUrl = if (animateIfPossible) {
         staticImageUrl?.takeIf { it.isNotBlank() } ?: imageUrl
     } else {
         imageUrl
     }
-    val request = remember(context, displayImageUrl) {
-        ImageRequest.Builder(context)
-            .data(displayImageUrl)
-            .memoryCacheKey("home-collection:$displayImageUrl")
-            .diskCacheKey(displayImageUrl)
-            .build()
-    }
 
     Box(modifier = modifier.hoverable(hoverInteractionSource)) {
-        // Stacked Base Layer: uses NuvioAsyncImage with desktop high-quality background downscaling
-        AsyncImage(
-            model = request,
-            contentDescription = contentDescription,
-            modifier = Modifier.matchParentSize(),
-            contentScale = contentScale,
-            filterQuality = FilterQuality.Medium,
-            desktopImageScaling = NuvioDesktopImageScaling.Card,
-        )
+        CollectionCardPoster(displayImageUrl, contentDescription, Modifier.matchParentSize(), contentScale)
 
         val animatedFrame = composeBitmap
         if (animatedFrame != null) {
