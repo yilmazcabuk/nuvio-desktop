@@ -10,41 +10,6 @@ import kotlin.test.assertNull
 class TraktProgressPagingTest {
 
     @Test
-    fun `reads every page until a short one`() = runTest {
-        val pages = mapOf(1 to "a,b", 2 to "c,d", 3 to "e")
-
-        val items = readAllTraktPages(
-            pageLimit = 2,
-            fetchPage = { page, _ -> pages.getValue(page) },
-            decodePage = ::decodeList,
-        )
-
-        assertEquals(listOf("a", "b", "c", "d", "e"), items)
-    }
-
-    @Test
-    fun `a failed page drops the whole list`() = runTest {
-        val items = readAllTraktPages(
-            pageLimit = 2,
-            fetchPage = { page, _ -> if (page == 1) "a,b" else error("HTTP 503") },
-            decodePage = ::decodeList,
-        )
-
-        assertNull(items)
-    }
-
-    @Test
-    fun `an undecodable page drops the whole list`() = runTest {
-        val items = readAllTraktPages(
-            pageLimit = 2,
-            fetchPage = { _, _ -> "not json" },
-            decodePage = { payload -> if (payload == "not json") error("bad payload") else decodeList(payload) },
-        )
-
-        assertNull(items)
-    }
-
-    @Test
     fun `keeps the newest episode per show from the history`() = runTest {
         val history = collectRecentTraktEpisodeHistory(
             maxPages = 5,

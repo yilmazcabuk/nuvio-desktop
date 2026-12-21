@@ -46,10 +46,8 @@ import kotlin.math.abs
 
 private const val BASE_URL = "https://api.trakt.tv"
 private const val TRAKT_COMPLETION_PERCENT_THRESHOLD = 90f
-private const val HISTORY_PAGE_LIMIT = 1000
 private const val HISTORY_MAX_PAGES = 5
 private const val HISTORY_MAX_PAGES_ALL = 20
-private const val MAX_RECENT_EPISODE_HISTORY_ENTRIES = 300
 private const val METADATA_FETCH_TIMEOUT_MS = 3_500L
 private const val METADATA_FETCH_CONCURRENCY = 5
 private const val METADATA_HYDRATION_LIMIT = 110
@@ -1515,35 +1513,6 @@ object TraktProgressRepository {
     }
 }
 
-/**
- * Reads every page of a paged Trakt list. Returns null as soon as a page fails or can't be decoded,
- * so a partial list is never taken for the full one.
- */
-internal suspend fun <T> readAllTraktPages(
-    pageLimit: Int,
-    fetchPage: suspend (page: Int, limit: Int) -> String,
-    decodePage: (String) -> List<T>,
-): List<T>? {
-    val items = mutableListOf<T>()
-    var page = 1
-    while (true) {
-        val pageItems = try {
-            decodePage(fetchPage(page, pageLimit))
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            return null
-        }
-        items += pageItems
-        if (pageItems.size < pageLimit) return items
-        page++
-    }
-}
-
-/**
- * Walks the recent episode history pages and keeps the newest entry per show. Returns null when a
- * page answers with an error or can't be decoded, so a partial history is never taken for the full one.
- */
 internal suspend fun <T> collectRecentTraktEpisodeHistory(
     maxPages: Int,
     cutoffMs: Long?,
@@ -1551,39 +1520,19 @@ internal suspend fun <T> collectRecentTraktEpisodeHistory(
     decodePage: (String) -> List<T>,
     mapItem: (item: T, fallbackIndex: Int) -> WatchProgressEntry?,
 ): List<WatchProgressEntry>? {
-    val resultsByShow = linkedMapOf<String, WatchProgressEntry>()
-    var fallbackIndex = 0
-    var page = 1
-
-    while (page <= maxPages && resultsByShow.size < MAX_RECENT_EPISODE_HISTORY_ENTRIES) {
-        val response = fetchPage(page)
-        if (response.status !in 200..299) return null
-
-        val items = runCatching { decodePage(response.body) }.getOrNull() ?: return null
-        if (items.isEmpty()) break
-
-        var shouldStop = false
-        for (item in items) {
-            val entry = mapItem(item, fallbackIndex++) ?: continue
-            if (cutoffMs != null && entry.lastUpdatedEpochMs < cutoffMs) {
-                shouldStop = true
-                continue
-            }
-            if (!resultsByShow.containsKey(entry.parentMetaId)) {
-                resultsByShow[entry.parentMetaId] = entry
-            }
-            if (resultsByShow.size >= MAX_RECENT_EPISODE_HISTORY_ENTRIES) {
-                shouldStop = true
-                break
-            }
-        }
-
-        val pageCount = response.headerInt("x-pagination-page-count")
-        if (items.size < HISTORY_PAGE_LIMIT || shouldStop || (pageCount != null && page >= pageCount)) break
-        page += 1
-    }
-
-    return resultsByShow.values.toList()
+    return readTraktEpisodeHistory(
+        maxPages = maxPages,
+        cutoffMs = cutoffMs,
+        fetchPage = { page ->
+            val response = fetchPage(page)
+            if (response.status !in 200..299) null else runCatching {
+                TraktHistoryPage(decodePage(response.body), response.headerInt("x-pagination-page-count"))
+            }.getOrNull()
+        },
+        mapItem = mapItem,
+        timestamp = WatchProgressEntry::lastUpdatedEpochMs,
+        showId = WatchProgressEntry::parentMetaId,
+    )
 }
 
 private fun RawHttpResponse.headerInt(name: String): Int? =
