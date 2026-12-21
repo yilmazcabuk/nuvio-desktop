@@ -6,22 +6,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
-enum class FolderViewMode {
-    TABBED_GRID,
-    ROWS,
-    FOLLOW_LAYOUT;
-
-    companion object {
-        fun fromString(value: String): FolderViewMode =
-            when {
-                value.equals(FOLLOW_LAYOUT.name, ignoreCase = true) -> FOLLOW_LAYOUT
-                value.equals(ROWS.name, ignoreCase = true) -> ROWS
-                value.equals(TABBED_GRID.name, ignoreCase = true) -> TABBED_GRID
-                else -> TABBED_GRID
-            }
-    }
-}
-
 @Immutable
 @Serializable
 data class CollectionCatalogSource(
@@ -35,23 +19,23 @@ data class CollectionCatalogSource(
 @Serializable
 data class CollectionSource(
     val provider: String = "addon",
-    val addonId: String? = null,
-    val type: String? = null,
-    val catalogId: String? = null,
+    override val addonId: String? = null,
+    override val type: String? = null,
+    override val catalogId: String? = null,
     val genre: String? = null,
-    val tmdbSourceType: String? = null,
+    override val tmdbSourceType: String? = null,
     val title: String? = null,
     val tmdbId: Int? = null,
-    val traktListId: Long? = null,
+    override val traktListId: Long? = null,
     val mediaType: String? = null,
     val sortBy: String? = null,
     val sortHow: String? = null,
     val filters: TmdbCollectionFilters? = null,
-) {
-    val isTmdb: Boolean
+) : SourceDefinition {
+    override val isTmdb: Boolean
         get() = provider.equals("tmdb", ignoreCase = true)
 
-    val isTrakt: Boolean
+    override val isTrakt: Boolean
         get() = provider.equals("trakt", ignoreCase = true)
 
     fun addonCatalogSource(): CollectionCatalogSource? {
@@ -83,9 +67,6 @@ internal fun CollectionSource.catalogRouteKey(): String =
         }
     }
 
-internal fun CollectionSource.hasInvalidTraktListId(): Boolean =
-    isTrakt && (traktListId == null || traktListId <= 0L)
-
 @Serializable
 enum class TmdbCollectionSourceType {
     LIST,
@@ -108,45 +89,6 @@ enum class TmdbCollectionMediaType(val value: String) {
                 "tv", "series" -> TV
                 else -> MOVIE
             }
-    }
-}
-
-enum class TmdbCollectionSort(val value: String) {
-    ORIGINAL("original"),
-    POPULAR_DESC("popularity.desc"),
-    VOTE_AVERAGE_DESC("vote_average.desc"),
-    VOTE_COUNT_DESC("vote_count.desc"),
-    RELEASE_DATE_DESC("primary_release_date.desc"),
-    FIRST_AIR_DATE_DESC("first_air_date.desc"),
-}
-
-enum class TraktListSort(val value: String) {
-    RANK("rank"),
-    ADDED("added"),
-    TITLE("title"),
-    RELEASED("released"),
-    RUNTIME("runtime"),
-    POPULARITY("popularity"),
-    PERCENTAGE("percentage"),
-    VOTES("votes");
-
-    companion object {
-        fun normalize(value: String?): String {
-            val raw = value?.trim()?.lowercase().orEmpty()
-            return entries.firstOrNull { it.value == raw }?.value ?: RANK.value
-        }
-    }
-}
-
-enum class TraktSortHow(val value: String) {
-    ASC("asc"),
-    DESC("desc");
-
-    companion object {
-        fun normalize(value: String?): String {
-            val raw = value?.trim()?.lowercase().orEmpty()
-            return entries.firstOrNull { it.value == raw }?.value ?: ASC.value
-        }
     }
 }
 
@@ -186,8 +128,8 @@ data class TmdbPresetSource(
 @Immutable
 @Serializable
 data class CollectionFolder(
-    val id: String,
-    val title: String,
+    override val id: String,
+    override val title: String,
     val coverImageUrl: String? = null,
     val focusGifUrl: String? = null,
     val focusGifEnabled: Boolean = true,
@@ -201,7 +143,7 @@ data class CollectionFolder(
     val heroBackdropUrl: String? = null,
     val heroVideoUrl: String? = null,
     val titleLogoUrl: String? = null,
-) {
+) : FolderDefinition {
     val posterShape: PosterShape
         get() = when (tileShape.lowercase()) {
             "poster" -> PosterShape.Poster
@@ -210,7 +152,7 @@ data class CollectionFolder(
             else -> PosterShape.Poster
         }
 
-    val resolvedSources: List<CollectionSource>
+    override val resolvedSources: List<CollectionSource>
         get() = sources.ifEmpty {
             catalogSources.map { source ->
                 CollectionSource(
@@ -230,14 +172,14 @@ data class CollectionFolder(
 @Immutable
 @Serializable
 data class Collection(
-    val id: String,
-    val title: String,
+    override val id: String,
+    override val title: String,
     val backdropImageUrl: String? = null,
     val pinToTop: Boolean = false,
     val viewMode: String = "TABBED_GRID",
     val showAllTab: Boolean = true,
-    val folders: List<CollectionFolder> = emptyList(),
-) {
+    override val folders: List<CollectionFolder> = emptyList(),
+) : CollectionDefinition {
     val folderViewMode: FolderViewMode
         get() = FolderViewMode.fromString(viewMode)
 }

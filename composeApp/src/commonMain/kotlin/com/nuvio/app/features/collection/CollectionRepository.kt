@@ -82,27 +82,21 @@ object CollectionRepository {
     fun getCollection(id: String): Collection? =
         _collections.value.find { it.id == id }
 
-    fun addCollection(collection: Collection) {
-        ensureLoaded()
-        val decorated = CollectionMobileSettingsRepository.applyToCollection(collection)
-        _collections.value = _collections.value.upsertCollectionById(decorated)
-        persist()
-    }
+    private val edits = EditCollections(
+        load = {
+            ensureLoaded()
+            _collections.value
+        },
+        applySettings = CollectionMobileSettingsRepository::applyToCollection,
+        save = {
+            _collections.value = it
+            persist()
+        },
+    )
 
-    fun updateCollection(collection: Collection) {
-        ensureLoaded()
-        val decorated = CollectionMobileSettingsRepository.applyToCollection(collection)
-        _collections.value = _collections.value.deduplicatedById().map {
-            if (it.id == collection.id) decorated else it
-        }
-        persist()
-    }
-
-    fun removeCollection(collectionId: String) {
-        ensureLoaded()
-        _collections.value = _collections.value.filter { it.id != collectionId }
-        persist()
-    }
+    fun addCollection(collection: Collection) = edits.add(collection)
+    fun updateCollection(collection: Collection) = edits.update(collection)
+    fun removeCollection(collectionId: String) = edits.remove(collectionId)
 
     fun setCollections(collections: List<Collection>) {
         ensureLoaded()
@@ -119,16 +113,7 @@ object CollectionRepository {
         moveByIndex(index, index + 1)
     }
 
-    fun moveByIndex(fromIndex: Int, toIndex: Int) {
-        ensureLoaded()
-        val list = _collections.value.toMutableList()
-        if (fromIndex == toIndex) return
-        if (fromIndex !in list.indices || toIndex !in list.indices) return
-        val item = list.removeAt(fromIndex)
-        list.add(toIndex, item)
-        _collections.value = list
-        persist()
-    }
+    fun moveByIndex(fromIndex: Int, toIndex: Int) = edits.move(fromIndex, toIndex)
 
     fun exportToJson(): String {
         ensureLoaded()
@@ -245,79 +230,6 @@ object CollectionRepository {
         CollectionJsonPreserver.merge(json, rawCollectionsJson, _collections.value).also {
             rawCollectionsJson = it
         }
-}
-
-internal fun List<Collection>.deduplicatedById(): List<Collection> {
-    if (size < 2) return this
-
-    val collectionsById = linkedMapOf<String, Collection>()
-    forEach { collection ->
-        collectionsById[collection.id] = collection
-    }
-    return if (collectionsById.size == size) this else collectionsById.values.toList()
-}
-
-internal fun List<Collection>.upsertCollectionById(collection: Collection): List<Collection> {
-    val normalized = deduplicatedById()
-    val existingIndex = normalized.indexOfFirst { existing -> existing.id == collection.id }
-    if (existingIndex == -1) return normalized + collection
-
-    return normalized.toMutableList().apply {
-        this[existingIndex] = collection
-    }
-}
-
-internal sealed interface CollectionImportModelError {
-    data class BlankCollectionId(val collectionIndex: Int) : CollectionImportModelError
-    data class DuplicateCollectionId(val collectionId: String) : CollectionImportModelError
-    data class BlankCollectionTitle(val collectionId: String) : CollectionImportModelError
-    data class BlankFolderId(val folderIndex: Int, val collectionTitle: String) : CollectionImportModelError
-    data class DuplicateFolderId(val folderId: String, val collectionTitle: String) : CollectionImportModelError
-    data class BlankFolderTitle(val folderId: String, val collectionTitle: String) : CollectionImportModelError
-    data class InvalidTraktListId(val sourceIndex: Int, val folderTitle: String) : CollectionImportModelError
-    data class BlankSourceFields(val sourceIndex: Int, val folderTitle: String) : CollectionImportModelError
-}
-
-internal fun validateImportModel(collections: List<Collection>): CollectionImportModelError? {
-    val collectionIds = mutableSetOf<String>()
-    collections.forEachIndexed { ci, c ->
-        if (c.id.isBlank()) {
-            return CollectionImportModelError.BlankCollectionId(ci + 1)
-        }
-        if (!collectionIds.add(c.id)) {
-            return CollectionImportModelError.DuplicateCollectionId(c.id)
-        }
-        if (c.title.isBlank()) {
-            return CollectionImportModelError.BlankCollectionTitle(c.id)
-        }
-
-        val folderIds = mutableSetOf<String>()
-        c.folders.forEachIndexed { fi, f ->
-            if (f.id.isBlank()) {
-                return CollectionImportModelError.BlankFolderId(fi + 1, c.title)
-            }
-            if (!folderIds.add(f.id)) {
-                return CollectionImportModelError.DuplicateFolderId(f.id, c.title)
-            }
-            if (f.title.isBlank()) {
-                return CollectionImportModelError.BlankFolderTitle(f.id, c.title)
-            }
-            f.resolvedSources.forEachIndexed { si, s ->
-                if (s.hasInvalidTraktListId()) {
-                    return CollectionImportModelError.InvalidTraktListId(si + 1, f.title)
-                }
-
-                val invalidAddon = !s.isTmdb && !s.isTrakt &&
-                    (s.addonId.isNullOrBlank() || s.type.isNullOrBlank() || s.catalogId.isNullOrBlank())
-                val invalidTmdb = s.isTmdb &&
-                    s.tmdbSourceType.isNullOrBlank()
-                if (invalidAddon || invalidTmdb) {
-                    return CollectionImportModelError.BlankSourceFields(si + 1, f.title)
-                }
-            }
-        }
-    }
-    return null
 }
 
 private fun CollectionImportModelError.localizedMessage(): String =
