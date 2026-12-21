@@ -62,7 +62,7 @@ private fun savePreferences(settings: HomePreferences) = with(settings) {
     HomeCatalogSettingsStorage.savePayload(settingsJson.encodeToString(payload))
 }
 
-val HomeCatalogSettingsRepository = ManageHomeCatalogs(
+val HomeCatalogSettingsRepository: ManageHomeCatalogs = ManageHomeCatalogs(
     dispatcher = Dispatchers.Default,
     load = ::loadPreferences,
     save = ::savePreferences,

@@ -18,7 +18,7 @@ private val shuffleJson = Json {
     encodeDefaults = true
 }
 
-internal val EpisodeShuffleRepository = ManageEpisodeShuffle(
+internal val EpisodeShuffleRepository: ManageEpisodeShuffle = ManageEpisodeShuffle(
     shuffle = EpisodeShuffle(),
     activeProfile = { ProfileRepository.activeProfileId },
     load = { profileId ->

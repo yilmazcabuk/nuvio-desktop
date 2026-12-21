@@ -22,7 +22,7 @@ import org.jetbrains.compose.resources.getString
 
 private val folderLog = Logger.withTag("FolderDetailRepository")
 
-val FolderDetailRepository = LoadCollectionFolder(
+val FolderDetailRepository: LoadCollectionFolder = LoadCollectionFolder(
     scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     catalogPages = AppCatalogPages,
     collection = CollectionRepository::getCollection,

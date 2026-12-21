@@ -32,7 +32,7 @@ import org.jetbrains.compose.resources.getString
 
 private val log = Logger.withTag("MetaDetailsRepo")
 
-val MetaDetailsRepository = LoadMetadata(
+val MetaDetailsRepository: LoadMetadata<MdbListSettings> = LoadMetadata(
     scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
     worker = Dispatchers.Default,
     ratings = MdbListSettingsRepository::snapshot,

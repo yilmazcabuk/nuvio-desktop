@@ -6,8 +6,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class MetadataSelectionTest {
-    private val a = StreamItem(url = "https://example.test/a")
-    private val b = StreamItem(url = "https://example.test/b")
+    private val a = StreamItem(addonId = "test", addonName = "Test", url = "https://example.test/a")
+    private val b = StreamItem(addonId = "test", addonName = "Test", url = "https://example.test/b")
     private val series = MetaDetails(
         "show", "series", "Show",
         videos = listOf(

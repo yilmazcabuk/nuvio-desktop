@@ -27,7 +27,7 @@ import nuvio.composeapp.generated.resources.collections_editor_trakt_no_lists_fo
 import org.jetbrains.compose.resources.getString
 
 @OptIn(ExperimentalUuidApi::class)
-val CollectionEditorRepository = EditCollection(
+val CollectionEditorRepository: EditCollection = EditCollection(
     scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     newId = { Uuid.random().toString() },
     catalogs = CollectionRepository::getAvailableCatalogs,

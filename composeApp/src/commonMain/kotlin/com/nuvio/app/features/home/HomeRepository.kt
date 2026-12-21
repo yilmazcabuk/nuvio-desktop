@@ -12,10 +12,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
-val HomeRepository = LoadHome(
+val HomeRepository: LoadHome = LoadHome(
     scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     catalog = AppCatalogPages,
-    settings = HomeCatalogSettingsRepository::snapshot,
+    settings = { HomeCatalogSettingsRepository.snapshot() },
     collections = { CollectionRepository.collections.value },
     addons = { AddonRepository.uiState.value.addons },
     buildDefinitions = ::buildHomeCatalogDefinitions,

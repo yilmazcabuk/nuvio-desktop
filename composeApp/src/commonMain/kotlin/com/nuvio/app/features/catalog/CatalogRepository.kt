@@ -15,7 +15,7 @@ import kotlinx.coroutines.SupervisorJob
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
-val CatalogRepository = BrowseCatalog(
+val CatalogRepository: BrowseCatalog = BrowseCatalog(
     scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     pages = AppCatalogPages,
     collection = { id ->
