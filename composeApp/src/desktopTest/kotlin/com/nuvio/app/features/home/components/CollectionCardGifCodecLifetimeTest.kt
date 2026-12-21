@@ -13,7 +13,7 @@ class CollectionCardGifCodecLifetimeTest {
     @Test
     fun evictingCachedCodecDoesNotCloseAHolderStillUsedByACard() {
         // Exercise the real private cache without widening the production API.
-        val owner = Class.forName("com.nuvio.app.features.home.components.CollectionCardRemoteImage_desktopKt")
+        val owner = Class.forName("com.nuvio.app.features.home.components.CollectionAnimationLoader_desktopKt")
         val field = owner.getDeclaredField("gifCodecCache").apply { isAccessible = true }
         @Suppress("UNCHECKED_CAST")
         val cache = field.get(null) as MutableMap<String, Any?>
