@@ -36,11 +36,6 @@ internal fun buildNuvioEngineConfig(
     streamInactivityTimeoutMilliseconds = 0,
 )
 
-internal const val MaxDesktopP2pMemoryStorageBytes = 2L * 1024L * 1024L * 1024L
-
-internal fun desktopP2pMemoryStorageCapacityBytes(totalMemoryBytes: Long): Long =
-    (totalMemoryBytes / 8).coerceIn(MinP2pMemoryStorageBytes, MaxDesktopP2pMemoryStorageBytes)
-
 internal fun migrateNestedPayloadDirectory(cacheDirectory: File) {
     val payloadDirectory = File(cacheDirectory, "payload")
     val nestedDirectory = File(payloadDirectory, "payload")
@@ -54,32 +49,19 @@ internal fun migrateNestedPayloadDirectory(cacheDirectory: File) {
     nestedDirectory.deleteRecursively()
 }
 
-internal fun unexpectedStreamStopError(
-    requestId: Long,
-    eventStreamId: String?,
-    currentStreamId: String?,
-    message: String?,
-    fallbackMessage: String,
-): P2pStreamingState.Error? {
-    if (requestId != 0L || currentStreamId == null || eventStreamId != currentStreamId) {
-        return null
+internal fun P2pEngineConfiguration.jvmEngineConfig(
+    stateDirectory: File,
+    cacheDirectory: File,
+    memoryStorageCapacityBytes: Long,
+): NuvioEngineConfig {
+    check(stateDirectory.mkdirs() || stateDirectory.isDirectory) {
+        "Could not create the Nuvio Engine state directory"
     }
-    return P2pStreamingState.Error(message?.trim()?.takeIf(String::isNotEmpty) ?: fallbackMessage)
-}
-
-internal fun unexpectedTorrentError(
-    requestId: Long,
-    eventTorrentId: String?,
-    currentTorrentId: String?,
-    message: String?,
-    fallbackMessage: String,
-): P2pStreamingState.Error? {
-    if (requestId != 0L ||
-        eventTorrentId == null ||
-        currentTorrentId == null ||
-        eventTorrentId != currentTorrentId
-    ) {
-        return null
+    check(cacheDirectory.mkdirs() || cacheDirectory.isDirectory) {
+        "Could not create the Nuvio Engine cache directory"
     }
-    return P2pStreamingState.Error(message?.trim()?.takeIf(String::isNotEmpty) ?: fallbackMessage)
+    migrateNestedPayloadDirectory(cacheDirectory)
+    return buildNuvioEngineConfig(
+        stateDirectory, cacheDirectory, uploadEnabled, torrentProfile, cacheSize, memoryStorageCapacityBytes,
+    )
 }

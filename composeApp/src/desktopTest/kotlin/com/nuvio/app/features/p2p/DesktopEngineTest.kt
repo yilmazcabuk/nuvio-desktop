@@ -137,19 +137,16 @@ class DesktopEngineTest {
             engine.use {
                 withTimeout(15_000) {
                     assertEquals(hash, engine.addTorrent(torrent))
-                    val stream = engine.prepareDownloadStream(
-                        P2pStreamRequest(hash, fileIdx = 0),
-                        knownTorrentIds = mutableSetOf(hash),
-                        defaultTrackers = emptyList(),
-                    )
+                    val adapter = JvmTorrentEngine(engine)
+                    val stream = adapter.prepareDownload(hash, P2pStreamRequest(hash, fileIdx = 0))
                     try {
-                        assertEquals(0, engine.readDownloadStats(stream.id).connectedPeers)
+                        assertEquals(0, adapter.downloadStats(stream.id)?.connectedPeers)
                         val connection = URI(stream.url).toURL().openConnection()
                         connection.connectTimeout = 5_000
                         connection.readTimeout = 5_000
                         assertContentEquals(payload, connection.getInputStream().use { it.readBytes() })
                     } finally {
-                        engine.stopStream(stream.id)
+                        adapter.stop(stream.id)
                     }
                 }
             }

@@ -13,19 +13,6 @@ data class P2pSettingsUiState(
     val cacheSize: P2pCacheSize = P2pCacheSize.GB_2,
 )
 
-data class P2pCacheUiState(
-    val usedBytes: Long = 0L,
-    val protectedBytes: Long = 0L,
-    val isClearing: Boolean = false,
-    val hasMeasurement: Boolean = false,
-)
-
-data class P2pCacheClearResult(
-    val reclaimedBytes: Long,
-    val remainingBytes: Long,
-    val protectedBytes: Long,
-)
-
 object P2pSettingsRepository {
     private val _uiState = MutableStateFlow(P2pSettingsUiState())
     val uiState: StateFlow<P2pSettingsUiState> = _uiState.asStateFlow()
@@ -124,30 +111,7 @@ object P2pSettingsRepository {
     }
 }
 
-internal expect object P2pSettingsStorage {
-    fun loadP2pEnabled(): Boolean?
-    fun saveP2pEnabled(enabled: Boolean)
-    fun loadEnableUpload(): Boolean?
-    fun saveEnableUpload(enabled: Boolean)
-    fun loadHideTorrentStats(): Boolean?
-    fun saveHideTorrentStats(enabled: Boolean)
-    fun loadTorrentProfile(): String?
-    fun saveTorrentProfile(profile: String)
-    fun loadCacheSize(): String?
-    fun saveCacheSize(size: String)
-}
-
-expect object P2pStreamingEngine {
-    val state: StateFlow<P2pStreamingState>
-    val cacheState: StateFlow<P2pCacheUiState>
-    suspend fun startStream(request: P2pStreamRequest): String
-    suspend fun clearCache(): P2pCacheClearResult
-    fun stopStream()
-    fun shutdown()
-    suspend fun openDownloadStream(request: P2pStreamRequest): P2pDownloadStream
-    suspend fun downloadStreamStats(streamId: String): P2pDownloadStreamStats?
-    suspend fun closeDownloadStream(streamId: String)
-}
+expect object P2pStreamingEngine : P2pStreams
 
 internal fun formatP2pSpeed(bytesPerSec: Long): String {
     return when {
