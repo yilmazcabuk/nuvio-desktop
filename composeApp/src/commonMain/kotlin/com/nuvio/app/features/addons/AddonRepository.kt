@@ -3,6 +3,7 @@ package com.nuvio.app.features.addons
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
+import com.nuvio.app.core.network.NuvioApi
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.core.sync.putSyncOriginClientId
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -123,13 +124,18 @@ object AddonRepository {
         currentProfileId = resolveEffectiveProfileId(profileId)
         log.i { "pullFromServer() — profileId=$profileId, initialized=$initialized" }
         runCatching {
-            val rows = SupabaseProvider.client.postgrest
-                .from("addons")
-                .select {
-                    filter { eq("profile_id", currentProfileId) }
-                    order("sort_order", Order.ASCENDING)
-                }
-                .decodeList<AddonRow>()
+            val rows = if (NuvioApi.isActive) {
+                val data = NuvioApi.request("GET", "/v1/sync/profiles/$currentProfileId/addons")
+                json.decodeFromString<List<AddonRow>>(data).sortedBy { it.sortOrder }
+            } else {
+                SupabaseProvider.client.postgrest
+                    .from("addons")
+                    .select {
+                        filter { eq("profile_id", currentProfileId) }
+                        order("sort_order", Order.ASCENDING)
+                    }
+                    .decodeList<AddonRow>()
+            }
 
             val rowsByUrl = linkedMapOf<String, AddonRow>()
             rows.forEach { row ->
@@ -399,12 +405,19 @@ object AddonRepository {
                     return@launch
                 }
                 log.d { "pushToServer() — profileId=$profileId, pushing ${addons.size} addons" }
-                val params = buildJsonObject {
-                    put("p_profile_id", profileId)
-                    put("p_addons", json.encodeToJsonElement(addons))
-                    putSyncOriginClientId()
+                val entries = json.encodeToJsonElement(addons)
+                if (NuvioApi.isActive) {
+                    NuvioApi.request("PUT", "/v1/sync/profiles/$profileId/addons", buildJsonObject {
+                        put("addons", entries)
+                    })
+                } else {
+                    val params = buildJsonObject {
+                        put("p_profile_id", profileId)
+                        put("p_addons", entries)
+                        putSyncOriginClientId()
+                    }
+                    SupabaseProvider.client.postgrest.rpc("sync_push_addons", params)
                 }
-                SupabaseProvider.client.postgrest.rpc("sync_push_addons", params)
                 log.d { "pushToServer() — success" }
             } catch (error: CancellationException) {
                 throw error

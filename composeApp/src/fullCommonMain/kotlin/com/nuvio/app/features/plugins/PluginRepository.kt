@@ -1,6 +1,7 @@
 package com.nuvio.app.features.plugins
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.network.NuvioApi
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.features.addons.encodeUnsafeHttpUrlCharacters
 import com.nuvio.app.features.addons.httpGetText
@@ -43,11 +44,28 @@ import nuvio.composeapp.generated.resources.plugins_repository_refresh_failed
 import org.jetbrains.compose.resources.getString
 
 @Serializable
-private data class PluginRow(
+internal data class PluginRow(
     val url: String,
     val name: String? = null,
     val enabled: Boolean = true,
     @SerialName("sort_order") val sortOrder: Int = 0,
+    @SerialName("repo_type") val repoType: String? = null,
+)
+
+internal fun PluginRow.toRepositoryItem(manifestUrl: String, existing: PluginRepositoryItem?) =
+    existing?.copy(enabled = enabled, repoType = repoType) ?: PluginRepositoryItem(
+        manifestUrl = manifestUrl,
+        name = name?.takeIf { it.isNotBlank() } ?: manifestUrl.substringBefore("?").substringAfterLast('/'),
+        enabled = enabled,
+        repoType = repoType,
+    )
+
+internal fun PluginRepositoryItem.toPluginRow(index: Int) = PluginRow(
+    url = manifestUrl,
+    name = name,
+    enabled = enabled,
+    sortOrder = index,
+    repoType = repoType,
 )
 
 @Serializable
@@ -135,40 +153,37 @@ actual object PluginRepository {
         val effectiveProfileId = resolveEffectiveProfileId(profileId)
         ensureStateLoadedForProfile(effectiveProfileId)
         runCatching {
-            val rows = SupabaseProvider.client.postgrest
-                .from("plugins")
-                .select {
-                    filter { eq("profile_id", currentProfileId) }
-                    order("sort_order", Order.ASCENDING)
-                }
-                .decodeList<PluginRow>()
+            val native = NuvioApi.isActive
+            val rows = if (native) {
+                val data = NuvioApi.request("GET", "/v1/sync/profiles/$currentProfileId/plugins")
+                json.decodeFromString<List<PluginRow>>(data).sortedBy { it.sortOrder }
+            } else {
+                SupabaseProvider.client.postgrest
+                    .from("plugins")
+                    .select {
+                        filter { eq("profile_id", currentProfileId) }
+                        order("sort_order", Order.ASCENDING)
+                    }
+                    .decodeList<PluginRow>()
+            }
 
-            val urls = dedupeManifestUrls(rows.map { it.url })
+            if (currentProfileId != effectiveProfileId) return@runCatching
+            val rowsByUrl = linkedMapOf<String, PluginRow>()
+            rows.forEach { row -> rowsByUrl.getOrPut(ensureManifestSuffix(row.url)) { row } }
             val existingState = _uiState.value
             val existingReposByUrl = existingState.repositories.associateBy { it.manifestUrl }
             val nowEpochMs = currentEpochMillis()
-            val nextRepos = urls.map { url ->
-                val existing = existingReposByUrl[url]
-                if (existing == null) {
-                    PluginRepositoryItem(
-                        manifestUrl = url,
-                        name = url.substringBefore("?").substringAfterLast('/'),
-                        isRefreshing = true,
-                    )
-                } else {
-                    val shouldRefresh = shouldRefreshRepository(
-                        repository = existing,
-                        scrapers = existingState.scrapers,
-                        nowEpochMs = nowEpochMs,
-                    )
-                    existing.copy(
-                        isRefreshing = shouldRefresh,
-                        errorMessage = if (shouldRefresh) null else existing.errorMessage,
-                    )
-                }
+            val nextRepos = rowsByUrl.map { (url, row) ->
+                val metadata = if (native) row else PluginRow(url)
+                val repo = metadata.toRepositoryItem(url, existingReposByUrl[url])
+                val shouldRefresh = repo.enabled && shouldRefreshRepository(repo, existingState.scrapers, nowEpochMs)
+                repo.copy(
+                    isRefreshing = shouldRefresh,
+                    errorMessage = if (shouldRefresh) null else repo.errorMessage,
+                )
             }
             val nextScrapers = existingState.scrapers.filter { scraper ->
-                urls.contains(scraper.repositoryUrl)
+                scraper.repositoryUrl in rowsByUrl
             }
 
             _uiState.value = PluginsUiState(
@@ -252,6 +267,7 @@ actual object PluginRepository {
         if (ensureInitialized) {
             initialize()
         }
+        if (_uiState.value.repositories.none { it.manifestUrl == manifestUrl && it.enabled }) return
         val existingJob = activeRefreshJobs[manifestUrl]
         if (existingJob?.isActive == true) return
 
@@ -265,11 +281,11 @@ actual object PluginRepository {
                 }
 
                 _uiState.update { state ->
-                    if (state.repositories.none { it.manifestUrl == manifestUrl }) return@update state
+                    if (state.repositories.none { it.manifestUrl == manifestUrl && it.enabled }) return@update state
                     result.fold(
                         onSuccess = { (repo, scrapers) ->
                             val updatedRepos = state.repositories.map { existing ->
-                                if (existing.manifestUrl == manifestUrl) repo else existing
+                                if (existing.manifestUrl == manifestUrl) repo.copy(repoType = existing.repoType) else existing
                             }
                             state.copy(
                                 repositories = updatedRepos,
@@ -339,9 +355,11 @@ actual object PluginRepository {
 
     actual fun getEnabledScrapersForType(type: String): List<PluginScraper> {
         initialize()
-        if (!_uiState.value.pluginsEnabled) return emptyList()
-        return _uiState.value.scrapers.filter { scraper ->
-            scraper.enabled && scraper.supportsType(type)
+        val state = _uiState.value
+        if (!state.pluginsEnabled) return emptyList()
+        val enabledUrls = state.repositories.filter { it.enabled }.mapTo(mutableSetOf()) { it.manifestUrl }
+        return state.scrapers.filter { scraper ->
+            scraper.repositoryUrl in enabledUrls && scraper.enabled && scraper.supportsType(type)
         }
     }
 
@@ -386,6 +404,9 @@ actual object PluginRepository {
         episode: Int?,
         respectSearchPause: Boolean,
     ): Result<List<PluginRuntimeResult>> {
+        if (_uiState.value.repositories.none { it.manifestUrl == scraper.repositoryUrl && it.enabled }) {
+            return Result.failure(IllegalStateException(getString(Res.string.plugins_error_provider_not_found)))
+        }
         val resolvedTmdbId = resolvePluginTmdbId(
             tmdbId = tmdbId,
             mediaType = mediaType,
@@ -518,22 +539,26 @@ actual object PluginRepository {
     }
 
     private fun pushToServer() {
+        val profileId = currentProfileId
+        val repositories = _uiState.value.repositories
         scope.launch {
             runCatching {
-                val repos = _uiState.value.repositories.mapIndexed { index, repo ->
-                    PluginPushItem(
-                        url = repo.manifestUrl,
-                        name = repo.name,
-                        enabled = true,
-                        sortOrder = index,
-                    )
+                if (profileId != currentProfileId) return@runCatching
+                if (NuvioApi.isActive) {
+                    val rows = repositories.mapIndexed { index, repo -> repo.toPluginRow(index) }
+                    NuvioApi.request("PUT", "/v1/sync/profiles/$profileId/plugins", buildJsonObject {
+                        put("plugins", json.encodeToJsonElement(rows))
+                    })
+                } else {
+                    val repos = repositories.mapIndexed { index, repo ->
+                        PluginPushItem(url = repo.manifestUrl, name = repo.name, sortOrder = index)
+                    }
+                    val params = buildJsonObject {
+                        put("p_profile_id", profileId)
+                        put("p_plugins", json.encodeToJsonElement(repos))
+                    }
+                    SupabaseProvider.client.postgrest.rpc("sync_push_plugins", params)
                 }
-
-                val params = buildJsonObject {
-                    put("p_profile_id", currentProfileId)
-                    put("p_plugins", json.encodeToJsonElement(repos))
-                }
-                SupabaseProvider.client.postgrest.rpc("sync_push_plugins", params)
             }.onFailure { error ->
                 log.e(error) { "pushToServer failed" }
             }
@@ -640,6 +665,8 @@ actual object PluginRepository {
                             version = it.version,
                             scraperCount = it.scraperCount,
                             lastUpdated = it.lastUpdated,
+                            enabled = it.enabled,
+                            repoType = it.repoType,
                             isRefreshing = false,
                             errorMessage = null,
                         )
@@ -650,9 +677,6 @@ actual object PluginRepository {
             requiresMigration = requiresMigration,
         )
     }
-
-    private fun dedupeManifestUrls(urls: List<String>): List<String> =
-        urls.map(::ensureManifestSuffix).distinct()
 
     private fun ensureManifestSuffix(url: String): String {
         val path = url.substringBefore("?").trimEnd('/')

@@ -49,6 +49,8 @@ data class PluginRepositoryItem(
     val lastUpdated: Long = 0L,
     val isRefreshing: Boolean = false,
     val errorMessage: String? = null,
+    val enabled: Boolean = true,
+    val repoType: String? = null,
 )
 
 data class PluginScraper(
@@ -126,6 +128,8 @@ internal data class StoredPluginRepository(
     val version: String? = null,
     val scraperCount: Int = 0,
     val lastUpdated: Long = 0L,
+    val enabled: Boolean = true,
+    val repoType: String? = null,
 )
 
 @Serializable
@@ -163,6 +167,8 @@ internal fun PluginsUiState.toStoredPluginsState(): StoredPluginsState =
                 version = repository.version,
                 scraperCount = repository.scraperCount,
                 lastUpdated = repository.lastUpdated,
+                enabled = repository.enabled,
+                repoType = repository.repoType,
             )
         },
         scrapers = scrapers.map(PluginScraper::toStoredPluginScraper),
