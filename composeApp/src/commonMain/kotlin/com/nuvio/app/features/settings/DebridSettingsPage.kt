@@ -48,16 +48,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.debrid.DEBRID_PREPARE_INSTANT_PLAYBACK_DEFAULT_LIMIT
-import com.nuvio.app.features.debrid.DebridCredentialValidator
+import com.nuvio.app.features.debrid.DebridConfigurationMissing
 import com.nuvio.app.features.debrid.DebridDeviceAuthorization
 import com.nuvio.app.features.debrid.DebridDeviceAuthorizationTokenResult
 import com.nuvio.app.features.debrid.DebridProvider
-import com.nuvio.app.features.debrid.DebridProviderApis
+import com.nuvio.app.features.debrid.DebridSignIn
 import com.nuvio.app.features.debrid.DebridProviderAuthMethod
 import com.nuvio.app.features.debrid.DebridProviders
 import com.nuvio.app.features.debrid.DebridSettings
 import com.nuvio.app.features.debrid.DebridSettingsRepository
-import com.nuvio.app.features.debrid.DebridSettingsStorage
 import com.nuvio.app.features.debrid.DebridStreamFormatterDefaults
 import com.nuvio.app.features.debrid.DebridStreamAudioChannel
 import com.nuvio.app.features.debrid.DebridStreamAudioTag
@@ -70,14 +69,8 @@ import com.nuvio.app.features.debrid.DebridStreamSortCriterion
 import com.nuvio.app.features.debrid.DebridStreamSortDirection
 import com.nuvio.app.features.debrid.DebridStreamSortKey
 import com.nuvio.app.features.debrid.DebridStreamVisualTag
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.action_clear
@@ -209,11 +202,6 @@ import org.jetbrains.compose.resources.stringResource
 import kotlinx.coroutines.runBlocking
 
 private const val CLOUD_SERVICES_FAQ_URL = "https://nuvio.tv/faq#common-cloud-library-and-connected-accounts"
-
-// Upper bound for device-authorization polling when every redeem keeps throwing. Device codes
-// expire server-side within minutes (TorBox/Premiumize), so this is comfortably beyond any code's
-// lifetime — it only exists to stop an indefinitely-offline dialog from polling forever.
-private val DEVICE_AUTH_MAX_POLL_DURATION = 15.minutes
 
 internal fun LazyListScope.debridSettingsContent(
     isTablet: Boolean,
@@ -1322,102 +1310,33 @@ private fun DebridDeviceAuthDialog(
     val codeCopiedMessage = stringResource(Res.string.settings_debrid_device_auth_code_copied)
 
     LaunchedEffect(provider.id, restartNonce, isConnected) {
-        if (isConnected) {
-            isStarting = false
-            isPolling = false
-            statusMessage = null
-            session = null
-            return@LaunchedEffect
-        }
-        isStarting = true
-        isPolling = false
-        statusMessage = null
-        if (restartNonce == 0) {
-            loadPendingDeviceAuthorization(provider.id)?.let { pendingSession ->
-                session = pendingSession
-                isStarting = false
-                statusMessage = waitingMessage
-                return@LaunchedEffect
-            }
-        }
-        val startResult = runCatching {
-            DebridProviderApis.apiFor(provider.id)?.startDeviceAuthorization("Nuvio")
-        }.onFailure { error ->
-            if (error is CancellationException) throw error
-        }
-        session = startResult.getOrNull()
-        session?.let(::savePendingDeviceAuthorization)
-        isStarting = false
-        statusMessage = if (session == null) {
-            startResult.exceptionOrNull()?.message?.takeIf { it.contains("PREMIUMIZE_CLIENT_ID") }
-                ?.let { missingConfigurationMessage }
-                ?: failedMessage
-        } else {
-            waitingMessage
-        }
-    }
-
-    LaunchedEffect(session?.deviceCode, restartNonce, isConnected) {
         if (isConnected) return@LaunchedEffect
-        val activeSession = session ?: return@LaunchedEffect
-        // Watchdog for the throwing path below: device codes expire server-side within minutes,
-        // so if every redeem keeps throwing past this deadline the failure is persistent (e.g.
-        // airplane mode / captive portal), not a brief background-network blip — give up then.
-        val pollDeadline = TimeSource.Monotonic.markNow() + DEVICE_AUTH_MAX_POLL_DURATION
-        while (true) {
-            delay(activeSession.intervalSeconds.coerceAtLeast(1) * 1_000L)
-            isPolling = true
-            val result = runCatching {
-                DebridProviderApis.apiFor(provider.id)
-                    ?.redeemDeviceAuthorization(activeSession.deviceCode)
-                    ?: DebridDeviceAuthorizationTokenResult.Unsupported
-            }.getOrElse { error ->
-                if (error is CancellationException) throw error
-                // A throwing redeem is almost always transient connectivity loss rather than a
-                // fatal error: aggressive ROMs (OxygenOS/MIUI/etc.) sever the backgrounded app's
-                // sockets + DNS while the user approves in the browser, so the in-flight poll
-                // throws UnknownHostException/IOException. Keep polling instead of terminating —
-                // terminating here on a transient error is what caused "Could not start sign-in"
-                // on OnePlus devices (issue #1409). A response-bearing expiry still surfaces via
-                // the Expired branch once requests reach the server; the pollDeadline watchdog
-                // bounds the loop when the failure is persistent and no response ever arrives.
-                if (pollDeadline.hasPassedNow()) {
-                    DebridDeviceAuthorizationTokenResult.Failed(null)
-                } else {
-                    DebridDeviceAuthorizationTokenResult.Pending
-                }
+        try {
+            val result = DebridSignIn.device.authorize(provider.id, restart = restartNonce != 0) { active, polling ->
+                session = active
+                isStarting = false
+                isPolling = polling
+                if (!polling) statusMessage = waitingMessage
             }
-            isPolling = false
             when (result) {
                 is DebridDeviceAuthorizationTokenResult.Authorized -> {
-                    clearPendingDeviceAuthorization(provider.id)
                     onConnected(result.accessToken)
                     onDismiss()
-                    return@LaunchedEffect
                 }
-
-                DebridDeviceAuthorizationTokenResult.Pending -> {
-                    statusMessage = waitingMessage
-                }
-
-                DebridDeviceAuthorizationTokenResult.Expired -> {
-                    clearPendingDeviceAuthorization(provider.id)
-                    statusMessage = expiredMessage
-                    return@LaunchedEffect
-                }
-
-                is DebridDeviceAuthorizationTokenResult.Failed -> {
-                    clearPendingDeviceAuthorization(provider.id)
+                DebridDeviceAuthorizationTokenResult.Expired -> statusMessage = expiredMessage
+                is DebridDeviceAuthorizationTokenResult.Failed ->
                     statusMessage = result.message.toDeviceAuthStatusMessage(failedMessage)
-                    return@LaunchedEffect
-                }
-
-                DebridDeviceAuthorizationTokenResult.Unsupported -> {
-                    clearPendingDeviceAuthorization(provider.id)
-                    statusMessage = failedMessage
-                    return@LaunchedEffect
-                }
+                else -> statusMessage = failedMessage
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: DebridConfigurationMissing) {
+            statusMessage = missingConfigurationMessage
+        } catch (_: Exception) {
+            statusMessage = failedMessage
+        } finally {
+            isStarting = false
+            isPolling = false
         }
     }
 
@@ -1510,7 +1429,7 @@ private fun DebridDeviceAuthDialog(
                 DialogButton(
                     text = stringResource(Res.string.settings_debrid_disconnect),
                     onClick = {
-                        clearPendingDeviceAuthorization(provider.id)
+                        DebridSignIn.device.reset(provider.id)
                         onDisconnect()
                         onDismiss()
                     },
@@ -1521,7 +1440,6 @@ private fun DebridDeviceAuthDialog(
                 DialogButton(
                     text = stringResource(Res.string.action_retry),
                     onClick = {
-                        clearPendingDeviceAuthorization(provider.id)
                         restartNonce += 1
                     },
                 )
@@ -1539,34 +1457,6 @@ private fun DebridDeviceAuthDialog(
             }
         }
     }
-}
-
-private val debridDeviceAuthorizationJson = Json {
-    ignoreUnknownKeys = true
-    encodeDefaults = true
-}
-
-private fun loadPendingDeviceAuthorization(providerId: String): DebridDeviceAuthorization? =
-    DebridSettingsStorage.loadPendingDeviceAuthorization(providerId)
-        .orEmpty()
-        .trim()
-        .takeIf { it.isNotBlank() }
-        ?.let { payload ->
-            runCatching {
-                debridDeviceAuthorizationJson.decodeFromString<DebridDeviceAuthorization>(payload)
-            }.getOrNull()
-        }
-        ?.takeIf { it.providerId == providerId }
-
-private fun savePendingDeviceAuthorization(session: DebridDeviceAuthorization) {
-    DebridSettingsStorage.savePendingDeviceAuthorization(
-        providerId = session.providerId,
-        payload = debridDeviceAuthorizationJson.encodeToString(session),
-    )
-}
-
-private fun clearPendingDeviceAuthorization(providerId: String) {
-    DebridSettingsStorage.clearPendingDeviceAuthorization(providerId)
 }
 
 private fun String?.toDeviceAuthStatusMessage(fallback: String): String {
@@ -1605,11 +1495,9 @@ private fun DebridApiKeyDialog(
         scope.launch {
             isValidating = true
             validationMessage = null
-            val valid = normalizedDraft.isNotBlank() && runCatching {
-                DebridCredentialValidator.validateProvider(providerId, normalizedDraft)
-            }.getOrDefault(false)
-            if (valid) {
-                onSave(normalizedDraft)
+            val key = DebridSignIn.validateKey(providerId, normalizedDraft)
+            if (key != null) {
+                onSave(key)
                 isValidating = false
                 onDismiss()
             } else {

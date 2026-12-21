@@ -3,7 +3,6 @@ package com.nuvio.app.features.debrid
 import com.nuvio.app.features.streams.StreamClientResolve
 import com.nuvio.app.features.streams.StreamItem
 import kotlinx.coroutines.CancellationException
-import kotlinx.serialization.Serializable
 
 internal interface DebridProviderApi {
     val provider: DebridProvider
@@ -34,25 +33,6 @@ internal object DebridProviderApis {
         val normalized = DebridProviders.byId(providerId)?.id ?: return null
         return registered.firstOrNull { it.provider.id == normalized }
     }
-}
-
-@Serializable
-internal data class DebridDeviceAuthorization(
-    val providerId: String,
-    val deviceCode: String,
-    val userCode: String,
-    val verificationUrl: String,
-    val friendlyVerificationUrl: String,
-    val intervalSeconds: Int,
-    val expiresAt: String?,
-)
-
-internal sealed interface DebridDeviceAuthorizationTokenResult {
-    data class Authorized(val accessToken: String) : DebridDeviceAuthorizationTokenResult
-    data object Pending : DebridDeviceAuthorizationTokenResult
-    data object Expired : DebridDeviceAuthorizationTokenResult
-    data object Unsupported : DebridDeviceAuthorizationTokenResult
-    data class Failed(val message: String?) : DebridDeviceAuthorizationTokenResult
 }
 
 private class TorboxDebridProviderApi(
@@ -188,7 +168,7 @@ internal class PremiumizeDebridProviderApi(
 
     private fun premiumizeClientIdOrThrow(): String =
         clientIdProvider().trim().takeIf { it.isNotBlank() }
-            ?: throw IllegalStateException("Premiumize sign-in is missing PREMIUMIZE_CLIENT_ID.")
+            ?: throw DebridConfigurationMissing()
 }
 
 private class RealDebridProviderApi(
