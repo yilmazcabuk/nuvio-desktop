@@ -21,7 +21,10 @@ tasks.register("checkArchitecture") {
     val domain = fileTree("domain/src/commonMain/kotlin") { include("**/*.kt") }
     val application = fileTree("application/src/commonMain/kotlin") { include("**/*.kt") }
     val screens = fileTree("composeApp/src") {
-        include("**/*Screen.kt", "**/*Dialog.kt", "**/*Content.kt", "**/*Banner.kt")
+        include(
+            "**/*Screen*.kt", "**/*Dialog*.kt", "**/*Content*.kt",
+            "**/*Banner*.kt", "**/*Page*.kt", "**/*ViewModel*.kt",
+        )
     }
     inputs.files(domain, application, screens)
     doLast {
