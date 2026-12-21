@@ -14,6 +14,7 @@ kotlin {
             }
         }
         minSdk = libs.versions.android.minSdk.get().toInt()
+        withHostTest {}
         compilerOptions { jvmTarget.set(JvmTarget.JVM_11) }
     }
     jvm("desktop") {
