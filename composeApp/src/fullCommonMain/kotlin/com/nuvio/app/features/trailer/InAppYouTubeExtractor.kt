@@ -19,8 +19,6 @@ private const val PREFERRED_SEPARATE_CLIENT = "visionos"
 private val VIDEO_ID_REGEX = Regex("^[a-zA-Z0-9_-]{11}$")
 private val API_KEY_REGEX = Regex("\"INNERTUBE_API_KEY\":\"([^\"]+)\"")
 private val VISITOR_DATA_REGEX = Regex("\"VISITOR_DATA\":\"([^\"]+)\"")
-private val QUALITY_LABEL_REGEX = Regex("(\\d{2,4})p")
-
 private data class YouTubeClient(
     val key: String,
     val id: String,
@@ -33,13 +31,6 @@ private data class YouTubeClient(
 private data class WatchConfig(
     val apiKey: String?,
     val visitorData: String?,
-)
-
-private data class ManifestBestVariant(
-    val url: String,
-    val width: Int,
-    val height: Int,
-    val bandwidth: Long,
 )
 
 internal data class TrailerRequestResponse(
@@ -167,213 +158,67 @@ class InAppYouTubeExtractor {
         val apiKey = watchConfig.apiKey
             ?: throw IllegalStateException("Unable to extract INNERTUBE_API_KEY")
 
-        val progressive = mutableListOf<StreamCandidate>()
-        val adaptiveVideo = mutableListOf<StreamCandidate>()
-        val adaptiveAudio = mutableListOf<StreamCandidate>()
-        val manifestUrls = mutableListOf<Triple<String, Int, String>>()
-
-        for (client in CLIENTS) {
-            runCatching {
-                val progressiveStart = progressive.size
-                val videoStart = adaptiveVideo.size
-                val audioStart = adaptiveAudio.size
-                val manifestStart = manifestUrls.size
-                val playerResponse = fetchPlayerResponse(
-                    apiKey = apiKey,
-                    videoId = videoId,
-                    client = client,
-                    visitorData = watchConfig.visitorData,
+        return resolveTrailerFormats(
+            clients = CLIENTS,
+            singleUrl = singleUrl,
+            preferredClient = PREFERRED_SEPARATE_CLIENT,
+            load = { client ->
+                val response = fetchPlayerResponse(apiKey, videoId, client, watchConfig.visitorData)
+                val data = response.objectValue("streamingData") ?: error("missing streamingData")
+                TrailerFormats(
+                    client = client.key,
+                    priority = client.priority,
+                    progressive = data.listObjectValue("formats").mapNotNull { it.track() },
+                    adaptive = data.listObjectValue("adaptiveFormats").mapNotNull { it.track() },
+                    manifestUrl = data.stringValue("hlsManifestUrl"),
                 )
-
-                val streamingData = playerResponse.objectValue("streamingData")
-                    ?: throw IllegalStateException("missing streamingData")
-                val hlsManifestUrl = streamingData.stringValue("hlsManifestUrl")
-                if (!hlsManifestUrl.isNullOrBlank()) {
-                    manifestUrls += Triple(client.key, client.priority, hlsManifestUrl)
-                }
-
-                for (format in streamingData.listObjectValue("formats")) {
-                    val url = format.stringValue("url") ?: continue
-                    val mimeType = format.stringValue("mimeType").orEmpty()
-                    if (!mimeType.contains("video/") && mimeType.isNotBlank()) continue
-
-                    val height = (
-                        format.numberValue("height")
-                            ?: parseQualityLabel(format.stringValue("qualityLabel"))?.toDouble()
-                            ?: 0.0
-                        ).toInt()
-                    val fps = (format.numberValue("fps") ?: 0.0).toInt()
-                    val bitrate = format.numberValue("bitrate")
-                        ?: format.numberValue("averageBitrate")
-                        ?: 0.0
-
-                    progressive += StreamCandidate(
-                        client = client.key,
-                        priority = client.priority,
-                        url = url,
-                        score = videoScore(height, fps, bitrate),
-                        bitrate = bitrate.toLong(),
-                        mimeType = mimeType,
-                        hasN = hasNParam(url),
-                        height = height,
-                        fps = fps,
-                        ext = if (mimeType.contains("webm")) "webm" else "mp4",
-                    )
-                }
-
-                for (format in streamingData.listObjectValue("adaptiveFormats")) {
-                    val url = format.stringValue("url") ?: continue
-                    val mimeType = format.stringValue("mimeType").orEmpty()
-                    val hasVideo = mimeType.contains("video/")
-                    val hasAudio = mimeType.contains("audio/") || mimeType.startsWith("audio/")
-
-                    if (hasVideo) {
-                        val height = (
-                            format.numberValue("height")
-                                ?: parseQualityLabel(format.stringValue("qualityLabel"))?.toDouble()
-                                ?: 0.0
-                            ).toInt()
-                        val fps = (format.numberValue("fps") ?: 0.0).toInt()
-                        val bitrate = format.numberValue("bitrate")
-                            ?: format.numberValue("averageBitrate")
-                            ?: 0.0
-
-                        adaptiveVideo += StreamCandidate(
-                            client = client.key,
-                            priority = client.priority,
-                            url = url,
-                            score = videoScore(height, fps, bitrate),
-                            bitrate = bitrate.toLong(),
-                            mimeType = mimeType,
-                            hasN = hasNParam(url),
-                            height = height,
-                            fps = fps,
-                            ext = if (mimeType.contains("webm")) "webm" else "mp4",
-                        )
-                    } else if (hasAudio) {
-                        val bitrate = format.numberValue("bitrate")
-                            ?: format.numberValue("averageBitrate")
-                            ?: 0.0
-                        val audioSampleRate = format.numberValue("audioSampleRate") ?: 0.0
-                        // Multi-language uploads (common for major-studio trailers)
-                        // expose each dub as a separate adaptiveFormats entry with an
-                        // audioTrack.audioIsDefault flag. Formats with no audioTrack
-                        // are the only audio for that video, so treat them as default.
-                        val isDefaultAudioTrack = format.objectValue("audioTrack")
-                            ?.booleanValue("audioIsDefault") ?: true
-
-                        adaptiveAudio += StreamCandidate(
-                            client = client.key,
-                            priority = client.priority,
-                            url = url,
-                            score = audioScore(bitrate, audioSampleRate),
-                            bitrate = bitrate.toLong(),
-                            mimeType = mimeType,
-                            hasN = hasNParam(url),
-                            height = 0,
-                            fps = 0,
-                            ext = if (mimeType.contains("webm")) "webm" else "m4a",
-                            isDefaultAudioTrack = isDefaultAudioTrack,
-                        )
-                    }
-                }
+            },
+            variant = ::parseHlsManifest,
+            supportsVideo = TrailerExtractionPlatform::supportsSeparateVideo,
+            supportsAudio = TrailerExtractionPlatform::supportsSeparateAudio,
+            build = { candidates ->
+                TrailerExtractionPlatform.buildPlaybackSource(
+                    bestManifest = candidates.manifest,
+                    bestProgressive = candidates.progressive,
+                    bestVideo = candidates.video,
+                    bestAudio = candidates.audio,
+                )
+            },
+            clientFailed = { client, error ->
                 TrailerExtractionPlatform.diagnostic(
-                    "client=${client.key} ok progressive=${progressive.size - progressiveStart} " +
-                        "video=${adaptiveVideo.size - videoStart} audio=${adaptiveAudio.size - audioStart} " +
-                        "hls=${manifestUrls.size - manifestStart}",
+                    "blocked stage=client client=${client.key} error=${error::class.simpleName} message=${error.message.orEmpty()}",
                 )
-            }.onFailure {
+            },
+            manifestFailed = { key, error ->
                 TrailerExtractionPlatform.diagnostic(
-                    "blocked stage=client client=${client.key} error=${it::class.simpleName} " +
-                        "message=${it.message.orEmpty()}",
+                    "blocked stage=hls client=$key error=${error::class.simpleName} message=${error.message.orEmpty()}",
                 )
-            }
-        }
-
-        if (manifestUrls.isEmpty() && progressive.isEmpty() && adaptiveVideo.isEmpty() && adaptiveAudio.isEmpty()) {
-            TrailerExtractionPlatform.diagnostic("blocked stage=candidates reason=no_streams")
-            return null
-        }
-
-        var bestManifest: ManifestCandidate? = null
-        for ((clientKey, priority, manifestUrl) in manifestUrls) {
-            runCatching {
-                val variant = parseHlsManifest(manifestUrl) ?: return@runCatching
-                val candidate = ManifestCandidate(
-                    client = clientKey,
-                    priority = priority,
-                    manifestUrl = manifestUrl,
-                    selectedVariantUrl = variant.url,
-                    height = variant.height,
-                    bandwidth = variant.bandwidth,
-                )
-                if (
-                    bestManifest == null ||
-                    candidate.height > bestManifest.height ||
-                    (candidate.height == bestManifest.height && candidate.bandwidth > bestManifest.bandwidth)
-                ) {
-                    bestManifest = candidate
-                }
-            }.onFailure {
-                TrailerExtractionPlatform.diagnostic(
-                    "blocked stage=hls client=$clientKey error=${it::class.simpleName} " +
-                        "message=${it.message.orEmpty()}",
-                )
-            }
-        }
-
-        val bestProgressive = sortCandidates(progressive).firstOrNull()
-        if (singleUrl) {
-            return singleUrlSource(bestManifest, bestProgressive)
-        }
-        val supportedVideo = adaptiveVideo.filter(TrailerExtractionPlatform::supportsSeparateVideo)
-        val supportedAudio = adaptiveAudio.filter(TrailerExtractionPlatform::supportsSeparateAudio)
-        val bestVideo = pickBestForClient(
-            supportedVideo,
-            PREFERRED_SEPARATE_CLIENT,
-        )
-        val bestAudio = pickBestForClient(
-            supportedAudio,
-            PREFERRED_SEPARATE_CLIENT,
-        )
-        TrailerExtractionPlatform.diagnostic(
-            "candidates progressive=${progressive.size} adaptiveVideo=${adaptiveVideo.size} " +
-                "adaptiveAudio=${adaptiveAudio.size} hls=${manifestUrls.size} " +
-                "supportedVideo=${supportedVideo.size} supportedAudio=${supportedAudio.size}",
-        )
-        TrailerExtractionPlatform.diagnostic("best video=${bestVideo.diagnosticSummary()}")
-        TrailerExtractionPlatform.diagnostic("best audio=${bestAudio.diagnosticSummary()}")
-        TrailerExtractionPlatform.diagnostic("best progressive=${bestProgressive.diagnosticSummary()}")
-        TrailerExtractionPlatform.diagnostic("best hls=${bestManifest.diagnosticSummary()}")
-
-        return TrailerExtractionPlatform.buildPlaybackSource(
-            bestManifest = bestManifest,
-            bestProgressive = bestProgressive,
-            bestVideo = bestVideo,
-            bestAudio = bestAudio,
+            },
+            selected = { best ->
+                TrailerExtractionPlatform.diagnostic("best video=${best.video.diagnosticSummary()}")
+                TrailerExtractionPlatform.diagnostic("best audio=${best.audio.diagnosticSummary()}")
+                TrailerExtractionPlatform.diagnostic("best progressive=${best.progressive.diagnosticSummary()}")
+                TrailerExtractionPlatform.diagnostic("best hls=${best.manifest.diagnosticSummary()}")
+            },
         )
     }
 
-    private suspend fun singleUrlSource(
-        bestManifest: ManifestCandidate?,
-        bestProgressive: StreamCandidate?,
-    ): TrailerPlaybackSource? {
-        selectSingleUrlManifest(bestManifest)?.let { return TrailerPlaybackSource(videoUrl = it) }
-        return TrailerExtractionPlatform.buildPlaybackSource(
-            bestManifest = null,
-            bestProgressive = bestProgressive,
-            bestVideo = null,
-            bestAudio = null,
+    private fun JsonObject.track(): TrailerTrack? {
+        val url = stringValue("url") ?: return null
+        return TrailerTrack(
+            url = url,
+            mimeType = stringValue("mimeType").orEmpty(),
+            height = numberValue("height")?.toInt(),
+            quality = stringValue("qualityLabel"),
+            fps = numberValue("fps")?.toInt() ?: 0,
+            bitrate = numberValue("bitrate") ?: numberValue("averageBitrate") ?: 0.0,
+            sampleRate = numberValue("audioSampleRate") ?: 0.0,
+            hasN = hasNParam(url),
+            defaultAudio = objectValue("audioTrack")?.booleanValue("audioIsDefault") ?: true,
         )
     }
 
-    /**
-     * The master playlist rather than the best variant: YouTube's variant
-     * playlists carry video only, with audio as a separate rendition that only
-     * the master playlist links.
-     */
-    internal fun selectSingleUrlManifest(bestManifest: ManifestCandidate?): String? =
-        bestManifest?.manifestUrl?.takeIf { it.isNotBlank() }
+    internal fun selectSingleUrlManifest(bestManifest: ManifestCandidate?): String? = bestManifest.singlePlaybackUrl()
 
     private suspend fun fetchPlayerResponse(
         apiKey: String,
@@ -458,16 +303,7 @@ class InAppYouTubeExtractor {
                 bandwidth = bandwidth,
             )
 
-            if (
-                bestVariant == null ||
-                candidate.height > bestVariant.height ||
-                (candidate.height == bestVariant.height && candidate.bandwidth > bestVariant.bandwidth) ||
-                (
-                    candidate.height == bestVariant.height &&
-                        candidate.bandwidth == bestVariant.bandwidth &&
-                        candidate.width > bestVariant.width
-                    )
-            ) {
+            if (candidate.betterThan(bestVariant)) {
                 bestVariant = candidate
             }
         }
@@ -564,11 +400,6 @@ class InAppYouTubeExtractor {
         val width = parts[0].toIntOrNull() ?: 0
         val height = parts[1].toIntOrNull() ?: 0
         return width to height
-    }
-
-    private fun parseQualityLabel(label: String?): Int? {
-        if (label.isNullOrBlank()) return null
-        return QUALITY_LABEL_REGEX.find(label)?.groupValues?.getOrNull(1)?.toIntOrNull()
     }
 
     private fun hasNParam(url: String): Boolean {
