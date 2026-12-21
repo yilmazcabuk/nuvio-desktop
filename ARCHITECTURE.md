@@ -14,6 +14,23 @@ The shared Kotlin code has three Gradle modules. Dependencies point toward the b
 
 An interface that a workflow needs from the outside world is called a port. The app implements it with an adapter. A clock or a single operation can be passed as a function. New interfaces should express behavior needed by a caller.
 
+## Shared client code
+
+Use `commonMain` in the module that owns the behavior. The app also includes a few shared source directories directly in selected compilations.
+
+| Directory under `composeApp/src` | Builds | Examples |
+| --- | --- | --- |
+| `commonMain` | All clients | Settings keys, sync formats, player mappings and shared Compose views |
+| `jvmSharedMain` | Android and desktop | OkHttp, Java time, speech model file verification and torrent engine adapters |
+| `fullCommonMain` | Android Full and iOS Full, plus the plugin and trailer packages on desktop | Plugin encoding and trailer extraction |
+| `jvmFullMain` | Android Full and desktop | JVM plugin provider and trailer HTTP client |
+
+Each distribution selects an `AppDistribution`. The domain's `DistributionFeatures` defines its feature flags. Keep the build's source selection in sync with those flags so store builds can compile without the full plugin runtime.
+
+Preference keys and sync payloads live alongside their features. `PlatformPreferences` supplies typed native reads and writes. Preserve existing keys, profile scoping, missing values and platform-specific import and export behavior when adding settings.
+
+For an example of the split, [DownloadResume](domain/src/commonMain/kotlin/com/nuvio/app/features/downloads/DownloadResume.kt) calculates byte ranges and retry limits. [ResumeDownload](application/src/commonMain/kotlin/com/nuvio/app/features/downloads/ResumeDownload.kt) coordinates requests, closes rejected responses through a callback and waits between attempts. The client supplies HTTP and file operations. The inner modules can test partial transfers without a network connection or a filesystem.
+
 ## Where a change belongs
 
 1. Put feature-specific code under `features/<feature>` in the module that owns the decision. Reserve `core` for behavior shared by multiple features. Some types retain their original Kotlin package to preserve callers across Android, desktop and iOS. Their source module determines the boundary.
