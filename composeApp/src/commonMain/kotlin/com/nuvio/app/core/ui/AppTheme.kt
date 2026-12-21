@@ -16,22 +16,6 @@ import nuvio.composeapp.generated.resources.theme_graphite
 import nuvio.composeapp.generated.resources.theme_custom
 import org.jetbrains.compose.resources.StringResource
 
-enum class AppTheme {
-    GOLD,
-    JADE,
-    ROSE_GOLD,
-    ARCTIC_BLUE,
-    GRAPHITE,
-    CUSTOM,
-    CRIMSON,
-    OCEAN,
-    VIOLET,
-    EMERALD,
-    AMBER,
-    ROSE,
-    WHITE,
-}
-
 val AppTheme.labelRes: StringResource
     get() = when (this) {
         AppTheme.GOLD -> Res.string.theme_gold

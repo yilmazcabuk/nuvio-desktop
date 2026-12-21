@@ -25,10 +25,3 @@ data class MembershipOverview(
     val active: Boolean
         get() = status == "active" && tier != null
 }
-
-data class MembershipOverviewState(
-    val overview: MembershipOverview? = null,
-    val isLoading: Boolean = true,
-    val isRefreshing: Boolean = false,
-    val errorMessage: String? = null,
-)

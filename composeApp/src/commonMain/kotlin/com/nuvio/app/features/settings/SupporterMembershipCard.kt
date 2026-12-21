@@ -73,24 +73,16 @@ internal fun SupporterMembershipCard(
             .clip(RoundedCornerShape(16.dp))
             .background(CardColor),
     ) {
+        val overview = state.overview
         when {
             state.isLoading -> LoadingMembershipContent(isTablet = isTablet)
-            state.overview == null -> MembershipLoadErrorContent(
+            overview == null -> MembershipLoadErrorContent(
                 isTablet = isTablet,
                 isRefreshing = state.isRefreshing,
                 onRefresh = onRefresh,
             )
-            state.overview.subscriptionActive -> ActiveSubscriptionContent(
-                overview = state.overview,
-                isTablet = isTablet,
-                isRefreshing = state.isRefreshing,
-                hasError = state.errorMessage != null,
-                showAction = showAction,
-                actionEnabled = actionEnabled,
-                onAction = onAction,
-                onRefresh = onRefresh,
-            )
-            state.overview.providerConnected && !state.overview.hasActiveGrant -> ConnectedMembershipContent(
+            overview.subscriptionActive -> ActiveSubscriptionContent(
+                overview = overview,
                 isTablet = isTablet,
                 isRefreshing = state.isRefreshing,
                 hasError = state.errorMessage != null,
@@ -99,8 +91,17 @@ internal fun SupporterMembershipCard(
                 onAction = onAction,
                 onRefresh = onRefresh,
             )
-            state.overview.hasActiveGrant || state.overview.active -> GrantMembershipContent(
-                overview = state.overview,
+            overview.providerConnected && !overview.hasActiveGrant -> ConnectedMembershipContent(
+                isTablet = isTablet,
+                isRefreshing = state.isRefreshing,
+                hasError = state.errorMessage != null,
+                showAction = showAction,
+                actionEnabled = actionEnabled,
+                onAction = onAction,
+                onRefresh = onRefresh,
+            )
+            overview.hasActiveGrant || overview.active -> GrantMembershipContent(
+                overview = overview,
                 isTablet = isTablet,
                 isRefreshing = state.isRefreshing,
                 hasError = state.errorMessage != null,
