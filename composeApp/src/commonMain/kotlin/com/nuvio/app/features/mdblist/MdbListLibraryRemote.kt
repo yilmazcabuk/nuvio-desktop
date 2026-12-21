@@ -1,110 +1,34 @@
 package com.nuvio.app.features.mdblist
 
 import co.touchlab.kermit.Logger
-import kotlinx.coroutines.CancellationException
 
-internal class MdbListLibraryRemote(private val api: MdbListApiClient, private val scope: MdbListAuthScope) {
-    /**
-     * [reloadItems] downloads unchanged lists too: changing only a list's saved sort order on
-     * mdblist.com does not change its update time.
-     */
+internal class MdbListLibraryRemote(private val api: MdbListApiClient, private val scope: MdbListAuthScope) : MdbListCatalog {
     suspend fun synchronize(
         previous: MdbListLibrarySnapshot?,
         accountId: Long,
         now: Long,
-        reloadItems: Boolean = false
-    ): MdbListLibrarySnapshot {
+        reloadItems: Boolean = false,
+    ) = MdbListLibrarySync(this).synchronize(previous, accountId, now, reloadItems)
+
+    override suspend fun userLists(accountId: Long): MdbListOwnedLists {
         val userLists = api.get("/lists/user", mapOf("unified" to "false", "sort" to "ranked"), scope).body
         val lists = decodeMdbListLibraryLists(userLists, accountId)
         val dynamicLists = decodeMdbListDynamicLists(userLists, accountId)
-        val items = linkedMapOf(MDBLIST_WATCHLIST_KEY to items(MDBLIST_WATCHLIST_KEY))
-        val reuseItems = !reloadItems && previous?.itemsOrder == MDBLIST_ITEMS_ORDER
-        val previousUpdatedAt = previous?.lists.orEmpty().associate { it.key to it.updatedAt } +
-            previous?.dynamicLists.orEmpty().associate { it.key to it.updatedAt }
-        val addedOrders = previous?.addedOrders.orEmpty().toMutableMap().apply { remove(MDBLIST_WATCHLIST_KEY) }
-        val hidden = previous?.hiddenListKeys.orEmpty()
-        for ((key, updatedAt) in lists.map { it.key to it.updatedAt } + dynamicLists.map { it.key to it.updatedAt }) {
-            // Hidden lists are not shown anywhere, so skip downloading their items.
-            if (key in hidden) {
-                addedOrders.remove(key)
-                continue
-            }
-            items[key] = cachedOrFetched(previous, key, updatedAt, previousUpdatedAt[key], reuseItems, addedOrders)
-        }
-        val externalLists = synchronizeOptional("External", previous, previous?.externalLists.orEmpty(), hidden, reuseItems,
-            items, addedOrders) { decodeMdbListExternalLists(api.get("/external/lists/user", emptyMap(), scope).body) }
-        val likedLists = synchronizeOptional("Liked", previous, previous?.likedLists.orEmpty(), hidden, reuseItems,
-            items, addedOrders) { likedLists(accountId) }
-        val snapshot = MdbListLibrarySnapshot(lists, items, now, addedOrders = addedOrders.filterKeys { it in items },
-            externalLists = externalLists, itemsOrder = MDBLIST_ITEMS_ORDER, dynamicLists = dynamicLists,
-            likedLists = likedLists)
-        // Drop hidden keys of lists that were deleted in MDBList.
-        return snapshot.copy(hiddenListKeys = hidden intersect snapshot.tabs().mapTo(mutableSetOf()) { it.key })
+        return MdbListOwnedLists(lists, dynamicLists)
     }
 
-    // External and liked lists are optional extras: if MDBList cannot serve them, keep the cached
-    // copy instead of blocking the watchlist and the user's own lists.
-    private suspend fun <T : MdbListReadOnlyList> synchronizeOptional(
-        label: String,
-        previous: MdbListLibrarySnapshot?,
-        previousLists: List<T>,
-        hidden: Set<String>,
-        reuseItems: Boolean,
-        items: MutableMap<String, List<MdbListLibraryItem>>,
-        addedOrders: MutableMap<String, Map<String, List<MdbListLibraryOrderItem>>>,
-        fetchLists: suspend () -> List<T>
-    ): List<T> {
-        val fetched = linkedMapOf<String, List<MdbListLibraryItem>>()
-        val synchronized = try {
-            val lists = fetchLists()
-            val previousUpdatedAt = previousLists.associate { it.key to it.updatedAt }
-            for (list in lists) {
-                if (list.key in hidden) {
-                    addedOrders.remove(list.key)
-                    continue
-                }
-                fetched[list.key] = cachedOrFetched(previous, list.key, list.updatedAt, previousUpdatedAt[list.key],
-                    reuseItems, addedOrders)
-            }
-            lists
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            if ((error as? MdbListApiException)?.retryAtEpochMs != null) throw error
-            log.w(error) { "$label lists sync failed" }
-            val cachedItems = previous?.itemsByList.orEmpty()
-            // Hidden lists have no cached items but must stay listed so they remain hidden.
-            previousLists.filter { it.key in cachedItems || it.key in hidden }
-                .onEach { list -> cachedItems[list.key]?.let { fetched[list.key] = it } }
-        }
-        items += fetched
-        return synchronized
+    override suspend fun externalLists() =
+        decodeMdbListExternalLists(api.get("/external/lists/user", emptyMap(), scope).body)
+
+    override suspend fun likedLists(accountId: Long, offset: Int): MdbListPage<MdbListLikedList> {
+        val query = mapOf("limit" to "100", "offset" to offset.toString())
+        return decodeMdbListLikedLists(api.get("/lists/liked", query, scope).body, accountId)
     }
 
-    private suspend fun likedLists(accountId: Long): List<MdbListLikedList> {
-        val lists = mutableListOf<MdbListLikedList>()
-        var offset = 0
-        repeat(100) {
-            val query = mapOf("limit" to "100", "offset" to offset.toString())
-            val page = decodeMdbListLikedLists(api.get("/lists/liked", query, scope).body, accountId)
-            lists += page.items
-            offset = page.nextOffset ?: return lists.distinctBy { it.id }
-        }
-        throw MdbListDecodingException()
-    }
-
-    private suspend fun cachedOrFetched(
-        previous: MdbListLibrarySnapshot?,
-        key: String,
-        updatedAt: String?,
-        previousUpdatedAt: String?,
-        reuseItems: Boolean,
-        addedOrders: MutableMap<String, Map<String, List<MdbListLibraryOrderItem>>>
-    ): List<MdbListLibraryItem> {
-        val cached = previous?.itemsByList?.get(key)
-        val unchanged = previous?.invalidated != true && updatedAt != null && previousUpdatedAt == updatedAt
-        if (!unchanged || cached == null) addedOrders.remove(key)
-        return if (unchanged && reuseItems && cached != null) cached else items(key)
+    override suspend fun listItems(key: String) = items(key)
+    override fun retryAfterFailure(error: Exception) = (error as? MdbListApiException)?.retryAtEpochMs != null
+    override fun reportFailure(label: String, error: Exception) {
+        log.w(error) { "$label lists sync failed" }
     }
 
     // Without a sort, MDBList returns the list in the sort order its owner saved on mdblist.com.
