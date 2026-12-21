@@ -1,3 +1,8 @@
+@file:kotlinx.serialization.UseSerializers(
+    com.nuvio.app.features.usenet.IndexerCountsSerializer::class,
+    com.nuvio.app.features.usenet.ProviderCountsSerializer::class,
+)
+
 package com.nuvio.app.features.usenet
 
 import com.nuvio.app.features.streams.epochMs
@@ -175,25 +180,11 @@ internal class UsenetSourceStats(
     }
 
     fun indexerRequest(key: String, kind: ContentKind?, outcome: RequestOutcome, elapsedMs: Long = 0) = countIndexer(key, kind) {
-        when (outcome) {
-            RequestOutcome.ANSWERED -> it.copy(
-                requests = it.requests + 1, answered = it.answered + 1,
-                responseMs = it.responseMs + elapsedMs.coerceAtLeast(0),
-            )
-            RequestOutcome.FAILED -> it.copy(requests = it.requests + 1, failedRequests = it.failedRequests + 1)
-            RequestOutcome.LIMITED -> it.copy(requests = it.requests + 1, limitedRequests = it.limitedRequests + 1)
-        }
+        it.recordRequest(outcome, elapsedMs)
     }
 
     fun indexerSearch(key: String, kind: ContentKind, outcome: SearchOutcome, releases: Int = 0) = countIndexer(key, kind) {
-        when (outcome) {
-            SearchOutcome.ANSWERED -> it.copy(
-                searches = it.searches + 1, releases = it.releases + releases.coerceAtLeast(0),
-                emptySearches = it.emptySearches + if (releases <= 0) 1 else 0,
-            )
-            SearchOutcome.FAILED -> it.copy(searches = it.searches + 1, failedSearches = it.failedSearches + 1)
-            SearchOutcome.PAUSED -> it.copy(searches = it.searches + 1, pausedSearches = it.pausedSearches + 1)
-        }
+        it.recordSearch(outcome, releases)
     }
 
     /** The providers as configured, so engine reports, which name servers by URL, count for them. */
@@ -267,20 +258,11 @@ internal class UsenetSourceStats(
             // An open refused before any article was asked of the provider, such as for an NZB too
             // large to read, did not use it.
             if (refused && counts.articles + counts.missing + counts.errors == 0L) return@forEach
-            val known = sessions[key]
-            sessions[key] = when {
-                known == null -> counts
-                // A session measures one first byte per provider: the first listing's.
-                known.ttfbSessions > 0 -> known + counts.copy(ttfbMs = 0, ttfbSessions = 0)
-                else -> known + counts
-            }
+            sessions[key] = sessions[key]?.combineSession(counts) ?: counts
         }
         if (sessions.isEmpty()) return
         sessions.forEach { (key, counts) ->
-            val failedHere = providerFailure && counts.missing + counts.errors > 0
-            records.providers.add(key, kind, ProviderCounts()) {
-                it + counts.copy(sessions = 1, failedOpens = if (failedHere) 1 else 0)
-            }
+            records.providers.add(key, kind, ProviderCounts()) { it + counts.forSession(providerFailure) }
         }
         changed()
     }
