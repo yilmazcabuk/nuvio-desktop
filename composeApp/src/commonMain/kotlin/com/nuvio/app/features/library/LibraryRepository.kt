@@ -19,7 +19,6 @@ import com.nuvio.app.features.tracking.TrackingLibraryProvider
 import com.nuvio.app.features.tracking.TrackingLibraryTab
 import com.nuvio.app.features.tracking.TrackingLibraryTabKind
 import com.nuvio.app.features.tracking.TrackingMembershipApplyResult
-import com.nuvio.app.features.tracking.TrackingMembershipResolution
 import com.nuvio.app.features.tracking.TrackingProviderId
 import com.nuvio.app.features.tracking.TrackingProviderRegistry
 import com.nuvio.app.features.tracking.TrackingRefreshIntent
@@ -270,34 +269,24 @@ object LibraryRepository {
         item: LibraryItem,
         confirmedRemovalProviders: Set<TrackingProviderId> = emptySet(),
     ): TrackingMembershipApplyResult = withAddonLibraryEvent(item.id, item.type) {
-        toggleSavedInternal(item, confirmedRemovalProviders)
-    }
-
-    private suspend fun toggleSavedInternal(
-        item: LibraryItem,
-        confirmedRemovalProviders: Set<TrackingProviderId>,
-    ): TrackingMembershipApplyResult {
         ensureLoaded()
-
-        activeLibraryProvider()?.let { provider ->
-            if (item.isServerItem) throw IllegalStateException(getString(Res.string.library_server_title_unsupported))
-            val providerMembership = provider.membership(item)
-            val desiredMembership = provider.toggledDefaultMembership(providerMembership)
-            log.i {
-                "toggleSaved routed to ${provider.providerId.storageId} library source " +
-                    "item=${item.id} type=${item.type} profile=${localState.snapshot().token.profileId}"
-            }
-            return applyMembershipChanges(
-                item = item,
-                desiredMembership = desiredMembership,
-                confirmedRemovalProviders = confirmedRemovalProviders,
-                targetProviderIds = setOf(provider.providerId),
-                updateLocal = false,
-            )
-        }
-
-        return toggleLocalSavedInternal(item)
+        memberships.toggle(item, confirmedRemovalProviders)
     }
+
+    private val memberships: EditLibraryMembership = EditLibraryMembership(
+        providers = TrackingProviderRegistry::connectedLibraryProviders,
+        selectedProvider = { activeLibraryProvider() },
+        currentProfile = { localState.snapshot().token.profileId },
+        contains = { localState.contains(it.id, it.type) },
+        save = ::save,
+        remove = { remove(it.id, it.type) },
+        toggleLocal = ::toggleLocalSavedInternal,
+        publish = ::publish,
+        unsupportedTitle = { getString(Res.string.library_server_title_unsupported) },
+        reportFailure = { provider, error ->
+            log.e(error) { "Failed to update ${provider.storageId} library membership" }
+        },
+    )
 
     fun toggleLocalSaved(item: LibraryItem) {
         ensureLoaded()
@@ -421,14 +410,7 @@ object LibraryRepository {
 
     suspend fun getMembershipSnapshot(item: LibraryItem): Map<String, Boolean> {
         ensureLoaded()
-        val inLocal = localState.contains(item.id, item.type)
-        val memberships = linkedMapOf<String, Boolean>()
-        if (!item.isServerItem) {
-            TrackingProviderRegistry.connectedLibraryProviders().forEach { provider ->
-                memberships += provider.membership(item)
-            }
-        }
-        return libraryMembershipWithLocal(inLocal = inLocal, providerMembership = memberships)
+        return memberships.getMembershipSnapshot(item)
     }
 
     suspend fun applyMembershipChanges(
@@ -436,13 +418,8 @@ object LibraryRepository {
         desiredMembership: Map<String, Boolean>,
         confirmedRemovalProviders: Set<TrackingProviderId> = emptySet(),
     ): TrackingMembershipApplyResult = withAddonLibraryEvent(item.id, item.type) {
-        applyMembershipChanges(
-            item = item,
-            desiredMembership = desiredMembership,
-            confirmedRemovalProviders = confirmedRemovalProviders,
-            targetProviderIds = null,
-            updateLocal = true,
-        )
+        ensureLoaded()
+        memberships.applyMembershipChanges(item, desiredMembership, confirmedRemovalProviders)
     }
 
     private inline fun <T> withAddonLibraryEvent(id: String, type: String, mutation: () -> T): T {
@@ -460,106 +437,13 @@ object LibraryRepository {
         return result
     }
 
-    private suspend fun applyMembershipChanges(
-        item: LibraryItem,
-        desiredMembership: Map<String, Boolean>,
-        confirmedRemovalProviders: Set<TrackingProviderId>,
-        targetProviderIds: Set<TrackingProviderId>?,
-        updateLocal: Boolean,
-    ): TrackingMembershipApplyResult {
-        ensureLoaded()
-        val localDesired = desiredMembership[LOCAL_LIBRARY_LIST_KEY] == true
-        val currentlyInLocal = localState.contains(item.id, item.type)
-        val profileId = localState.snapshot().token.profileId
-        val requestedChanges = TrackingProviderRegistry.connectedLibraryProviders()
-            .filter { provider -> targetProviderIds == null || provider.providerId in targetProviderIds }
-            .mapNotNull { provider ->
-                val providerListKeys = provider.snapshot().tabs.mapTo(mutableSetOf(), TrackingLibraryTab::key)
-                val providerMembership = desiredMembership.filterKeys(providerListKeys::contains)
-                providerMembership.takeIf { membership -> membership.isNotEmpty() }?.let { membership ->
-                    provider to membership
-                }
-            }
-        if (item.isServerItem && requestedChanges.any { (_, membership) -> membership.values.any { it } }) {
-            throw IllegalStateException(getString(Res.string.library_server_title_unsupported))
-        }
-        val providerChanges = if (item.isServerItem) emptyList() else requestedChanges
-        val requiredConfirmations = providerChanges.mapNotNull { (provider, providerMembership) ->
-            provider.membershipRemovalConfirmation(item, providerMembership)
-                ?.takeUnless { confirmation -> confirmation.providerId in confirmedRemovalProviders }
-        }
-        log.i {
-            "Applying library membership item=${item.id} type=${item.type} profile=$profileId " +
-                "localDesired=$localDesired currentlyInLocal=$currentlyInLocal " +
-                "connectedProviders=${TrackingProviderRegistry.connectedProviderIdsSnapshot()}"
-        }
-        if (requiredConfirmations.isNotEmpty()) {
-            return TrackingMembershipApplyResult(
-                requiredRemovalConfirmations = requiredConfirmations,
-            )
-        }
-        if (updateLocal && localDesired != currentlyInLocal) {
-            if (localDesired) {
-                save(item)
-            } else {
-                remove(item.id, item.type)
-            }
-        }
-
-        var firstFailure: Throwable? = null
-        val resolutions = mutableListOf<TrackingMembershipResolution>()
-        providerChanges.forEach { (provider, providerMembership) ->
-            try {
-                provider.applyMembership(
-                    profileId = profileId,
-                    item = item,
-                    desiredMembership = providerMembership,
-                    destructiveRemovalConfirmed = provider.providerId in confirmedRemovalProviders,
-                )?.let(resolutions::add)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                if (firstFailure == null) firstFailure = error
-                log.e(error) { "Failed to update ${provider.providerId.storageId} library membership" }
-            }
-        }
-        publish()
-        firstFailure?.let { throw it }
-        return TrackingMembershipApplyResult(resolutions = resolutions)
-    }
-
     suspend fun removeFromList(
         item: LibraryItem,
         listKey: String,
         confirmedRemovalProviders: Set<TrackingProviderId> = emptySet(),
     ): TrackingMembershipApplyResult = withAddonLibraryEvent(item.id, item.type) {
-        removeFromListInternal(item, listKey, confirmedRemovalProviders)
-    }
-
-    private suspend fun removeFromListInternal(
-        item: LibraryItem,
-        listKey: String,
-        confirmedRemovalProviders: Set<TrackingProviderId>,
-    ): TrackingMembershipApplyResult {
         ensureLoaded()
-        val targetProvider = TrackingProviderRegistry.connectedLibraryProviders()
-            .firstOrNull { provider -> provider.snapshot().tabs.any { tab -> tab.key == listKey } }
-        val currentMembership = if (listKey == LOCAL_LIBRARY_LIST_KEY) {
-            mapOf(LOCAL_LIBRARY_LIST_KEY to localState.contains(item.id, item.type))
-        } else {
-            targetProvider?.membership(item).orEmpty()
-        }
-        val desiredMembership = libraryMembershipWithRemovedList(
-            currentMembership = currentMembership,
-            listKey = listKey,
-        )
-        return applyMembershipChanges(
-            item = item,
-            desiredMembership = desiredMembership,
-            confirmedRemovalProviders = confirmedRemovalProviders,
-            targetProviderIds = targetProvider?.let { provider -> setOf(provider.providerId) }.orEmpty(),
-            updateLocal = listKey == LOCAL_LIBRARY_LIST_KEY,
-        )
+        memberships.removeFromList(item, listKey, confirmedRemovalProviders)
     }
 
     private fun pushToServer(
@@ -736,10 +620,6 @@ object LibraryRepository {
         sourceMode.providerId?.let(TrackingProviderRegistry::libraryProvider)
 }
 
-internal const val LOCAL_LIBRARY_LIST_KEY = "local"
-
-private val LibraryItem.isServerItem: Boolean
-    get() = ServerItemRef.isServerId(id)
 private const val DEFAULT_LOCAL_LIBRARY_TAB_TITLE = "Nuvio Library"
 private const val DEFAULT_LIBRARY_OTHER_TITLE = "Other"
 
@@ -756,22 +636,6 @@ internal fun localLibraryListTab(): TrackingLibraryTab =
 
 internal fun libraryTabsWithLocal(providerTabs: List<TrackingLibraryTab>): List<TrackingLibraryTab> =
     listOf(localLibraryListTab()) + providerTabs
-
-internal fun libraryMembershipWithLocal(
-    inLocal: Boolean,
-    providerMembership: Map<String, Boolean> = emptyMap(),
-): Map<String, Boolean> =
-    linkedMapOf<String, Boolean>(LOCAL_LIBRARY_LIST_KEY to inLocal).apply {
-        putAll(providerMembership)
-    }
-
-internal fun libraryMembershipWithRemovedList(
-    currentMembership: Map<String, Boolean>,
-    listKey: String,
-): Map<String, Boolean> =
-    currentMembership.toMutableMap().apply {
-        this[listKey] = false
-    }
 
 internal fun String.toLibraryDisplayTitle(): String {
     val normalized = trim()
