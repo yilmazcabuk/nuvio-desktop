@@ -34,7 +34,7 @@ class MdbListLibraryService(
     private val loadState = MutableStateFlow(LibraryLoadState())
     private val snapshots = combine(sync.state, auth.state, activeProfileId) { state, authorization, profileId ->
         state.snapshot?.library?.takeIf {
-            authorization.isAuthenticated && state.scope == authorization.scope && state.scope.profileId == profileId
+            authorization.isAuthenticated && state.scope == authorization.scope && authorization.scope.profileId == profileId
         }
     }.distinctUntilChanged().onEach { refreshAsync() }
     private val projection = snapshots.map { MdbListLibraryProjection(it?.visible() ?: MdbListLibrarySnapshot()) }

@@ -18,7 +18,7 @@ internal class MdbListLibrarySorter(
 ) : TrackingLibrarySorter {
     private val snapshots = combine(sync.state, auth.state, activeProfileId) { state, authorization, profileId ->
         state.snapshot?.library?.takeIf {
-            authorization.isAuthenticated && state.scope == authorization.scope && state.scope.profileId == profileId
+            authorization.isAuthenticated && state.scope == authorization.scope && authorization.scope.profileId == profileId
         }?.let { state.scope to it }
     }.distinctUntilChanged()
 

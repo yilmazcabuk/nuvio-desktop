@@ -27,6 +27,7 @@ internal fun MdbListProviderCard(modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val status = accountStatus.takeIf { it.scope == auth.scope }
     val syncStatus = sync.takeIf { it.scope == auth.scope }
+    val checkedAt = syncStatus?.snapshot?.checkedAtEpochMs
     LaunchedEffect(auth.scope) {
         if (auth.session != null) MdbListTracker.account.resumePolling(auth.scope)
     }
@@ -53,8 +54,8 @@ internal fun MdbListProviderCard(modifier: Modifier = Modifier) {
         isSyncing = syncStatus?.isLoading == true,
         statusMessage = when {
             syncStatus?.isLoading == true -> stringResource(Res.string.settings_mdblist_syncing)
-            auth.isAuthenticated && syncStatus?.snapshot?.checkedAtEpochMs != null -> stringResource(
-                Res.string.settings_mdblist_last_synced, formatLocalDateTime(syncStatus.snapshot.checkedAtEpochMs))
+            auth.isAuthenticated && checkedAt != null -> stringResource(
+                Res.string.settings_mdblist_last_synced, formatLocalDateTime(checkedAt))
             else -> null
         },
         errorMessage = if (status?.revokeFailed == true) stringResource(Res.string.settings_mdblist_revoke_failed)
