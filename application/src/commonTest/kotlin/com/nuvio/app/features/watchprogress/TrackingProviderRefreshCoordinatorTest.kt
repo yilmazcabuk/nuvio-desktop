@@ -1,7 +1,7 @@
 package com.nuvio.app.features.watchprogress
 
 import com.nuvio.app.features.tracking.TrackingProviderId
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 
 class TrackingProviderRefreshCoordinatorTest {
     @Test
-    fun `successful active provider refresh republishes read models in order`() = runBlocking {
+    fun `successful active provider refresh republishes read models in order`() = runTest {
         val events = mutableListOf<String>()
 
         val result = coordinateTrackingProviderRefresh(
@@ -33,7 +33,7 @@ class TrackingProviderRefreshCoordinatorTest {
     }
 
     @Test
-    fun `inactive provider refresh does not refresh another source`() = runBlocking {
+    fun `inactive provider refresh does not refresh another source`() = runTest {
         var readModelRefreshes = 0
 
         val result = coordinateTrackingProviderRefresh(
@@ -51,7 +51,7 @@ class TrackingProviderRefreshCoordinatorTest {
     }
 
     @Test
-    fun `failed provider refresh does not publish read models`() = runBlocking {
+    fun `failed provider refresh does not publish read models`() = runTest {
         var sourceReads = 0
         var readModelRefreshes = 0
 
@@ -74,7 +74,7 @@ class TrackingProviderRefreshCoordinatorTest {
     }
 
     @Test
-    fun `read model refresh failure is surfaced`() = runBlocking {
+    fun `read model refresh failure is surfaced`() = runTest {
         val result = coordinateTrackingProviderRefresh(
             providerId = TrackingProviderId.SIMKL,
             refreshProvider = { true },

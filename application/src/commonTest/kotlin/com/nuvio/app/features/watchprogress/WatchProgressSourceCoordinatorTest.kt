@@ -1,6 +1,5 @@
 package com.nuvio.app.features.watchprogress
 
-import com.nuvio.app.features.tracking.WatchProgressSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -11,7 +10,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 
+private enum class WatchProgressSource { NUVIO_SYNC, TRAKT }
+private typealias WatchProgressSourceTransitionRunner = ProgressSourceTransitions<WatchProgressSource>
+private typealias WatchProgressSourceContext = ProgressSourceContext<WatchProgressSource>
+
 class WatchProgressSourceCoordinatorTest {
+    private val lifecycle = object : TransitionLock {
+        override fun <T> locked(action: () -> T): T = action()
+    }
+
     @Test
     fun `serialized transition uses latest source for the same profile`() {
         val queued = context(source = WatchProgressSource.NUVIO_SYNC)
@@ -41,6 +48,7 @@ class WatchProgressSourceCoordinatorTest {
         val progressRefreshes = mutableListOf<RefreshCall>()
         val watchedRefreshes = mutableListOf<RefreshCall>()
         val runner = WatchProgressSourceTransitionRunner(
+            lifecycle = lifecycle,
             invalidateCache = { profileId, source -> invalidations += profileId to source },
             activateProgressSource = activatedProgress::add,
             activateWatchedSource = activatedWatched::add,
@@ -90,6 +98,7 @@ class WatchProgressSourceCoordinatorTest {
         val invalidations = mutableListOf<Pair<Int, WatchProgressSource>>()
         var sourceChangedAtRefresh = false
         val runner = WatchProgressSourceTransitionRunner(
+            lifecycle = lifecycle,
             currentAppliedSource = { WatchProgressSource.NUVIO_SYNC },
             invalidateCache = { profileId, source -> invalidations += profileId to source },
             activateProgressSource = {},
@@ -161,6 +170,7 @@ class WatchProgressSourceCoordinatorTest {
     @Test
     fun `partial backend failure is surfaced`() = runBlocking {
         val runner = WatchProgressSourceTransitionRunner(
+            lifecycle = lifecycle,
             invalidateCache = { _, _ -> },
             activateProgressSource = {},
             activateWatchedSource = {},
@@ -183,6 +193,7 @@ class WatchProgressSourceCoordinatorTest {
     fun `failed transition retries the same observed context`() = runBlocking {
         var watchedAttempts = 0
         val runner = WatchProgressSourceTransitionRunner(
+            lifecycle = lifecycle,
             invalidateCache = { _, _ -> },
             activateProgressSource = {},
             activateWatchedSource = {},
@@ -217,6 +228,7 @@ class WatchProgressSourceCoordinatorTest {
         val refreshedSources = mutableListOf<WatchProgressSource>()
         var failTraktWatchedRefresh = true
         val runner = WatchProgressSourceTransitionRunner(
+            lifecycle = lifecycle,
             currentAppliedSource = { appliedSource },
             invalidateCache = { _, source -> invalidations += source },
             activateProgressSource = { source -> appliedSource = source },
@@ -278,6 +290,7 @@ class WatchProgressSourceCoordinatorTest {
         val releaseRefresh = CompletableDeferred<Unit>()
         var refreshCount = 0
         val runner = WatchProgressSourceTransitionRunner(
+            lifecycle = lifecycle,
             invalidateCache = { _, _ -> },
             activateProgressSource = {},
             activateWatchedSource = {},
@@ -315,6 +328,7 @@ class WatchProgressSourceCoordinatorTest {
         onInvalidate: () -> Unit,
         onRefresh: () -> Unit,
     ): WatchProgressSourceTransitionRunner = WatchProgressSourceTransitionRunner(
+            lifecycle = lifecycle,
         invalidateCache = { _, _ -> onInvalidate() },
         activateProgressSource = {},
         activateWatchedSource = {},

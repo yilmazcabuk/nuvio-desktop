@@ -184,19 +184,6 @@ private data class WatchProgressDeltaApplyResult(
     val changed: Boolean,
 )
 
-internal enum class WatchProgressDeltaDecisionType {
-    UPSERT,
-    DELETE,
-    PRESERVE_LOCAL,
-    IGNORE,
-}
-
-internal data class WatchProgressDeltaDecision(
-    val type: WatchProgressDeltaDecisionType,
-    val updatedEntry: WatchProgressEntry? = null,
-    val clearsDirtyProgress: Boolean = false,
-)
-
 private data class RemoteProgressWriteKey(
     val profileId: Int,
     val progressKey: String,
@@ -880,44 +867,15 @@ object WatchProgressRepository {
         current: WatchProgressEntry?,
         event: ProgressDeltaEvent,
         isLocalDirty: Boolean,
-    ): WatchProgressDeltaDecision = when (event.operation.lowercase()) {
-        WATCH_PROGRESS_DELTA_OPERATION_UPSERT -> {
-            if (event.videoId.isBlank()) {
-                WatchProgressDeltaDecision(WatchProgressDeltaDecisionType.IGNORE)
-            } else {
-                val updated = event.toProgressSyncRecord().toWatchProgressEntry(cached = current)
-                when {
-                    current == null ->
-                        WatchProgressDeltaDecision(
-                            type = WatchProgressDeltaDecisionType.UPSERT,
-                            updatedEntry = updated,
-                            clearsDirtyProgress = true,
-                        )
-                    isLocalDirty && current.isFresherThan(updated) ->
-                        WatchProgressDeltaDecision(WatchProgressDeltaDecisionType.PRESERVE_LOCAL)
-                    current == updated ->
-                        WatchProgressDeltaDecision(
-                            type = WatchProgressDeltaDecisionType.IGNORE,
-                            clearsDirtyProgress = true,
-                        )
-                    else -> WatchProgressDeltaDecision(
-                        type = WatchProgressDeltaDecisionType.UPSERT,
-                        updatedEntry = updated,
-                        clearsDirtyProgress = true,
-                    )
-                }
-            }
-        }
-        WATCH_PROGRESS_DELTA_OPERATION_DELETE -> when {
-            current == null -> WatchProgressDeltaDecision(WatchProgressDeltaDecisionType.IGNORE)
-            isLocalDirty -> WatchProgressDeltaDecision(WatchProgressDeltaDecisionType.PRESERVE_LOCAL)
-            else -> WatchProgressDeltaDecision(
-                type = WatchProgressDeltaDecisionType.DELETE,
-                clearsDirtyProgress = true,
-            )
-        }
-        else -> WatchProgressDeltaDecision(WatchProgressDeltaDecisionType.IGNORE)
-    }
+    ): WatchProgressDeltaDecision<WatchProgressEntry> = decideProgressDelta(
+        current = current,
+        operation = event.operation,
+        isLocalDirty = isLocalDirty,
+        decodeUpsert = {
+            if (event.videoId.isBlank()) null else event.toProgressSyncRecord().toWatchProgressEntry(cached = current)
+        },
+        isFresher = WatchProgressEntry::isFresherThan,
+    )
 
     private fun ProgressSyncRecord.toWatchProgressEntry(cached: WatchProgressEntry?): WatchProgressEntry =
         WatchProgressEntry(

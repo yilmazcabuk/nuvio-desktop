@@ -17,12 +17,9 @@ import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,158 +40,8 @@ data class WatchProgressSourceTransitionState(
     val lastRefreshSucceeded: Boolean? = null,
 )
 
-data class WatchProgressSourceTransitionResult(
-    val requestedSource: WatchProgressSource,
-    val effectiveSource: WatchProgressSource,
-    val progressRefreshed: Boolean,
-    val watchedHistoryRefreshed: Boolean,
-) {
-    val succeeded: Boolean
-        get() = progressRefreshed && watchedHistoryRefreshed
-}
-
-internal data class WatchProgressSourceContext(
-    val profileId: Int,
-    val requestedSource: WatchProgressSource,
-    val effectiveSource: WatchProgressSource,
-    val isNuvioAuthenticated: Boolean,
-)
-
-internal fun resolveSerializedWatchProgressContext(
-    queuedContext: WatchProgressSourceContext,
-    currentContext: WatchProgressSourceContext,
-): WatchProgressSourceContext? = currentContext.takeIf {
-    it.profileId == queuedContext.profileId
-}
-
-internal class WatchProgressSourceTransitionRunner(
-    private val currentAppliedSource: () -> WatchProgressSource? = { null },
-    private val invalidateCache: (profileId: Int, source: WatchProgressSource) -> Unit,
-    private val activateProgressSource: (WatchProgressSource) -> Unit,
-    private val activateWatchedSource: (WatchProgressSource) -> Unit,
-    private val refreshProgress: suspend (
-        profileId: Int,
-        source: WatchProgressSource,
-        sourceChanged: Boolean,
-        force: Boolean,
-    ) -> Boolean,
-    private val refreshWatched: suspend (
-        profileId: Int,
-        source: WatchProgressSource,
-        force: Boolean,
-    ) -> Boolean,
-) {
-    private val transitionMutex = Mutex()
-    private val lifecycleLock = SynchronizedObject()
-    private var lifecycleGeneration: Long = 0L
-    private var lastAppliedContext: WatchProgressSourceContext? = null
-
-    fun currentGeneration(): Long = synchronized(lifecycleLock) {
-        lifecycleGeneration
-    }
-
-    suspend fun transition(
-        context: WatchProgressSourceContext,
-        refreshIfUnchanged: Boolean,
-        forceSnapshot: Boolean,
-        transitionGeneration: Long = currentGeneration(),
-    ): WatchProgressSourceTransitionResult = transitionMutex.withLock {
-        val (previousContext, sourceChanged) = synchronized(lifecycleLock) {
-            ensureCurrentGeneration(transitionGeneration)
-            val previous = lastAppliedContext
-            val currentSourceDiffers = currentAppliedSource()
-                ?.let { appliedSource -> appliedSource != context.effectiveSource }
-                ?: false
-            val lastSuccessfulContextDiffers = previous?.let { successfulContext ->
-                successfulContext.profileId != context.profileId ||
-                    successfulContext.effectiveSource != context.effectiveSource
-            } ?: false
-            val changed = currentSourceDiffers || lastSuccessfulContextDiffers
-
-            if (changed) {
-                invalidateCache(context.profileId, context.effectiveSource)
-            }
-            activateWatchedSource(context.effectiveSource)
-            activateProgressSource(context.effectiveSource)
-            previous to changed
-        }
-
-        if (!refreshIfUnchanged && !sourceChanged && previousContext == context) {
-            return@withLock WatchProgressSourceTransitionResult(
-                requestedSource = context.requestedSource,
-                effectiveSource = context.effectiveSource,
-                progressRefreshed = true,
-                watchedHistoryRefreshed = true,
-            )
-        }
-
-        val (progressRefreshed, watchedHistoryRefreshed) = coroutineScope {
-            val progress = synchronized(lifecycleLock) {
-                ensureCurrentGeneration(transitionGeneration)
-                async(start = CoroutineStart.UNDISPATCHED) {
-                    runRefresh {
-                        refreshProgress(
-                            context.profileId,
-                            context.effectiveSource,
-                            sourceChanged,
-                            forceSnapshot,
-                        )
-                    }
-                }
-            }
-            val watched = synchronized(lifecycleLock) {
-                ensureCurrentGeneration(transitionGeneration)
-                async(start = CoroutineStart.UNDISPATCHED) {
-                    runRefresh {
-                        refreshWatched(
-                            context.profileId,
-                            context.effectiveSource,
-                            forceSnapshot,
-                        )
-                    }
-                }
-            }
-            progress.await() to watched.await()
-        }
-
-        if (progressRefreshed && watchedHistoryRefreshed) {
-            synchronized(lifecycleLock) {
-                ensureCurrentGeneration(transitionGeneration)
-                lastAppliedContext = context
-            }
-        } else {
-            synchronized(lifecycleLock) {
-                ensureCurrentGeneration(transitionGeneration)
-            }
-        }
-        WatchProgressSourceTransitionResult(
-            requestedSource = context.requestedSource,
-            effectiveSource = context.effectiveSource,
-            progressRefreshed = progressRefreshed,
-            watchedHistoryRefreshed = watchedHistoryRefreshed,
-        )
-    }
-
-    fun reset() = synchronized(lifecycleLock) {
-        lifecycleGeneration += 1L
-        lastAppliedContext = null
-    }
-
-    private fun ensureCurrentGeneration(expectedGeneration: Long) {
-        if (expectedGeneration != lifecycleGeneration) {
-            throw CancellationException("Watch progress source transition belongs to a cleared account")
-        }
-    }
-
-    private suspend fun runRefresh(block: suspend () -> Boolean): Boolean =
-        try {
-            block()
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Throwable) {
-            false
-        }
-}
+typealias WatchProgressSourceTransitionResult = ProgressTransitionResult<WatchProgressSource>
+internal typealias WatchProgressSourceContext = ProgressSourceContext<WatchProgressSource>
 
 object WatchProgressSourceCoordinator {
     private val log = Logger.withTag("ProgressSourceCoordinator")
@@ -208,7 +55,11 @@ object WatchProgressSourceCoordinator {
     private val _uiState = MutableStateFlow(WatchProgressSourceTransitionState())
     val uiState: StateFlow<WatchProgressSourceTransitionState> = _uiState.asStateFlow()
 
-    private val runner = WatchProgressSourceTransitionRunner(
+    private val runner = ProgressSourceTransitions<WatchProgressSource>(
+        lifecycle = object : TransitionLock {
+            private val lock = SynchronizedObject()
+            override fun <T> locked(action: () -> T): T = synchronized(lock) { action() }
+        },
         currentAppliedSource = { WatchProgressRepository.activeSourceState.value },
         invalidateCache = ContinueWatchingEnrichmentCache::invalidate,
         activateProgressSource = WatchProgressRepository::activateSource,

@@ -2,7 +2,7 @@ package com.nuvio.app.features.watchprogress
 
 import com.nuvio.app.features.tracking.TrackingProviderId
 
-internal suspend fun coordinateTrackingProviderRefresh(
+suspend fun coordinateTrackingProviderRefresh(
     providerId: TrackingProviderId,
     refreshProvider: suspend () -> Boolean,
     activeProviderId: () -> TrackingProviderId?,

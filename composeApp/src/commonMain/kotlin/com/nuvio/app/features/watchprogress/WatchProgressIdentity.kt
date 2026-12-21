@@ -3,24 +3,6 @@ package com.nuvio.app.features.watchprogress
 import com.nuvio.app.features.watching.sync.ProgressDeltaEvent
 import com.nuvio.app.features.watching.sync.ProgressSyncRecord
 
-/**
- * Stable storage/sync identity for a progress row.
- *
- * [WatchProgressEntry.videoId] identifies the playable video and is not unique
- * across metadata aliases. The server's progress key identifies the logical
- * row and must therefore be used for snapshot merges and delta deletes.
- */
-internal fun buildWatchProgressKey(
-    contentId: String,
-    seasonNumber: Int?,
-    episodeNumber: Int?,
-): String =
-    if (seasonNumber != null && episodeNumber != null) {
-        "${contentId}_s${seasonNumber}e${episodeNumber}"
-    } else {
-        contentId
-    }
-
 internal fun WatchProgressEntry.resolvedProgressKey(): String =
     progressKey
         ?.takeIf(String::isNotBlank)
