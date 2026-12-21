@@ -7,10 +7,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** Protects synchronous account resets and the launch of each refresh against each other. */
-interface TransitionLock {
-    fun <T> locked(action: () -> T): T
-}
+typealias TransitionLock = com.nuvio.app.core.sync.TransitionLock
 
 data class ProgressTransitionResult<S : Any>(
     val requestedSource: S,

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.library.sync
 
+import kotlinx.serialization.builtins.ListSerializer
 import com.nuvio.app.core.network.NuvioApi
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.core.sync.NuvioSyncApi
@@ -105,7 +106,7 @@ object SupabaseLibrarySyncAdapter : LibrarySyncAdapter {
         forEachMutationBatch(keys, libraryMutationBatchSize) { batch ->
             val params = buildJsonObject {
                 put("p_profile_id", profileId)
-                put("p_keys", json.encodeToJsonElement(batch))
+                put("p_keys", json.encodeToJsonElement(ListSerializer(LibrarySyncKeySerializer), batch))
                 putSyncOriginClientId()
             }
             SupabaseProvider.client.postgrest.rpc("sync_delete_library_items", params)

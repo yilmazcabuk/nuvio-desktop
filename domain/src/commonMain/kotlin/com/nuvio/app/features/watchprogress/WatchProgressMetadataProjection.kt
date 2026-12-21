@@ -1,21 +1,18 @@
 package com.nuvio.app.features.watchprogress
 
 import com.nuvio.app.features.details.MetaDetails
-import com.nuvio.app.features.tracking.WatchProgressSource
-import kotlinx.atomicfu.locks.SynchronizedObject
-import kotlinx.atomicfu.locks.synchronized
 
-internal data class WatchProgressMetadataKey(
+data class WatchProgressMetadataKey(
     val metaId: String,
     val metaType: String,
 )
 
-internal fun WatchProgressEntry.metadataKey(): WatchProgressMetadataKey = WatchProgressMetadataKey(
+fun WatchProgressEntry.metadataKey(): WatchProgressMetadataKey = WatchProgressMetadataKey(
     metaId = parentMetaId,
     metaType = parentMetaType.ifBlank { contentType },
 )
 
-internal fun enrichWatchProgressEntry(
+fun enrichWatchProgressEntry(
     current: WatchProgressEntry,
     meta: MetaDetails,
 ): WatchProgressEntry {
@@ -44,49 +41,8 @@ internal fun enrichWatchProgressEntry(
     )
 }
 
-internal fun WatchProgressEntry.needsRemoteMetadataEnrichment(): Boolean =
+fun WatchProgressEntry.needsRemoteMetadataEnrichment(): Boolean =
     title.isBlank() ||
         title.equals(parentMetaId, ignoreCase = true) ||
         poster.isNullOrBlank() ||
         background.isNullOrBlank()
-
-internal class ProviderProgressMetadataOverlay {
-    private val lock = SynchronizedObject()
-    private var source: WatchProgressSource? = null
-    private val metadataByKey = mutableMapOf<WatchProgressMetadataKey, MetaDetails>()
-
-    fun clear() {
-        synchronized(lock) {
-            source = null
-            metadataByKey.clear()
-        }
-    }
-
-    fun put(
-        source: WatchProgressSource,
-        key: WatchProgressMetadataKey,
-        metadata: MetaDetails,
-    ): Boolean = synchronized(lock) {
-        if (this.source != source) {
-            this.source = source
-            metadataByKey.clear()
-        }
-        val previous = metadataByKey.put(key, metadata)
-        previous != metadata
-    }
-
-    fun project(
-        source: WatchProgressSource,
-        entries: Collection<WatchProgressEntry>,
-    ): List<WatchProgressEntry> {
-        val metadata = synchronized(lock) {
-            if (this.source == source) metadataByKey.toMap() else emptyMap()
-        }
-        if (metadata.isEmpty()) return entries.toList()
-        return entries.map { entry ->
-            metadata[entry.metadataKey()]
-                ?.let { meta -> enrichWatchProgressEntry(current = entry, meta = meta) }
-                ?: entry
-        }
-    }
-}

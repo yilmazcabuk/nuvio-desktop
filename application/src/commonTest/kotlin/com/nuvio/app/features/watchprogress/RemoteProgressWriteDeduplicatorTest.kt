@@ -1,5 +1,6 @@
 package com.nuvio.app.features.watchprogress
 
+import com.nuvio.app.core.sync.TransitionTestLock
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -7,7 +8,7 @@ import kotlin.test.assertTrue
 class RemoteProgressWriteDeduplicatorTest {
     @Test
     fun `identical progress is suppressed inside dedupe window`() {
-        val deduplicator = RemoteProgressWriteDeduplicator(windowMs = 5_000L)
+        val deduplicator = RemoteProgressWriteDeduplicator(TransitionTestLock, windowMs = 5_000L)
         val entry = progressEntry(positionMs = 30_000L, updatedAtEpochMs = 1_000L)
 
         assertTrue(deduplicator.shouldSend(profileId = 1, entry = entry, nowEpochMs = 1_000L))
@@ -22,7 +23,7 @@ class RemoteProgressWriteDeduplicatorTest {
 
     @Test
     fun `changed progress is sent inside dedupe window`() {
-        val deduplicator = RemoteProgressWriteDeduplicator(windowMs = 5_000L)
+        val deduplicator = RemoteProgressWriteDeduplicator(TransitionTestLock, windowMs = 5_000L)
         val entry = progressEntry(positionMs = 30_000L, updatedAtEpochMs = 1_000L)
 
         assertTrue(deduplicator.shouldSend(profileId = 1, entry = entry, nowEpochMs = 1_000L))
@@ -37,7 +38,7 @@ class RemoteProgressWriteDeduplicatorTest {
 
     @Test
     fun `identical progress is sent after dedupe window`() {
-        val deduplicator = RemoteProgressWriteDeduplicator(windowMs = 5_000L)
+        val deduplicator = RemoteProgressWriteDeduplicator(TransitionTestLock, windowMs = 5_000L)
         val entry = progressEntry(positionMs = 30_000L, updatedAtEpochMs = 1_000L)
 
         assertTrue(deduplicator.shouldSend(profileId = 1, entry = entry, nowEpochMs = 1_000L))

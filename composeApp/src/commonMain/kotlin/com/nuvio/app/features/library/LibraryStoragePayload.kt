@@ -1,4 +1,7 @@
-@file:kotlinx.serialization.UseSerializers(com.nuvio.app.features.library.LibraryItemSerializer::class)
+@file:kotlinx.serialization.UseSerializers(
+    com.nuvio.app.features.library.LibraryItemSerializer::class,
+    com.nuvio.app.features.library.sync.LibrarySyncKeySerializer::class,
+)
 
 package com.nuvio.app.features.library
 

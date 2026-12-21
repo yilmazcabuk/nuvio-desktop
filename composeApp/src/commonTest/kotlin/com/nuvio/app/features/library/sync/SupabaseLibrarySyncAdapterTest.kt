@@ -1,5 +1,6 @@
 package com.nuvio.app.features.library.sync
 
+import com.nuvio.app.core.sync.LocalTransitionLock
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LibraryLocalState
 import com.nuvio.app.features.library.LibraryStoragePayloadCodec
@@ -93,7 +94,7 @@ class SupabaseLibrarySyncAdapterTest {
     }
 
     private fun loadedState(items: List<LibraryItem> = emptyList()): LibraryLocalState {
-        val state = LibraryLocalState()
+        val state = LibraryLocalState(LocalTransitionLock())
         val token = state.beginProfileLoad(profileId = 1).snapshot.token
         state.completeProfileLoad(token = token, activeProfileId = 1, items = items)
         return state

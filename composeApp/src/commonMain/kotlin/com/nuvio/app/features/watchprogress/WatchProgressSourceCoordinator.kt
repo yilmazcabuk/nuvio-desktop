@@ -1,5 +1,6 @@
 package com.nuvio.app.features.watchprogress
 
+import com.nuvio.app.core.sync.LocalTransitionLock
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
@@ -56,10 +57,7 @@ object WatchProgressSourceCoordinator {
     val uiState: StateFlow<WatchProgressSourceTransitionState> = _uiState.asStateFlow()
 
     private val runner = ProgressSourceTransitions<WatchProgressSource>(
-        lifecycle = object : TransitionLock {
-            private val lock = SynchronizedObject()
-            override fun <T> locked(action: () -> T): T = synchronized(lock) { action() }
-        },
+        lifecycle = LocalTransitionLock(),
         currentAppliedSource = { WatchProgressRepository.activeSourceState.value },
         invalidateCache = ContinueWatchingEnrichmentCache::invalidate,
         activateProgressSource = WatchProgressRepository::activateSource,

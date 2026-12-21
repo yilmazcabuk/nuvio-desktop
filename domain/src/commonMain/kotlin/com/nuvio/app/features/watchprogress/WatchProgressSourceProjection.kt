@@ -2,7 +2,7 @@ package com.nuvio.app.features.watchprogress
 
 import com.nuvio.app.features.tracking.WatchProgressSource
 
-internal fun projectWatchProgressSourceEntries(
+fun projectWatchProgressSourceEntries(
     source: WatchProgressSource,
     nuvioEntries: Collection<WatchProgressEntry>,
     providerEntries: Collection<WatchProgressEntry>,

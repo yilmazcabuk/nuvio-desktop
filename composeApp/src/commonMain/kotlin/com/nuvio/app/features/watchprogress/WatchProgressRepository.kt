@@ -1,5 +1,6 @@
 package com.nuvio.app.features.watchprogress
 
+import com.nuvio.app.core.sync.LocalTransitionLock
 import com.nuvio.app.features.watching.sync.HistoryPull
 import com.nuvio.app.features.watching.sync.pullHistory
 import co.touchlab.kermit.Logger
@@ -10,7 +11,6 @@ import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.AddonsUiState
 import com.nuvio.app.features.addons.enabledAddons
-import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.player.PlayerPlaybackSnapshot
 import com.nuvio.app.features.profiles.ProfilePreload
@@ -33,34 +33,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
-
-private const val WATCH_PROGRESS_METADATA_RESOLUTION_CONCURRENCY = 4
-private const val WATCH_PROGRESS_METADATA_RESOLUTION_LIMIT = 64
-private const val WATCH_PROGRESS_METADATA_FETCH_ATTEMPTS = 3
-private const val WATCH_PROGRESS_METADATA_ENRICHMENT_MAX_ATTEMPTS = 3
-private const val WATCH_PROGRESS_METADATA_RETRY_BASE_DELAY_MS = 750L
-private const val WATCH_PROGRESS_REMOTE_WRITE_DEDUP_WINDOW_MS = 5_000L
-
-private data class RemoteMetadataResolutionResult(
-    val key: WatchProgressMetadataKey,
-    val entries: List<WatchProgressEntry>,
-    val meta: MetaDetails?,
-)
 
 /**
  * Snapshot of the state a persist will write. It is kept in memory until the background
@@ -85,143 +67,6 @@ private data class MetadataProviderReadiness(
         get() = providers.isNotEmpty()
 }
 
-internal class MetadataResolutionRetryCoordinator {
-    private val lock = SynchronizedObject()
-    private var generation = 0L
-    private var activeGeneration: Long? = null
-    private var activeProviderFingerprint: String? = null
-    private var lastRequestedProviderFingerprint: String? = null
-    private var pendingProviderFingerprint: String? = null
-
-    fun reset() {
-        synchronized(lock) {
-            generation += 1L
-            activeGeneration = null
-            activeProviderFingerprint = null
-            lastRequestedProviderFingerprint = null
-            pendingProviderFingerprint = null
-        }
-    }
-
-    fun invalidateActiveResolution() {
-        synchronized(lock) {
-            generation += 1L
-            activeGeneration = null
-            activeProviderFingerprint = null
-            pendingProviderFingerprint = null
-        }
-    }
-
-    fun requestForProviders(providerFingerprint: String): Boolean =
-        synchronized(lock) {
-            if (activeGeneration != null) {
-                if (providerFingerprint != activeProviderFingerprint) {
-                    pendingProviderFingerprint = providerFingerprint
-                }
-                return@synchronized false
-            }
-            if (providerFingerprint == lastRequestedProviderFingerprint) {
-                return@synchronized false
-            }
-
-            lastRequestedProviderFingerprint = providerFingerprint
-            true
-        }
-
-    fun beginResolution(providerFingerprint: String?): Long =
-        synchronized(lock) {
-            generation += 1L
-            activeGeneration = generation
-            activeProviderFingerprint = providerFingerprint
-            pendingProviderFingerprint = null
-            if (providerFingerprint != null) {
-                lastRequestedProviderFingerprint = providerFingerprint
-            }
-            generation
-        }
-
-    fun providersObservedBeforeFetch(
-        resolutionGeneration: Long,
-        providerFingerprint: String,
-    ) {
-        synchronized(lock) {
-            if (activeGeneration != resolutionGeneration) return@synchronized
-            activeProviderFingerprint = providerFingerprint
-            lastRequestedProviderFingerprint = providerFingerprint
-            if (pendingProviderFingerprint == providerFingerprint) {
-                pendingProviderFingerprint = null
-            }
-        }
-    }
-
-    fun finishResolution(
-        resolutionGeneration: Long,
-        currentProviderFingerprint: String?,
-    ): Boolean = synchronized(lock) {
-        if (activeGeneration != resolutionGeneration) return@synchronized false
-
-        activeGeneration = null
-        val shouldRetry = currentProviderFingerprint != null &&
-            currentProviderFingerprint != activeProviderFingerprint &&
-            (pendingProviderFingerprint != null ||
-                currentProviderFingerprint != lastRequestedProviderFingerprint)
-        activeProviderFingerprint = null
-        pendingProviderFingerprint = null
-        if (shouldRetry) {
-            lastRequestedProviderFingerprint = currentProviderFingerprint
-        }
-        shouldRetry
-    }
-}
-
-private data class RemoteProgressWriteKey(
-    val profileId: Int,
-    val progressKey: String,
-)
-
-private data class RemoteProgressWrite(
-    val entry: WatchProgressEntry,
-    val sentAtEpochMs: Long,
-)
-
-internal class RemoteProgressWriteDeduplicator(
-    private val windowMs: Long = WATCH_PROGRESS_REMOTE_WRITE_DEDUP_WINDOW_MS,
-) {
-    private val lock = SynchronizedObject()
-    private val recentWrites = mutableMapOf<RemoteProgressWriteKey, RemoteProgressWrite>()
-
-    fun shouldSend(
-        profileId: Int,
-        entry: WatchProgressEntry,
-        nowEpochMs: Long,
-    ): Boolean = synchronized(lock) {
-        recentWrites.entries.removeAll { (_, write) ->
-            val elapsedMs = nowEpochMs - write.sentAtEpochMs
-            elapsedMs < 0L || elapsedMs >= windowMs
-        }
-        val key = RemoteProgressWriteKey(
-            profileId = profileId,
-            progressKey = entry.resolvedProgressKey(),
-        )
-        val normalizedEntry = entry.copy(lastUpdatedEpochMs = 0L)
-        val previous = recentWrites[key]
-        if (previous?.entry == normalizedEntry) {
-            return@synchronized false
-        }
-        recentWrites[key] = RemoteProgressWrite(
-            entry = normalizedEntry,
-            sentAtEpochMs = nowEpochMs,
-        )
-        true
-    }
-
-    fun clear() {
-        synchronized(lock) {
-            recentWrites.clear()
-        }
-    }
-}
-
 object WatchProgressRepository {
     private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val accountScopeLock = SynchronizedObject()
@@ -243,20 +88,23 @@ object WatchProgressRepository {
     private var entriesByProgressKey: MutableMap<String, WatchProgressEntry> = mutableMapOf()
     private var dirtyProgressKeys: MutableSet<String> = mutableSetOf()
     private var metadataResolutionJob: Job? = null
-    private val metadataResolutionRetryCoordinator = MetadataResolutionRetryCoordinator()
-    private val metadataEnrichmentLock = SynchronizedObject()
-    private val metadataEnrichmentAttempts = mutableMapOf<String, Int>()
+    private val metadataResolutionRetryCoordinator = MetadataResolutionRetryCoordinator(LocalTransitionLock())
+    private val enrichment = ResolveProgressMetadata(
+        lock = LocalTransitionLock(),
+        fetch = { key -> MetaDetailsRepository.fetch(key.metaType, key.metaId) },
+    )
+
     private val persistLock = SynchronizedObject()
     private var persistSequence = 0L
     private var persistedSequence = 0L
     private val pendingPersists = mutableMapOf<Int, PendingWatchProgressPayload>()
     private val payloadPreload = ProfilePreload<StoredWatchProgressPayload>()
-    private val providerMetadataOverlay = ProviderProgressMetadataOverlay()
+    private val providerMetadataOverlay = ProviderProgressMetadataOverlay(LocalTransitionLock())
     private val nuvioPullMutex = Mutex()
     private var lastSuccessfulPushEpochMs = 0L
     private var deltaCursorEventId = 0L
     private var deltaInitialized = false
-    private val remoteWriteDeduplicator = RemoteProgressWriteDeduplicator()
+    private val remoteWriteDeduplicator = RemoteProgressWriteDeduplicator(LocalTransitionLock())
     internal var syncAdapter: ProgressSyncAdapter = SupabaseProgressSyncAdapter
 
     init {
@@ -333,7 +181,7 @@ object WatchProgressRepository {
         updateActiveSource(WatchProgressSource.NUVIO_SYNC)
         providerMetadataOverlay.clear()
         clearLocalEntries()
-        clearMetadataEnrichmentAttempts()
+        enrichment.clear()
         lastSuccessfulPushEpochMs = 0L
         deltaCursorEventId = 0L
         deltaInitialized = false
@@ -355,7 +203,7 @@ object WatchProgressRepository {
         hasLoadedNuvioRemoteProgress = false
         providerMetadataOverlay.clear()
         clearLocalEntries()
-        clearMetadataEnrichmentAttempts()
+        enrichment.clear()
 
         val pending = synchronized(persistLock) { pendingPersists[profileId] }
         val storedPayload = if (pending == null) preloaded ?: readStoredPayload(profileId) else null
@@ -666,46 +514,11 @@ object WatchProgressRepository {
         metadataResolutionJob = null
     }
 
-    private fun isMetadataEnrichmentBackedOff(entry: WatchProgressEntry): Boolean =
-        synchronized(metadataEnrichmentLock) {
-            val attempts = metadataEnrichmentAttempts[entry.videoId] ?: 0
-            attempts >= WATCH_PROGRESS_METADATA_ENRICHMENT_MAX_ATTEMPTS
-        }
-
-    private fun recordMetadataEnrichmentFailure(entries: List<WatchProgressEntry>) {
-        synchronized(metadataEnrichmentLock) {
-            entries.forEach { entry ->
-                val attempts = (metadataEnrichmentAttempts[entry.videoId] ?: 0) + 1
-                metadataEnrichmentAttempts[entry.videoId] = attempts
-            }
-        }
-    }
-
-    private fun recordMetadataEnrichmentSuccess(entries: List<WatchProgressEntry>) {
-        synchronized(metadataEnrichmentLock) {
-            entries.forEach { entry -> metadataEnrichmentAttempts.remove(entry.videoId) }
-        }
-    }
-
-    private fun clearMetadataEnrichmentAttempts() {
-        synchronized(metadataEnrichmentLock) {
-            metadataEnrichmentAttempts.clear()
-        }
-    }
-
     private fun resolveRemoteMetadata() {
         val targetProfileId = currentProfileId
         val targetGeneration = profileGeneration
         val targetSource = activeSource
-        val missingMetadataEntries = currentEntries()
-            .filter(WatchProgressEntry::needsRemoteMetadataEnrichment)
-            .filterNot { entry -> isMetadataEnrichmentBackedOff(entry) }
-        val entriesToResolve = missingMetadataEntries.continueWatchingEntries(
-            limit = WATCH_PROGRESS_METADATA_RESOLUTION_LIMIT,
-        )
-        val needsResolution = entriesToResolve
-            .groupBy(WatchProgressEntry::metadataKey)
-
+        val needsResolution = enrichment.pending(currentEntries())
         if (needsResolution.isEmpty()) return
 
         val providersAtStart = AddonRepository.uiState.value.metadataProviderReadiness()
@@ -724,60 +537,16 @@ object WatchProgressRepository {
                         providerFingerprint = providerReadiness.fingerprint,
                     )
                 }
-                val semaphore = Semaphore(WATCH_PROGRESS_METADATA_RESOLUTION_CONCURRENCY)
-                val resolutionResults = Channel<RemoteMetadataResolutionResult>(Channel.UNLIMITED)
-                needsResolution.forEach { (key, entries) ->
-                    launch {
-                        val result = semaphore.withPermit {
-                            fetchRemoteMetadataGroup(key = key, entries = entries)
-                        }
-                        resolutionResults.send(result)
-                    }
-                }
-
-                var resolvedEntries = 0
-                repeat(needsResolution.size) {
-                    val result = resolutionResults.receive()
-                    ensureActive()
-                    if (!isActiveMetadataTarget(targetProfileId, targetGeneration, targetSource)) return@launch
-                    val meta = result.meta
-                    if (meta == null) {
-                        recordMetadataEnrichmentFailure(result.entries)
-                        return@repeat
-                    }
-                    recordMetadataEnrichmentSuccess(result.entries)
-
-                    val appliedEntries = if (targetSource.providerId == null) {
-                        var appliedLocalEntries = 0
-                        for (entry in result.entries) {
-                            val current = localEntry(entry.resolvedProgressKey()) ?: continue
-                            val enriched = enrichWatchProgressEntry(current = current, meta = meta)
-                            if (enriched == current) continue
-                            upsertLocalEntry(enriched)
-                            appliedLocalEntries += 1
-                        }
-                        appliedLocalEntries
-                    } else if (providerMetadataOverlay.put(targetSource, result.key, meta)) {
-                        result.entries.size
-                    } else {
-                        0
-                    }
-                    if (appliedEntries == 0) return@repeat
-
-                    resolvedEntries += appliedEntries
-
-                    if (isActiveMetadataTarget(targetProfileId, targetGeneration, targetSource)) {
-                        publish()
-                    }
-                }
-                resolutionResults.close()
-                if (
-                    targetSource.providerId == null &&
-                    resolvedEntries > 0 &&
-                    isActiveMetadataTarget(targetProfileId, targetGeneration, targetSource)
-                ) {
-                    persist()
-                }
+                enrichment.resolve(
+                    source = targetSource,
+                    needsResolution = needsResolution,
+                    isCurrent = { isActiveMetadataTarget(targetProfileId, targetGeneration, targetSource) },
+                    overlay = providerMetadataOverlay,
+                    localEntry = ::localEntry,
+                    upsertLocalEntry = ::upsertLocalEntry,
+                    publish = ::publish,
+                    persist = ::persist,
+                )
             } finally {
                 val currentReadiness = AddonRepository.uiState.value.metadataProviderReadiness()
                 val shouldRetry = metadataResolutionRetryCoordinator.finishResolution(
@@ -790,33 +559,6 @@ object WatchProgressRepository {
             }
         }
         metadataResolutionJob?.start()
-    }
-
-    private suspend fun fetchRemoteMetadataGroup(
-        key: WatchProgressMetadataKey,
-        entries: List<WatchProgressEntry>,
-    ): RemoteMetadataResolutionResult {
-        var meta: MetaDetails? = null
-        for (attempt in 1..WATCH_PROGRESS_METADATA_FETCH_ATTEMPTS) {
-            if (attempt > 1) {
-                val retryDelayMs = WATCH_PROGRESS_METADATA_RETRY_BASE_DELAY_MS *
-                    (1L shl (attempt - 2))
-                delay(retryDelayMs)
-            }
-            meta = try {
-                MetaDetailsRepository.fetch(key.metaType, key.metaId)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                null
-            }
-            if (meta != null) break
-        }
-        return RemoteMetadataResolutionResult(
-            key = key,
-            entries = entries,
-            meta = meta,
-        )
     }
 
     fun upsertPlaybackProgress(

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.core.sync.LocalTransitionLock
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
@@ -61,7 +62,7 @@ object LibraryRepository {
     private val _uiState = MutableStateFlow(LibraryUiState())
     val uiState: StateFlow<LibraryUiState> = _uiState.asStateFlow()
 
-    private val localState = LibraryLocalState()
+    private val localState = LibraryLocalState(LocalTransitionLock())
     private val loadLock = SynchronizedObject()
     private val nuvioSyncMutex = Mutex()
     private val persistenceLock = SynchronizedObject()

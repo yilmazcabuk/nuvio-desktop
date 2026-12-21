@@ -1,5 +1,6 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.core.sync.LocalTransitionLock
 import com.nuvio.app.features.library.sync.LibraryDeltaEvent
 import com.nuvio.app.features.library.sync.LibrarySyncKey
 import kotlin.test.Test
@@ -93,7 +94,7 @@ class LibraryDeltaStateTest {
         val stored = LibraryStoragePayloadCodec.decode(
             LibraryStoragePayloadCodec.encode(removed),
         )
-        val reloaded = LibraryLocalState()
+        val reloaded = LibraryLocalState(LocalTransitionLock())
         val token = reloaded.beginProfileLoad(profileId = 1).snapshot.token
         val snapshot = assertNotNull(
             reloaded.completeProfileLoad(
@@ -128,7 +129,7 @@ class LibraryDeltaStateTest {
 
     @Test
     fun `reloading a pending delete keeps the item removed`() {
-        val state = LibraryLocalState()
+        val state = LibraryLocalState(LocalTransitionLock())
         val token = state.beginProfileLoad(profileId = 1).snapshot.token
         val snapshot = assertNotNull(
             state.completeProfileLoad(
@@ -147,7 +148,7 @@ class LibraryDeltaStateTest {
     }
 
     private fun loadedState(items: List<LibraryItem>): LibraryLocalState {
-        val state = LibraryLocalState()
+        val state = LibraryLocalState(LocalTransitionLock())
         val token = state.beginProfileLoad(profileId = 1).snapshot.token
         state.completeProfileLoad(
             token = token,

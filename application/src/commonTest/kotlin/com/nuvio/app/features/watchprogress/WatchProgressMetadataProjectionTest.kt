@@ -1,5 +1,6 @@
 package com.nuvio.app.features.watchprogress
 
+import com.nuvio.app.core.sync.TransitionTestLock
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.tracking.WatchProgressSource
@@ -11,7 +12,7 @@ class WatchProgressMetadataProjectionTest {
     @Test
     fun `provider metadata enriches display fields without replacing progress ownership`() {
         val raw = entry(source = WatchProgressSourceSimklPlayback)
-        val overlay = ProviderProgressMetadataOverlay()
+        val overlay = ProviderProgressMetadataOverlay(TransitionTestLock)
         overlay.put(
             source = WatchProgressSource.SIMKL,
             key = raw.metadataKey(),
@@ -39,7 +40,7 @@ class WatchProgressMetadataProjectionTest {
     @Test
     fun `provider metadata never crosses source boundaries`() {
         val raw = entry(source = WatchProgressSourceSimklPlayback)
-        val overlay = ProviderProgressMetadataOverlay()
+        val overlay = ProviderProgressMetadataOverlay(TransitionTestLock)
         overlay.put(
             source = WatchProgressSource.SIMKL,
             key = raw.metadataKey(),

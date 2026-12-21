@@ -6,16 +6,15 @@ import com.nuvio.app.features.library.domain.reconcileLibrarySnapshot
 import com.nuvio.app.features.library.sync.LibraryDeltaEvent
 import com.nuvio.app.features.library.sync.LibrarySyncKey
 import com.nuvio.app.features.library.sync.toLibrarySyncKey
-import kotlinx.atomicfu.locks.SynchronizedObject
-import kotlinx.atomicfu.locks.synchronized
+import com.nuvio.app.core.sync.TransitionLock
 import kotlinx.coroutines.Job
 
-internal data class LibraryProfileToken(
+data class LibraryProfileToken(
     val profileId: Int,
     val generation: Long,
 )
 
-internal data class LibraryLocalSnapshot(
+data class LibraryLocalSnapshot(
     val token: LibraryProfileToken,
     val revision: Long,
     val contentRevision: Long,
@@ -31,27 +30,27 @@ internal data class LibraryLocalSnapshot(
         get() = pendingUpsertKeys.isNotEmpty() || pendingDeleteKeys.isNotEmpty()
 }
 
-internal data class LibraryStateTransition(
+data class LibraryStateTransition(
     val snapshot: LibraryLocalSnapshot,
     val detachedPushJob: Job?,
 )
 
-internal data class LibraryLocalMutation(
+data class LibraryLocalMutation(
     val snapshot: LibraryLocalSnapshot,
     val affectedCount: Int,
 )
 
-internal data class LibraryLocalToggleResult(
+data class LibraryLocalToggleResult(
     val snapshot: LibraryLocalSnapshot,
     val isSaved: Boolean,
 )
 
-internal data class LibraryServerItemsApplyResult(
+data class LibraryServerItemsApplyResult(
     val snapshot: LibraryLocalSnapshot,
     val preservedLocalItems: Boolean,
 )
 
-internal data class LibraryPushJobInstallResult(
+data class LibraryPushJobInstallResult(
     val installed: Boolean,
     val detachedPushJob: Job?,
 )
@@ -62,8 +61,7 @@ internal data class LibraryPushJobInstallResult(
  * Callers only receive copied item lists, so sorting or serializing a snapshot never traverses
  * the live mutable map while another thread replaces or edits it.
  */
-internal class LibraryLocalState {
-    private val lock = SynchronizedObject()
+class LibraryLocalState(private val lock: TransitionLock) {
 
     private var hasLoaded = false
     private var currentProfileId = 1
@@ -78,11 +76,11 @@ internal class LibraryLocalState {
     private var pendingDeleteKeysByKey: MutableMap<String, LibrarySyncKey> = mutableMapOf()
     private var pushJob: Job? = null
 
-    fun snapshot(): LibraryLocalSnapshot = synchronized(lock) {
+    fun snapshot(): LibraryLocalSnapshot = lock.locked {
         snapshotLocked()
     }
 
-    fun currentTokenIfLoaded(profileId: Int): LibraryProfileToken? = synchronized(lock) {
+    fun currentTokenIfLoaded(profileId: Int): LibraryProfileToken? = lock.locked {
         if (!hasLoaded || currentProfileId != profileId) {
             null
         } else {
@@ -90,19 +88,19 @@ internal class LibraryLocalState {
         }
     }
 
-    fun isCurrent(token: LibraryProfileToken): Boolean = synchronized(lock) {
+    fun isCurrent(token: LibraryProfileToken): Boolean = lock.locked {
         isCurrentLocked(token)
     }
 
-    fun isCurrent(snapshot: LibraryLocalSnapshot): Boolean = synchronized(lock) {
+    fun isCurrent(snapshot: LibraryLocalSnapshot): Boolean = lock.locked {
         isCurrentLocked(snapshot)
     }
 
-    fun isContentCurrent(snapshot: LibraryLocalSnapshot): Boolean = synchronized(lock) {
+    fun isContentCurrent(snapshot: LibraryLocalSnapshot): Boolean = lock.locked {
         isContentCurrentLocked(snapshot)
     }
 
-    fun runIfCurrent(snapshot: LibraryLocalSnapshot, block: () -> Unit): Boolean = synchronized(lock) {
+    fun runIfCurrent(snapshot: LibraryLocalSnapshot, block: () -> Unit): Boolean = lock.locked {
         if (!isCurrentLocked(snapshot)) {
             false
         } else {
@@ -111,7 +109,7 @@ internal class LibraryLocalState {
         }
     }
 
-    fun runIfContentCurrent(snapshot: LibraryLocalSnapshot, block: () -> Unit): Boolean = synchronized(lock) {
+    fun runIfContentCurrent(snapshot: LibraryLocalSnapshot, block: () -> Unit): Boolean = lock.locked {
         if (!isContentCurrentLocked(snapshot)) {
             false
         } else {
@@ -120,7 +118,7 @@ internal class LibraryLocalState {
         }
     }
 
-    fun runIfTokenCurrent(token: LibraryProfileToken, block: () -> Unit): Boolean = synchronized(lock) {
+    fun runIfTokenCurrent(token: LibraryProfileToken, block: () -> Unit): Boolean = lock.locked {
         if (!isCurrentLocked(token)) {
             false
         } else {
@@ -129,7 +127,7 @@ internal class LibraryLocalState {
         }
     }
 
-    fun beginProfileLoad(profileId: Int): LibraryStateTransition = synchronized(lock) {
+    fun beginProfileLoad(profileId: Int): LibraryStateTransition = lock.locked {
         val detachedPushJob = pushJob
         pushJob = null
         currentProfileId = profileId
@@ -157,9 +155,9 @@ internal class LibraryLocalState {
         deltaInitialized: Boolean = false,
         pendingUpsertKeys: Collection<LibrarySyncKey> = emptyList(),
         pendingDeleteKeys: Collection<LibrarySyncKey> = emptyList(),
-    ): LibraryLocalSnapshot? = synchronized(lock) {
+    ): LibraryLocalSnapshot? = lock.locked {
         if (activeProfileId != token.profileId || !isCurrentLocked(token)) {
-            return@synchronized null
+            return@locked null
         }
         itemsById = items.associateByTo(mutableMapOf()) { libraryItemKey(it.id, it.type) }
         this.deltaCursorEventId = deltaCursorEventId.coerceAtLeast(0L)
@@ -178,7 +176,7 @@ internal class LibraryLocalState {
         snapshotLocked()
     }
 
-    fun reset(): LibraryStateTransition = synchronized(lock) {
+    fun reset(): LibraryStateTransition = lock.locked {
         val detachedPushJob = pushJob
         pushJob = null
         currentProfileId = 1
@@ -198,8 +196,8 @@ internal class LibraryLocalState {
         )
     }
 
-    fun markPullStarted(token: LibraryProfileToken): LibraryLocalSnapshot? = synchronized(lock) {
-        if (!isCurrentLocked(token)) return@synchronized null
+    fun markPullStarted(token: LibraryProfileToken): LibraryLocalSnapshot? = lock.locked {
+        if (!isCurrentLocked(token)) return@locked null
         snapshotLocked()
     }
 
@@ -207,8 +205,8 @@ internal class LibraryLocalState {
         pullSnapshot: LibraryLocalSnapshot,
         serverItems: Collection<LibraryItem>,
         cursorEventId: Long = 0L,
-    ): LibraryServerItemsApplyResult? = synchronized(lock) {
-        if (!isCurrentLocked(pullSnapshot.token)) return@synchronized null
+    ): LibraryServerItemsApplyResult? = lock.locked {
+        if (!isCurrentLocked(pullSnapshot.token)) return@locked null
 
         val reconciliation = reconcileLibrarySnapshot(
             serverItems = serverItems,
@@ -234,8 +232,8 @@ internal class LibraryLocalState {
     fun applyDeltaEvents(
         token: LibraryProfileToken,
         events: Collection<LibraryDeltaEvent>,
-    ): LibraryLocalSnapshot? = synchronized(lock) {
-        if (!isCurrentLocked(token)) return@synchronized null
+    ): LibraryLocalSnapshot? = lock.locked {
+        if (!isCurrentLocked(token)) return@locked null
 
         val reconciliation = reconcileLibraryDelta(
             events = events,
@@ -254,7 +252,7 @@ internal class LibraryLocalState {
         snapshotLocked()
     }
 
-    fun upsert(item: LibraryItem): LibraryLocalSnapshot = synchronized(lock) {
+    fun upsert(item: LibraryItem): LibraryLocalSnapshot = lock.locked {
         val key = libraryItemKey(item.id, item.type)
         itemsById[key] = item
         pendingUpsertKeysByKey[key] = item.toLibrarySyncKey()
@@ -264,7 +262,7 @@ internal class LibraryLocalState {
         snapshotLocked()
     }
 
-    fun toggle(item: LibraryItem): LibraryLocalToggleResult = synchronized(lock) {
+    fun toggle(item: LibraryItem): LibraryLocalToggleResult = lock.locked {
         val key = libraryItemKey(item.id, item.type)
         val removedItem = itemsById.remove(key)
         val isSaved = if (removedItem != null) {
@@ -285,7 +283,7 @@ internal class LibraryLocalState {
         )
     }
 
-    fun removeById(id: String): LibraryLocalMutation = synchronized(lock) {
+    fun removeById(id: String): LibraryLocalMutation = lock.locked {
         val removedEntries = itemsById
             .filterValues { item -> item.id == id }
         removedEntries.forEach { (key, item) ->
@@ -304,7 +302,7 @@ internal class LibraryLocalState {
         )
     }
 
-    fun remove(id: String, type: String): LibraryLocalMutation = synchronized(lock) {
+    fun remove(id: String, type: String): LibraryLocalMutation = lock.locked {
         val key = libraryItemKey(id, type)
         val removedItem = itemsById.remove(key)
         val affectedCount = if (removedItem != null) 1 else 0
@@ -320,26 +318,26 @@ internal class LibraryLocalState {
         )
     }
 
-    fun contains(id: String, type: String): Boolean = synchronized(lock) {
+    fun contains(id: String, type: String): Boolean = lock.locked {
         itemsById.containsKey(libraryItemKey(id, type))
     }
 
-    fun keys(): Set<String> = synchronized(lock) {
+    fun keys(): Set<String> = lock.locked {
         itemsById.keys.toSet()
     }
 
-    fun containsId(id: String): Boolean = synchronized(lock) {
+    fun containsId(id: String): Boolean = lock.locked {
         itemsById.values.any { it.id == id }
     }
 
-    fun findById(id: String): LibraryItem? = synchronized(lock) {
+    fun findById(id: String): LibraryItem? = lock.locked {
         itemsById.values.firstOrNull { it.id == id }
     }
 
     fun installPushJob(
         snapshot: LibraryLocalSnapshot,
         job: Job,
-    ): LibraryPushJobInstallResult = synchronized(lock) {
+    ): LibraryPushJobInstallResult = lock.locked {
         if (!isCurrentLocked(snapshot)) {
             LibraryPushJobInstallResult(installed = false, detachedPushJob = null)
         } else {
@@ -350,12 +348,12 @@ internal class LibraryLocalState {
     }
 
     fun clearPushJob(job: Job) {
-        synchronized(lock) {
+        lock.locked {
             if (pushJob === job) pushJob = null
         }
     }
 
-    fun markPushCompleted(snapshot: LibraryLocalSnapshot): LibraryLocalSnapshot? = synchronized(lock) {
+    fun markPushCompleted(snapshot: LibraryLocalSnapshot): LibraryLocalSnapshot? = lock.locked {
         if (!isCurrentLocked(snapshot)) {
             null
         } else {
