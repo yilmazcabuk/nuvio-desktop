@@ -7,15 +7,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
-const val MAX_PROFILES = 6
-
-enum class ProfileCreationResult {
-    Created,
-    Failed,
-    LimitReached,
-    SignInRequired,
-}
-
 @Serializable
 data class NuvioProfile(
     val id: String = "",
@@ -126,3 +117,29 @@ fun String.isValidAvatarUrl(): Boolean {
 fun profileAvatarImageUrl(profile: NuvioProfile, avatar: AvatarCatalogItem?): String? =
     normalizedAvatarUrl(profile.avatarUrl)
         ?: avatar?.let(::avatarImageUrl)
+
+internal fun NuvioProfile.toSlot() = ProfileSlot(
+    index = profileIndex,
+    fields = ProfileFields(
+        name = name,
+        avatarColorHex = avatarColorHex,
+        avatarId = avatarId,
+        avatarUrl = avatarUrl,
+        profileBackgroundId = profileBackgroundId,
+        profileBackgroundUrl = profileBackgroundUrl,
+        usesPrimaryAddons = usesPrimaryAddons,
+    ),
+    usesPrimaryPlugins = usesPrimaryPlugins,
+)
+
+internal fun ProfileSlot.toPayload() = ProfilePushPayload(
+    profileIndex = index,
+    name = fields.name,
+    avatarColorHex = fields.avatarColorHex,
+    usesPrimaryAddons = fields.usesPrimaryAddons,
+    usesPrimaryPlugins = usesPrimaryPlugins,
+    avatarId = fields.avatarId,
+    avatarUrl = fields.avatarUrl,
+    profileBackgroundId = fields.profileBackgroundId,
+    profileBackgroundUrl = fields.profileBackgroundUrl,
+)

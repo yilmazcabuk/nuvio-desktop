@@ -40,6 +40,8 @@ import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
+import com.nuvio.app.features.profiles.application.EditProfiles
+import com.nuvio.app.features.profiles.application.ProfileDirectory
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
 import kotlinx.coroutines.CancellationException
@@ -82,7 +84,6 @@ object ProfileRepository {
     private val nuvioApi = NuvioProfileApi()
     private val usesNuvioApi: Boolean get() = ServerConfigurationRepository.active.value.isNuvioApi
     private val profileSwitchMutex = Mutex()
-    private val profileCreationMutex = Mutex()
     private fun localizedString(resource: StringResource): String = runBlocking { getString(resource) }
 
     private val _state = MutableStateFlow(ProfileState())
@@ -265,53 +266,25 @@ object ProfileRepository {
         return true
     }
 
+    private val editor = EditProfiles(
+        account = { AuthRepository.state.value },
+        directory = object : ProfileDirectory {
+            override fun current() = _state.value.profiles.map(NuvioProfile::toSlot)
+            override suspend fun refresh() = pullProfiles()?.map(NuvioProfile::toSlot)
+            override suspend fun save(profiles: List<ProfileSlot>, changedIndex: Int) =
+                pushProfiles(profiles.map(ProfileSlot::toPayload), changedIndex)
+        },
+    )
+
     suspend fun createProfile(
         name: String,
         avatarColorHex: String,
         avatarId: String? = null,
         avatarUrl: String? = null,
         usesPrimaryAddons: Boolean = false,
-    ): ProfileCreationResult = profileCreationMutex.withLock {
-        val authState = AuthRepository.state.value as? AuthState.Authenticated
-            ?: return@withLock ProfileCreationResult.SignInRequired
-        val existing = if (authState.isAnonymous) {
-            _state.value.profiles
-        } else {
-            pullProfiles()
-        }
-        if (AuthRepository.state.value != authState) return@withLock ProfileCreationResult.SignInRequired
-        if (existing == null) return@withLock ProfileCreationResult.Failed
-        val occupiedIndexes = existing.map { it.profileIndex }.toSet()
-        val nextIndex = (1..MAX_PROFILES).firstOrNull { it !in occupiedIndexes }
-            ?: return@withLock ProfileCreationResult.LimitReached
-
-        val allPayloads = existing.map { profile ->
-            ProfilePushPayload(
-                profileIndex = profile.profileIndex,
-                name = profile.name,
-                avatarColorHex = profile.avatarColorHex,
-                usesPrimaryAddons = profile.usesPrimaryAddons,
-                usesPrimaryPlugins = profile.usesPrimaryPlugins,
-                avatarId = profile.avatarId,
-                avatarUrl = profile.avatarUrl,
-                profileBackgroundId = profile.profileBackgroundId,
-                profileBackgroundUrl = profile.profileBackgroundUrl,
-            )
-        } + ProfilePushPayload(
-            profileIndex = nextIndex,
-            name = name,
-            avatarColorHex = avatarColorHex,
-            usesPrimaryAddons = usesPrimaryAddons,
-            avatarId = avatarId,
-            avatarUrl = avatarUrl,
-        )
-
-        when {
-            pushProfiles(allPayloads, nextIndex) -> ProfileCreationResult.Created
-            AuthRepository.state.value != authState -> ProfileCreationResult.SignInRequired
-            else -> ProfileCreationResult.Failed
-        }
-    }
+    ): ProfileCreationResult = editor.create(
+        ProfileFields(name, avatarColorHex, avatarId, avatarUrl, usesPrimaryAddons = usesPrimaryAddons),
+    )
 
     suspend fun updateProfile(
         profileIndex: Int,
@@ -323,35 +296,18 @@ object ProfileRepository {
         profileBackgroundUrl: String? = null,
         usesPrimaryAddons: Boolean = false,
     ) {
-        val allPayloads = _state.value.profiles.map { profile ->
-            if (profile.profileIndex == profileIndex) {
-                ProfilePushPayload(
-                    profileIndex = profileIndex,
-                    name = name,
-                    avatarColorHex = avatarColorHex,
-                    usesPrimaryAddons = usesPrimaryAddons,
-                    usesPrimaryPlugins = profile.usesPrimaryPlugins,
-                    avatarId = avatarId,
-                    avatarUrl = avatarUrl,
-                    profileBackgroundId = profileBackgroundId,
-                    profileBackgroundUrl = profileBackgroundUrl,
-                )
-            } else {
-                ProfilePushPayload(
-                    profileIndex = profile.profileIndex,
-                    name = profile.name,
-                    avatarColorHex = profile.avatarColorHex,
-                    usesPrimaryAddons = profile.usesPrimaryAddons,
-                    usesPrimaryPlugins = profile.usesPrimaryPlugins,
-                    avatarId = profile.avatarId,
-                    avatarUrl = profile.avatarUrl,
-                    profileBackgroundId = profile.profileBackgroundId,
-                    profileBackgroundUrl = profile.profileBackgroundUrl,
-                )
-            }
-        }
-
-        pushProfiles(allPayloads, profileIndex)
+        editor.update(
+            profileIndex,
+            ProfileFields(
+                name = name,
+                avatarColorHex = avatarColorHex,
+                avatarId = avatarId,
+                avatarUrl = avatarUrl,
+                profileBackgroundId = profileBackgroundId,
+                profileBackgroundUrl = profileBackgroundUrl,
+                usesPrimaryAddons = usesPrimaryAddons,
+            ),
+        )
     }
 
     suspend fun deleteProfile(profileIndex: Int) {

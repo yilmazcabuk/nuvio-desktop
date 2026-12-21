@@ -21,6 +21,7 @@ import com.nuvio.app.core.ui.ProfileMeshBackground
 import com.nuvio.app.features.membership.MemberAccessRepository
 import com.nuvio.app.features.membership.ProfileBackgroundRepository
 import com.nuvio.app.features.membership.ProfileBackgroundSelection
+import com.nuvio.app.features.membership.hasPublicBackgroundCatalog
 import com.nuvio.app.features.membership.resolveProfileBackground
 
 @Composable
@@ -42,9 +43,9 @@ fun ProfileBackgroundBackdrop(
         profile?.profileBackgroundId,
         profile?.profileBackgroundUrl,
         memberAccess.entitlements,
-        server.isNuvioApi,
+        server.hasPublicBackgroundCatalog,
     ) {
-        profile?.let { resolveProfileBackground(it, memberAccess.entitlements, publicCatalog = server.isNuvioApi) }
+        profile?.let { resolveProfileBackground(it, memberAccess.entitlements, server.hasPublicBackgroundCatalog) }
     }
 
     BoxWithConstraints(modifier = modifier) {

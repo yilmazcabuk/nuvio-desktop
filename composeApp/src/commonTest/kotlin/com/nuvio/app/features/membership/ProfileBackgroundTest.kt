@@ -7,6 +7,15 @@ import kotlin.test.assertNull
 
 class ProfileBackgroundTest {
     @Test
+    fun publicCatalogAllowsBackgroundsWithoutAMembership() {
+        val profile = NuvioProfile(profileBackgroundId = " aurora ", profileBackgroundUrl = " ")
+        assertEquals(
+            ProfileBackgroundSelection.Catalog("aurora"),
+            resolveProfileBackground(profile, CosmeticEntitlements.None, publicCatalog = true),
+        )
+    }
+
+    @Test
     fun backgroundDoesNotRenderWithoutEntitlement() {
         val profile = NuvioProfile(profileBackgroundId = "aurora")
 

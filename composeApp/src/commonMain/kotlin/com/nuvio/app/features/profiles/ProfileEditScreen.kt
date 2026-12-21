@@ -51,7 +51,8 @@ import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.core.ui.themePalette
-import com.nuvio.app.features.membership.CosmeticEntitlement
+import com.nuvio.app.features.membership.canUseProfileBackgrounds
+import com.nuvio.app.features.membership.hasPublicBackgroundCatalog
 import com.nuvio.app.features.membership.MemberAccessRepository
 import com.nuvio.app.features.membership.ProfileBackgroundRepository
 import kotlinx.coroutines.launch
@@ -94,7 +95,7 @@ fun ProfileEditScreen(
     val backgroundCatalog by ProfileBackgroundRepository.catalog.collectAsStateWithLifecycle()
     val server by ServerConfigurationRepository.active.collectAsStateWithLifecycle()
     val canChooseBackground = !isNew &&
-        (server.isNuvioApi || memberAccess.entitlements.includes(CosmeticEntitlement.PROFILE_BACKGROUNDS))
+        memberAccess.entitlements.canUseProfileBackgrounds(server.hasPublicBackgroundCatalog)
 
     val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
