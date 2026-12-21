@@ -1,4 +1,7 @@
-@file:kotlinx.serialization.UseSerializers(com.nuvio.app.features.streams.StreamSubtitleSerializer::class)
+@file:kotlinx.serialization.UseSerializers(
+    com.nuvio.app.features.streams.StreamSubtitleSerializer::class,
+    com.nuvio.app.features.downloads.DownloadTorrentSourceSerializer::class,
+)
 
 package com.nuvio.app.features.downloads
 
@@ -16,18 +19,18 @@ import org.jetbrains.compose.resources.getString
 
 @Serializable
 data class DownloadItem(
-    val id: String,
+    override val id: String,
     val contentType: String,
-    val parentMetaId: String,
+    override val parentMetaId: String,
     val parentMetaType: String,
-    val videoId: String,
-    val title: String,
+    override val videoId: String,
+    override val title: String,
     val logo: String? = null,
     val poster: String? = null,
     val background: String? = null,
-    val seasonNumber: Int? = null,
-    val episodeNumber: Int? = null,
-    val episodeTitle: String? = null,
+    override val seasonNumber: Int? = null,
+    override val episodeNumber: Int? = null,
+    override val episodeTitle: String? = null,
     val episodeThumbnail: String? = null,
     val streamTitle: String,
     val streamSubtitle: String? = null,
@@ -39,34 +42,17 @@ data class DownloadItem(
     val torrentSource: DownloadTorrentSource? = null,
     val subtitleRequests: List<SubtitleAddonRequest> = emptyList(),
     val sourceSubtitles: List<StreamSubtitle> = emptyList(),
-    val localFileUri: String? = null,
+    override val localFileUri: String? = null,
     val fileName: String,
-    val status: DownloadStatus,
-    val downloadedBytes: Long = 0L,
-    val totalBytes: Long? = null,
+    override val status: DownloadStatus,
+    override val downloadedBytes: Long = 0L,
+    override val totalBytes: Long? = null,
     val errorMessage: String? = null,
     val createdAtEpochMs: Long,
-    val updatedAtEpochMs: Long,
-) {
-    val isEpisode: Boolean
-        get() = seasonNumber != null && episodeNumber != null
-
-    val isPlayable: Boolean
-        get() = status == DownloadStatus.Completed && !localFileUri.isNullOrBlank()
-
+    override val updatedAtEpochMs: Long,
+) : DownloadEntry {
     val displaySubtitle: String
         get() = episodeTitle.orEmpty()
-
-    val progressFraction: Float
-        get() {
-            val total = totalBytes?.takeIf { it > 0L } ?: return 0f
-            return (downloadedBytes.toDouble() / total.toDouble())
-                .toFloat()
-                .coerceIn(0f, 1f)
-        }
-
-    val logicalContentKey: String
-        get() = downloadContentKey(parentMetaId, seasonNumber, episodeNumber)
 
     internal val transfer: DownloadTransfer
         get() = DownloadTransfer(status, downloadedBytes, totalBytes, localFileUri, errorMessage, updatedAtEpochMs)
@@ -91,38 +77,12 @@ data class DownloadsUiState(
         get() = items.filter { it.status == DownloadStatus.Completed }
 }
 
-@Serializable
-data class DownloadTorrentSource(
-    val infoHash: String,
-    val fileIdx: Int? = null,
-    val filename: String? = null,
-    val trackers: List<String> = emptyList(),
-)
-
-enum class DownloadEnqueueResult {
-    Started,
-    Replaced,
-    MissingUrl,
-    UnsupportedFormat,
-    P2pDisabled;
-
-    fun toastMessage(): String = runBlocking {
-        when (this@DownloadEnqueueResult) {
-            Started -> getString(Res.string.downloads_enqueue_started)
-            Replaced -> getString(Res.string.downloads_enqueue_replaced)
-            MissingUrl -> getString(Res.string.downloads_enqueue_missing_url)
-            UnsupportedFormat -> getString(Res.string.downloads_enqueue_unsupported_format)
-            P2pDisabled -> getString(Res.string.downloads_enqueue_p2p_disabled)
-        }
+fun DownloadEnqueueResult.toastMessage(): String = runBlocking {
+    when (this@toastMessage) {
+        DownloadEnqueueResult.Started -> getString(Res.string.downloads_enqueue_started)
+        DownloadEnqueueResult.Replaced -> getString(Res.string.downloads_enqueue_replaced)
+        DownloadEnqueueResult.MissingUrl -> getString(Res.string.downloads_enqueue_missing_url)
+        DownloadEnqueueResult.UnsupportedFormat -> getString(Res.string.downloads_enqueue_unsupported_format)
+        DownloadEnqueueResult.P2pDisabled -> getString(Res.string.downloads_enqueue_p2p_disabled)
     }
 }
-
-internal fun List<DownloadItem>.sortedForSeriesDownloads(): List<DownloadItem> =
-    sortedWith(downloadSeriesEpisodeComparator)
-
-internal val downloadSeriesEpisodeComparator: Comparator<DownloadItem> =
-    compareBy<DownloadItem> { it.seasonNumber ?: Int.MAX_VALUE }
-        .thenBy { it.episodeNumber ?: Int.MAX_VALUE }
-        .thenBy { it.episodeTitle?.trim().orEmpty().lowercase() }
-        .thenBy { it.title.trim().lowercase() }
-        .thenBy { it.id }

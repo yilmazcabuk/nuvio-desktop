@@ -1,7 +1,6 @@
 package com.nuvio.app.features.downloads
 
 import com.nuvio.app.features.p2p.P2pSettingsRepository
-import com.nuvio.app.features.p2p.buildP2pMagnetUri
 import com.nuvio.app.features.player.SubtitleRequestExtras
 import com.nuvio.app.features.player.addonSubtitleRequests
 import com.nuvio.app.features.streams.StreamItem
@@ -68,11 +67,7 @@ object DownloadsRepository {
 
     fun findPlayableDownloadByVideoId(videoId: String?): DownloadItem? {
         ensureLoaded()
-        val normalizedVideoId = videoId?.trim().orEmpty()
-        if (normalizedVideoId.isBlank()) return null
-        return _uiState.value.items.firstOrNull { item ->
-            item.videoId == normalizedVideoId && item.hasPlayableLocalFile()
-        }
+        return _uiState.value.items.playableDownload(videoId) { it.hasPlayableLocalFile() }
     }
 
     fun findPlayableDownload(
@@ -82,25 +77,8 @@ object DownloadsRepository {
         videoId: String? = null,
     ): DownloadItem? {
         ensureLoaded()
-        val items = _uiState.value.items
-        val normalizedParentMetaId = parentMetaId.trim()
-
-        findPlayableDownloadByVideoId(videoId)?.let { return it }
-
-        return if (seasonNumber != null && episodeNumber != null) {
-            items.firstOrNull { item ->
-                item.parentMetaId == normalizedParentMetaId &&
-                    item.seasonNumber == seasonNumber &&
-                    item.episodeNumber == episodeNumber &&
-                    item.hasPlayableLocalFile()
-            }
-        } else {
-            items.firstOrNull { item ->
-                item.parentMetaId == normalizedParentMetaId &&
-                    item.seasonNumber == null &&
-                    item.episodeNumber == null &&
-                    item.hasPlayableLocalFile()
-            }
+        return _uiState.value.items.playableDownload(videoId, parentMetaId, seasonNumber, episodeNumber) {
+            it.hasPlayableLocalFile()
         }
     }
 
@@ -145,35 +123,15 @@ object DownloadsRepository {
     ): DownloadEnqueueResult {
         ensureLoaded()
 
-        val directUrl = stream.playableDirectUrl
-            ?.trim()
-            ?.takeIf { it.isNotBlank() }
-        val torrentSource = if (directUrl == null) {
-            val infoHash = stream.p2pInfoHash ?: return DownloadEnqueueResult.MissingUrl
-            if (!P2pSettingsRepository.isVisible) {
-                return DownloadEnqueueResult.UnsupportedFormat
-            }
+        val source = when (val plan = stream.planDownload(P2pSettingsRepository.isVisible) {
             P2pSettingsRepository.ensureLoaded()
-            if (!P2pSettingsRepository.uiState.value.p2pEnabled) {
-                return DownloadEnqueueResult.P2pDisabled
-            }
-            DownloadTorrentSource(
-                infoHash = infoHash,
-                fileIdx = stream.p2pFileIdx,
-                filename = stream.behaviorHints.filename,
-                trackers = stream.p2pTrackers,
-            )
-        } else {
-            null
+            P2pSettingsRepository.uiState.value.p2pEnabled
+        }) {
+            is DownloadPlan.Source -> plan
+            is DownloadPlan.Rejected -> return plan.reason
         }
-        val sourceUrl = directUrl
-            ?: torrentSource?.let { buildP2pMagnetUri(it.infoHash, it.trackers) }
-            ?: return DownloadEnqueueResult.MissingUrl
-
-        // A ClearKey file would be stored encrypted, with no keys to play it back.
-        if ((torrentSource == null && !sourceUrl.isSupportedDownloadUrl()) || stream.behaviorHints.clearKeys != null) {
-            return DownloadEnqueueResult.UnsupportedFormat
-        }
+        val sourceUrl = source.url
+        val torrentSource = source.torrent
 
         val now = DownloadsClock.nowEpochMs()
         val logicalKey = downloadContentKey(
@@ -182,77 +140,69 @@ object DownloadsRepository {
             episodeNumber = episodeNumber,
         )
 
-        var replacedExisting = false
-        val currentItems = _uiState.value.items.toMutableList()
-        val existing = currentItems.firstOrNull { it.logicalContentKey == logicalKey }
-        if (existing != null) {
-            replacedExisting = true
-            transfers.cancel(existing.id)
-            DownloadsPlatformDownloader.removeFile(playableLocalFileUri(existing) ?: existing.localFileUri)
-            DownloadsPlatformDownloader.removePartialFile(existing.fileName)
-            currentItems.removeAll { it.id == existing.id }
-        }
+        return enqueueDownload(
+            items = _uiState.value.items,
+            logicalKey = logicalKey,
+            cancel = transfers::cancel,
+            removeFiles = { existing ->
+                DownloadsPlatformDownloader.removeFile(playableLocalFileUri(existing) ?: existing.localFileUri)
+                DownloadsPlatformDownloader.removePartialFile(existing.fileName)
+            },
+            create = {
+                val downloadId = nextDownloadId(now)
+                val fileName = downloadFileName(
+                    title = title,
+                    seasonNumber = seasonNumber,
+                    episodeNumber = episodeNumber,
+                    episodeTitle = episodeTitle,
+                    fallbackTitle = stream.streamLabel,
+                    sourceUrl = sourceUrl,
+                    sourceFileName = stream.behaviorHints.filename,
+                    downloadId = downloadId,
+                )
 
-        val downloadId = nextDownloadId(now)
-        val fileName = downloadFileName(
-            title = title,
-            seasonNumber = seasonNumber,
-            episodeNumber = episodeNumber,
-            episodeTitle = episodeTitle,
-            fallbackTitle = stream.streamLabel,
-            sourceUrl = sourceUrl,
-            sourceFileName = stream.behaviorHints.filename,
-            downloadId = downloadId,
+                DownloadItem(
+                    id = downloadId,
+                    contentType = contentType,
+                    parentMetaId = parentMetaId,
+                    parentMetaType = parentMetaType,
+                    videoId = videoId,
+                    title = title,
+                    logo = logo,
+                    poster = poster,
+                    background = background,
+                    seasonNumber = seasonNumber,
+                    episodeNumber = episodeNumber,
+                    episodeTitle = episodeTitle,
+                    episodeThumbnail = episodeThumbnail,
+                    streamTitle = stream.streamLabel,
+                    streamSubtitle = stream.streamSubtitle,
+                    providerName = stream.addonName,
+                    providerAddonId = stream.addonId,
+                    sourceUrl = sourceUrl,
+                    sourceHeaders = sanitizeDownloadRequestHeaders(stream.behaviorHints.proxyHeaders?.request),
+                    sourceResponseHeaders = sanitizeDownloadResponseHeaders(stream.behaviorHints.proxyHeaders?.response),
+                    torrentSource = torrentSource,
+                    subtitleRequests = addonSubtitleRequests(
+                        type = contentType,
+                        videoId = videoId,
+                        extras = SubtitleRequestExtras.from(stream.behaviorHints, sourceUrl),
+                    ),
+                    sourceSubtitles = stream.externalSubtitles,
+                    localFileUri = null,
+                    fileName = fileName,
+                    status = DownloadStatus.Downloading,
+                    downloadedBytes = 0L,
+                    totalBytes = null,
+                    errorMessage = null,
+                    createdAtEpochMs = now,
+                    updatedAtEpochMs = now,
+                )
+            },
+            publish = ::publish,
+            persist = ::persist,
+            begin = transfers::begin,
         )
-
-        val item = DownloadItem(
-            id = downloadId,
-            contentType = contentType,
-            parentMetaId = parentMetaId,
-            parentMetaType = parentMetaType,
-            videoId = videoId,
-            title = title,
-            logo = logo,
-            poster = poster,
-            background = background,
-            seasonNumber = seasonNumber,
-            episodeNumber = episodeNumber,
-            episodeTitle = episodeTitle,
-            episodeThumbnail = episodeThumbnail,
-            streamTitle = stream.streamLabel,
-            streamSubtitle = stream.streamSubtitle,
-            providerName = stream.addonName,
-            providerAddonId = stream.addonId,
-            sourceUrl = sourceUrl,
-            sourceHeaders = sanitizeRequestHeaders(stream.behaviorHints.proxyHeaders?.request),
-            sourceResponseHeaders = sanitizeResponseHeaders(stream.behaviorHints.proxyHeaders?.response),
-            torrentSource = torrentSource,
-            subtitleRequests = addonSubtitleRequests(
-                type = contentType,
-                videoId = videoId,
-                extras = SubtitleRequestExtras.from(stream.behaviorHints, sourceUrl),
-            ),
-            sourceSubtitles = stream.externalSubtitles,
-            localFileUri = null,
-            fileName = fileName,
-            status = DownloadStatus.Downloading,
-            downloadedBytes = 0L,
-            totalBytes = null,
-            errorMessage = null,
-            createdAtEpochMs = now,
-            updatedAtEpochMs = now,
-        )
-
-        currentItems.add(0, item)
-        publish(currentItems)
-        persist()
-        transfers.begin(item.id)
-
-        return if (replacedExisting) {
-            DownloadEnqueueResult.Replaced
-        } else {
-            DownloadEnqueueResult.Started
-        }
     }
 
     fun pauseDownload(downloadId: String) {
@@ -440,36 +390,3 @@ private object DownloadsCodec {
             ),
         )
 }
-
-private fun sanitizeRequestHeaders(headers: Map<String, String>?): Map<String, String> =
-    headers
-        .orEmpty()
-        .mapNotNull { (key, value) ->
-            val normalizedKey = key.trim()
-            val normalizedValue = value.trim()
-            if (
-                normalizedKey.isBlank() ||
-                normalizedValue.isBlank() ||
-                normalizedKey.equals("Accept-Encoding", ignoreCase = true) ||
-                normalizedKey.equals("Range", ignoreCase = true)
-            ) {
-                null
-            } else {
-                normalizedKey to normalizedValue
-            }
-        }
-        .toMap()
-
-private fun sanitizeResponseHeaders(headers: Map<String, String>?): Map<String, String> =
-    headers
-        .orEmpty()
-        .mapNotNull { (key, value) ->
-            val normalizedKey = key.trim()
-            val normalizedValue = value.trim()
-            if (normalizedKey.isBlank() || normalizedValue.isBlank()) {
-                null
-            } else {
-                normalizedKey to normalizedValue
-            }
-        }
-        .toMap()
