@@ -13,40 +13,62 @@ plugins {
     alias(libs.plugins.sentry.jvm.gradle) apply false
 }
 
-// Gradle enforces the project graph. Check imports as well so a new library
-// cannot quietly bring framework APIs into the inner layers.
+// Gradle enforces visibility between modules. Check source boundaries too, including
+// platform-specific Kotlin files and composable helpers without a Screen suffix.
 tasks.register("checkArchitecture") {
     group = "verification"
     description = "Check dependency boundaries in shared logic and UI entry points."
-    val domain = fileTree("domain/src/commonMain/kotlin") { include("**/*.kt") }
-    val application = fileTree("application/src/commonMain/kotlin") { include("**/*.kt") }
-    val screens = fileTree("composeApp/src") {
-        include(
-            "**/*Screen*.kt", "**/*Dialog*.kt", "**/*Content*.kt",
-            "**/*Banner*.kt", "**/*Page*.kt", "**/*ViewModel*.kt",
-        )
+    fun productionSources(module: String) = fileTree("$module/src") {
+        include("*/kotlin/**/*.kt")
+        exclude("*Test/**", "test/**")
     }
-    inputs.files(domain, application, screens)
+    val domain = productionSources("domain")
+    val application = productionSources("application")
+    val app = productionSources("composeApp")
+    inputs.files(domain, application, app)
+
     doLast {
         val violations = mutableListOf<String>()
-        fun checkImports(files: FileTree, allowed: (String) -> Boolean) {
+        val platformDefaults = Regex("""\b(?:Clock\.System|TimeSource\.Monotonic|Random\.Default|Dispatchers\.(?:Main|Default|IO)|GlobalScope)\b""")
+        val framework = Regex("""\b(?:androidx|java\.io|java\.net|java\.sql|io\.ktor|io\.github\.jan\.supabase|kotlinx\.(?:serialization|datetime))\.""")
+        fun checkShared(files: FileTree, coroutinesAllowed: Boolean) {
             for (file in files) {
-                file.forEachLine { line ->
+                file.readLines().forEachIndexed { index, line ->
                     val statement = line.trim()
-                    if (statement.startsWith("import ") && !allowed(statement.removePrefix("import "))) {
-                        violations += "${file.path} — $statement"
+                    if (statement.startsWith("//") || statement.startsWith("*")) return@forEachIndexed
+                    val name = statement.removePrefix("import ")
+                    val invalidImport = name != statement &&
+                        !name.startsWith("kotlin.") && !name.startsWith("com.nuvio.app.") &&
+                        !(coroutinesAllowed && name.startsWith("kotlinx.coroutines."))
+                    if (invalidImport || platformDefaults.containsMatchIn(statement) ||
+                        framework.containsMatchIn(statement) ||
+                        (!coroutinesAllowed && "kotlinx.coroutines." in statement)
+                    ) {
+                        violations += "${file.path}:${index + 1} — $statement"
                     }
                 }
             }
         }
-        fun shared(name: String) = name.startsWith("kotlin.") || name.startsWith("com.nuvio.app.")
-        checkImports(domain, ::shared)
-        checkImports(application) { shared(it) || it.startsWith("kotlinx.coroutines.") }
-        val infrastructure = listOf(
-            "io.ktor.client.", "io.github.jan.supabase.", "java.sql.", "androidx.room.",
-            "com.nuvio.app.core.network.NuvioApi", "com.nuvio.app.core.network.SupabaseProvider",
-        )
-        checkImports(screens) { name -> infrastructure.none { name.startsWith(it) } }
+        checkShared(domain, coroutinesAllowed = false)
+        checkShared(application, coroutinesAllowed = true)
+
+        val uiName = Regex("""(?:Screen|Dialog|Content|Banner|Page|ViewModel)""")
+        val uiEntry = Regex("""(?:Screen|Dialog|Content|Banner|Page|ViewModel)(?:\.\w+)?\.kt$|ScreenRuntime""")
+        val composable = Regex("""@(?:androidx\.compose\.runtime\.)?Composable\b""")
+        val clients = Regex("""\b(?:io\.ktor\.client|io\.github\.jan\.supabase|java\.sql|androidx\.room|NuvioApi|SupabaseProvider|httpRequestRaw|fetchAddonResponseText)\b""")
+        val persistence = Regex("""\b(?:kotlinx\.serialization|[A-Z]\w*(?:Storage|RemoteDataSource|ProviderApis|Database|Dao))\b""")
+        for (file in app) {
+            val source = file.readText()
+            val presentation = composable.containsMatchIn(source) || uiEntry.containsMatchIn(file.name)
+            if (!presentation && !uiName.containsMatchIn(file.name)) continue
+            source.lineSequence().forEachIndexed { index, line ->
+                val statement = line.trim()
+                if (statement.startsWith("//") || statement.startsWith("*")) return@forEachIndexed
+                if (clients.containsMatchIn(statement) || (presentation && persistence.containsMatchIn(statement))) {
+                    violations += "${file.path}:${index + 1} — $statement"
+                }
+            }
+        }
         check(violations.isEmpty()) {
             "Move infrastructure dependencies to an adapter. See ARCHITECTURE.md\n" + violations.sorted().joinToString("\n")
         }
