@@ -11,7 +11,7 @@ import kotlin.test.assertEquals
 class WatchedItemsStoreTest {
     @Test
     fun `concurrent updates publish coherent item snapshots`() = runBlocking {
-        val store = WatchedItemsStore()
+        val store = WatchedItemsStore(com.nuvio.app.core.sync.LocalTransitionLock())
 
         coroutineScope {
             repeat(4) { writer ->

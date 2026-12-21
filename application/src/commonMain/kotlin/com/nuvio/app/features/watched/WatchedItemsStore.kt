@@ -1,11 +1,9 @@
 package com.nuvio.app.features.watched
 
 import com.nuvio.app.features.tracking.TrackingProviderId
-import kotlinx.atomicfu.locks.SynchronizedObject
-import kotlinx.atomicfu.locks.synchronized
+import com.nuvio.app.core.sync.TransitionLock
 
-internal class WatchedItemsStore {
-    private val lock = SynchronizedObject()
+class WatchedItemsStore(private val lock: TransitionLock) {
     private val nuvioItems = mutableMapOf<String, WatchedItem>()
     private val providerItems = mutableMapOf<TrackingProviderId, MutableMap<String, WatchedItem>>()
     private val dirtyNuvioKeys = mutableSetOf<String>()
@@ -18,7 +16,7 @@ internal class WatchedItemsStore {
             dirtyNuvioKeys: Set<String>,
             dirtyProviderKeys: Map<TrackingProviderId, Set<String>>,
         ) -> T,
-    ): T = synchronized(lock) {
+    ): T = lock.locked {
         block(nuvioItems, providerItems, dirtyNuvioKeys, dirtyProviderKeys)
     }
 
@@ -29,7 +27,7 @@ internal class WatchedItemsStore {
             dirtyNuvioKeys: MutableSet<String>,
             dirtyProviderKeys: MutableMap<TrackingProviderId, MutableSet<String>>,
         ) -> T,
-    ): T = synchronized(lock) {
+    ): T = lock.locked {
         block(nuvioItems, providerItems, dirtyNuvioKeys, dirtyProviderKeys)
     }
 }

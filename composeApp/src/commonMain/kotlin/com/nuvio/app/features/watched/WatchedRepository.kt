@@ -78,11 +78,11 @@ object WatchedRepository {
     private var profileGeneration: Long = 0L
     private var activeSource: WatchProgressSource = WatchProgressSource.NUVIO_SYNC
     private var sourceGeneration: Long = 0L
-    private val itemsStore = WatchedItemsStore()
+    private val itemsStore = WatchedItemsStore(com.nuvio.app.core.sync.LocalTransitionLock())
     private var nuvioFullyWatchedSeriesKeys: Set<String> = emptySet()
     private var providerFullyWatchedSeriesKeys: MutableMap<TrackingProviderId, Set<String>> = mutableMapOf()
     private var expandedSiblingKeys: Set<String> = emptySet()
-    private var providerExtraWatchedKeys: MutableMap<TrackingProviderId, Set<String>> = mutableMapOf()
+    private val providerExtraWatchedKeys: MutableMap<TrackingProviderId, Set<String>> = mutableMapOf()
     private var nuvioHasLoaded: Boolean = false
     private var loadedProviders: MutableSet<TrackingProviderId> = mutableSetOf()
     private var nuvioHasLoadedRemote: Boolean = false
@@ -501,123 +501,48 @@ object WatchedRepository {
                 ?: nuvioItems.size
         }
 
-    fun toggleWatched(item: WatchedItem) {
+    private val edits: EditWatchedItems = EditWatchedItems(
+        itemsStore = itemsStore,
+        sourceForEdit = { activeSource },
+        providerExtraWatchedKeys = providerExtraWatchedKeys,
+        nowMs = WatchedClock::nowEpochMs,
+        restoreNextUp = { ContinueWatchingPreferencesRepository.removeDismissedNextUpKeysForContent(it) },
+        hasListeners = { AddonEventDispatcher.hasEnabledAddonFor(ADDON_LIBRARY_RESOURCE) },
+        emit = { items, watched ->
+            emitAddonWatchedEvents(items, if (watched) AddonLibraryAction.WATCHED else AddonLibraryAction.UNWATCHED)
+        },
+        changed = {
+            publish()
+            persist()
+        },
+        pushMarks = ::pushMarksToServer,
+        pushDeletion = ::pushDeleteToServer,
+    )
+
+    private fun editing(): EditWatchedItems {
         ensureLoaded()
-        val isMarked = isWatched(
-            id = item.id,
-            type = item.type,
-            season = item.season,
-            episode = item.episode,
-        )
-        if (isMarked) {
-            unmarkWatched(item)
-        } else {
-            markWatched(item)
-        }
+        return edits
     }
 
-    fun markWatched(item: WatchedItem) {
-        markWatched(listOf(item))
-    }
+    fun toggleWatched(item: WatchedItem) = editing().toggleWatched(item)
 
-    fun markWatched(items: Collection<WatchedItem>) {
-        items.filter { it.isEpisode }.map { it.id }.distinct().forEach {
-            ContinueWatchingPreferencesRepository.removeDismissedNextUpKeysForContent(it)
-        }
-        val changedItems = if (AddonEventDispatcher.hasEnabledAddonFor(ADDON_LIBRARY_RESOURCE)) {
-            items.filterNot { isWatched(it.id, it.type, it.season, it.episode) }
-        } else {
-            emptyList()
-        }
-        markWatched(items = items, trackerHistorySync = WatchedTrackerHistorySync.Mirror)
-        emitAddonWatchedEvents(changedItems, AddonLibraryAction.WATCHED)
-    }
+    fun markWatched(item: WatchedItem) = editing().markWatched(item)
 
-    internal fun markWatchedFromPlaybackCompletion(item: WatchedItem, syncRemote: Boolean = true) {
-        markWatched(
-            items = listOf(item),
-            trackerHistorySync = WatchedTrackerHistorySync.Skip,
-            syncRemote = syncRemote,
-        )
-    }
+    fun markWatched(items: Collection<WatchedItem>) = editing().markWatched(items)
 
-    internal fun markWatchedLocally(items: Collection<WatchedItem>) {
-        markWatched(items = items, trackerHistorySync = WatchedTrackerHistorySync.Skip, syncRemote = false)
-    }
+    internal fun markWatchedFromPlaybackCompletion(item: WatchedItem, syncRemote: Boolean = true) =
+        editing().markWatchedFromPlaybackCompletion(item, syncRemote)
 
-    internal fun unmarkWatchedLocally(items: Collection<WatchedItem>) {
-        unmarkWatched(items = items, syncRemote = false)
-    }
+    internal fun markWatchedLocally(items: Collection<WatchedItem>) = editing().markWatchedLocally(items)
 
-    private fun markWatched(
-        items: Collection<WatchedItem>,
-        trackerHistorySync: WatchedTrackerHistorySync,
-        syncRemote: Boolean = true,
-    ) {
-        ensureLoaded()
-        if (items.isEmpty()) return
-        val source = activeSource
-        val markedAt = WatchedClock.nowEpochMs()
-        val timestampedItems = items.map { watchedItem ->
-            watchedItem.copy(markedAtEpochMs = markedAt)
-        }
-        itemsStore.update { nuvioItems, providerItems, dirtyNuvioKeys, dirtyProviderKeys ->
-            val targetItems = source.providerId
-                ?.let { providerId -> providerItems.getOrPut(providerId, ::mutableMapOf) }
-                ?: nuvioItems
-            val dirtyKeys = source.providerId
-                ?.let { providerId -> dirtyProviderKeys.getOrPut(providerId, ::mutableSetOf) }
-                ?: dirtyNuvioKeys
-            timestampedItems.forEach { watchedItem ->
-                val key = watchedItemKey(watchedItem.type, watchedItem.id, watchedItem.season, watchedItem.episode)
-                targetItems[key] = watchedItem
-                dirtyKeys += key
-            }
-        }
-        publish()
-        persist()
-        if (syncRemote) {
-            pushMarksToServer(
-                items = timestampedItems,
-                trackerHistorySync = trackerHistorySync,
-                source = source,
-            )
-        }
-    }
+    internal fun unmarkWatchedLocally(items: Collection<WatchedItem>) = editing().unmarkWatchedLocally(items)
 
-    fun unmarkWatched(item: WatchedItem) {
-        unmarkWatched(listOf(item))
-    }
+    fun unmarkWatched(item: WatchedItem) = editing().unmarkWatched(item)
 
-    fun unmarkWatched(
-        id: String,
-        type: String,
-        season: Int? = null,
-        episode: Int? = null,
-    ) {
-        unmarkWatched(
-            listOf(
-                WatchedItem(
-                    id = id,
-                    type = type,
-                    name = "",
-                    season = season,
-                    episode = episode,
-                    markedAtEpochMs = 0L,
-                ),
-            ),
-        )
-    }
+    fun unmarkWatched(id: String, type: String, season: Int? = null, episode: Int? = null) =
+        editing().unmarkWatched(id, type, season, episode)
 
-    fun unmarkWatched(items: Collection<WatchedItem>) {
-        val changedItems = if (AddonEventDispatcher.hasEnabledAddonFor(ADDON_LIBRARY_RESOURCE)) {
-            items.filter { isWatched(it.id, it.type, it.season, it.episode) }
-        } else {
-            emptyList()
-        }
-        unmarkWatched(items = items, syncRemote = true)
-        emitAddonWatchedEvents(changedItems, AddonLibraryAction.UNWATCHED)
-    }
+    fun unmarkWatched(items: Collection<WatchedItem>) = editing().unmarkWatched(items)
 
     private fun emitAddonWatchedEvents(items: Collection<WatchedItem>, action: AddonLibraryAction) {
         items.groupBy { it.type to it.id }.forEach { (key, groupItems) ->
@@ -641,76 +566,8 @@ object WatchedRepository {
         }
     }
 
-    private fun unmarkWatched(items: Collection<WatchedItem>, syncRemote: Boolean) {
-        ensureLoaded()
-        if (items.isEmpty()) return
-        val source = activeSource
-        val (removedItems, removedExtraKeys) = itemsStore.update { nuvioItems, providerItems, dirtyNuvioKeys, dirtyProviderKeys ->
-            val targetItems = source.providerId
-                ?.let { providerId -> providerItems.getOrPut(providerId, ::mutableMapOf) }
-                ?: nuvioItems
-            val dirtyKeys = source.providerId
-                ?.let { providerId -> dirtyProviderKeys.getOrPut(providerId, ::mutableSetOf) }
-                ?: dirtyNuvioKeys
-            var extraKeysChanged = false
-            val removed = items.mapNotNull { watchedItem ->
-                val keys = watchedItemKeys(
-                    type = watchedItem.type,
-                    id = watchedItem.id,
-                    season = watchedItem.season,
-                    episode = watchedItem.episode,
-                )
-                val matchingKey = keys.firstOrNull(targetItems::containsKey)
-                source.providerId?.let { providerId ->
-                    providerExtraWatchedKeys[providerId]?.let { extraKeys ->
-                        val updated = extraKeys - keys
-                        if (updated != extraKeys) {
-                            providerExtraWatchedKeys[providerId] = updated
-                            extraKeysChanged = true
-                        }
-                    }
-                }
-                matchingKey?.let(targetItems::remove)?.let { storeItem ->
-                    if (watchedItem.videoId != null && storeItem.videoId == null) {
-                        storeItem.copy(videoId = watchedItem.videoId)
-                    } else {
-                        storeItem
-                    }
-                }?.also { dirtyKeys.remove(matchingKey) }
-            }
-            removed to extraKeysChanged
-        }
-        if (removedItems.isNotEmpty()) {
-            publish()
-            persist()
-            if (syncRemote) pushDeleteToServer(items = removedItems, source = source)
-        } else if (source.providerId != null) {
-            if (removedExtraKeys) {
-                publish()
-                persist()
-            }
-            if (syncRemote) pushDeleteToServer(items = items.toList(), source = source)
-        }
-    }
-
-    fun isWatched(
-        id: String,
-        type: String,
-        season: Int? = null,
-        episode: Int? = null,
-    ): Boolean {
-        ensureLoaded()
-        val source = activeSource
-        val keys = watchedItemKeys(type = type, id = id, season = season, episode = episode)
-        val stored = itemsStore.read { nuvioItems, providerItems, _, _ ->
-            source.providerId?.let { providerId ->
-                providerItems[providerId]?.let { itemsByKey -> keys.any(itemsByKey::containsKey) } == true
-            } ?: keys.any(nuvioItems::containsKey)
-        }
-        if (stored) return true
-        val providerId = source.providerId ?: return false
-        return providerExtraWatchedKeys[providerId]?.let { extraKeys -> keys.any(extraKeys::contains) } == true
-    }
+    fun isWatched(id: String, type: String, season: Int? = null, episode: Int? = null): Boolean =
+        editing().isWatched(id, type, season, episode)
 
     fun isFullyWatchedSeries(id: String, type: String): Boolean {
         val keys = watchedItemKeys(type = type, id = id)
@@ -730,21 +587,7 @@ object WatchedRepository {
             todayIsoDate = todayIsoDate,
             isEpisodeCompleted = isEpisodeCompleted,
         )
-        val seriesWatchedItem = meta.toSeriesWatchedItem()
-        val hasSeriesWatchedMarker = isWatched(id = meta.id, type = meta.type)
-        log.i {
-            "Watched series reconciliation source=$activeSource content=${meta.type}:${meta.id} " +
-                "episodes=${meta.videos.size} shouldMarkSeries=$shouldMarkSeriesWatched " +
-                "hasSeriesMarker=$hasSeriesWatchedMarker " +
-                "matchingItems=${itemsForSourceSnapshot(activeSource).count { it.id == meta.id }}"
-        }
-        if (shouldMarkSeriesWatched) {
-            if (!hasSeriesWatchedMarker) {
-                markWatched(items = listOf(seriesWatchedItem), trackerHistorySync = WatchedTrackerHistorySync.Mirror)
-            }
-        } else if (hasSeriesWatchedMarker) {
-            unmarkWatched(items = listOf(seriesWatchedItem), syncRemote = true)
-        }
+        edits.reconcileSeries(meta, shouldMarkSeriesWatched)
     }
 
     fun reconcileFullyWatchedSeriesState(
