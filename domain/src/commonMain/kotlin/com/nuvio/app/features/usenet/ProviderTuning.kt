@@ -1,6 +1,6 @@
 package com.nuvio.app.features.usenet
 
-// What a provider tuning run reports, as NuvioTV's tuner does. The run itself is Android's.
+enum class UsenetProviderTestResult { SUCCESS, UNREACHABLE, TLS, AUTH, REFUSED, PRIVATE_NETWORK, INVALID }
 
 /** One measured setting: download speed with [connections] connections on [port]. */
 data class TuneReading(val port: Int, val tls: Boolean, val connections: Int, val mbps: Double)

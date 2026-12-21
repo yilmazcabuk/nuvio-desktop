@@ -5,8 +5,6 @@ import com.nuvio.app.features.streams.StreamItem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
-enum class UsenetProviderTestResult { SUCCESS, UNREACHABLE, TLS, AUTH, REFUSED, PRIVATE_NETWORK, INVALID }
-
 /** Why the last request to an indexer failed. Categories only: raw errors could echo keys. */
 @kotlinx.serialization.Serializable
 enum class UsenetIndexerProblem { AUTH, UNREACHABLE, RESPONSE }
@@ -35,7 +33,9 @@ data class UsenetSearchUpdate(
  * tests and the engine itself. Android launches the engine as a child process; iOS Full links it as
  * a library.
  */
-internal expect object UsenetPlatform {
+internal expect object UsenetPlatform : UsenetOperations
+
+internal interface UsenetOperations {
     val isSupported: Boolean
 
     /** Whether the provider test and connection tuning run here; they need raw NNTP sockets. */
