@@ -28,7 +28,7 @@ object MdbListTracker : TrackingAuthProvider {
     val library = MdbListLibraryService(api, sync, store, activeProfile, coroutineScope)
     private val history = MdbListHistoryService(api, sync)
     private val scrobble = MdbListScrobbleService(api, sync)
-    private val episodeMappings = MdbListEpisodeMappingService(coroutineScope)
+    private val episodeMappings = createMdbListEpisodeMappings(coroutineScope)
     val account = MdbListAccountController(auth, store, coroutineScope, { api.refreshUser(it) })
     private val authenticated = MutableStateFlow(store.state.value.isAuthenticated)
     override val isAuthenticated = authenticated.asStateFlow()

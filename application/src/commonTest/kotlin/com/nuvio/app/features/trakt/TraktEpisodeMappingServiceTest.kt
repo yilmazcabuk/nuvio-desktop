@@ -7,6 +7,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TraktEpisodeMappingServiceTest {
+    private val service = MapTraktEpisodes(
+        fetchVideos = { _, _ -> error("unexpected metadata request") },
+        fetchSeasons = { error("unexpected season request") },
+        clock = kotlin.time.TestTimeSource(),
+    )
 
     @Test
     fun `same structure compares per-season episode counts`() {
@@ -26,12 +31,12 @@ class TraktEpisodeMappingServiceTest {
             episode(2, 1),
         )
 
-        assertFalse(TraktEpisodeMappingService.hasSameSeasonStructure(addon, sameSeasonsDifferentCounts))
-        assertTrue(TraktEpisodeMappingService.hasSameSeasonStructure(addon, sameCounts))
+        assertFalse(service.hasSameSeasonStructure(addon, sameSeasonsDifferentCounts))
+        assertTrue(service.hasSameSeasonStructure(addon, sameCounts))
     }
 
     @Test
-    fun `forward mapping uses global sorted index for anime numbering`() = kotlinx.coroutines.runBlocking {
+    fun `forward mapping uses global sorted index for anime numbering`() = kotlinx.coroutines.test.runTest {
         val addon = listOf(
             episode(1, 1, videoId = "show:1:1"),
             episode(1, 2, videoId = "show:1:2"),
@@ -45,7 +50,7 @@ class TraktEpisodeMappingServiceTest {
             episode(1, 4),
         )
 
-        val mapped = TraktEpisodeMappingService.remapEpisodeByTitleOrIndex(
+        val mapped = service.remapEpisodeByTitleOrIndex(
             requestedSeason = 2,
             requestedEpisode = 1,
             requestedVideoId = null,
@@ -59,7 +64,7 @@ class TraktEpisodeMappingServiceTest {
     }
 
     @Test
-    fun `reverse mapping uses global sorted index for Trakt absolute numbering`() = kotlinx.coroutines.runBlocking {
+    fun `reverse mapping uses global sorted index for Trakt absolute numbering`() = kotlinx.coroutines.test.runTest {
         val addon = listOf(
             episode(1, 1),
             episode(1, 2),
@@ -73,7 +78,7 @@ class TraktEpisodeMappingServiceTest {
             episode(1, 4),
         )
 
-        val mapped = TraktEpisodeMappingService.reverseRemapEpisodeByTitleOrIndex(
+        val mapped = service.reverseRemapEpisodeByTitleOrIndex(
             requestedSeason = 1,
             requestedEpisode = 3,
             requestedTitle = null,
@@ -86,7 +91,7 @@ class TraktEpisodeMappingServiceTest {
     }
 
     @Test
-    fun `unique normalized title wins over index`() = kotlinx.coroutines.runBlocking {
+    fun `unique normalized title wins over index`() = kotlinx.coroutines.test.runTest {
         val addon = listOf(
             episode(1, 1, title = "The Storm"),
             episode(1, 2, title = "Aftermath"),
@@ -96,7 +101,7 @@ class TraktEpisodeMappingServiceTest {
             episode(1, 2, title = "The Storm!"),
         )
 
-        val mapped = TraktEpisodeMappingService.remapEpisodeByTitleOrIndex(
+        val mapped = service.remapEpisodeByTitleOrIndex(
             requestedSeason = 1,
             requestedEpisode = 1,
             requestedVideoId = null,
@@ -110,7 +115,7 @@ class TraktEpisodeMappingServiceTest {
     }
 
     @Test
-    fun `generic title falls back to index`() = kotlinx.coroutines.runBlocking {
+    fun `generic title falls back to index`() = kotlinx.coroutines.test.runTest {
         val addon = listOf(
             episode(1, 1, title = "Episode 1"),
             episode(2, 1, title = "Actual Title"),
@@ -120,7 +125,7 @@ class TraktEpisodeMappingServiceTest {
             episode(1, 2, title = "Episode 1"),
         )
 
-        val mapped = TraktEpisodeMappingService.remapEpisodeByTitleOrIndex(
+        val mapped = service.remapEpisodeByTitleOrIndex(
             requestedSeason = 1,
             requestedEpisode = 1,
             requestedVideoId = null,
@@ -134,7 +139,7 @@ class TraktEpisodeMappingServiceTest {
     }
 
     @Test
-    fun `duplicate title falls back to index`() = kotlinx.coroutines.runBlocking {
+    fun `duplicate title falls back to index`() = kotlinx.coroutines.test.runTest {
         val addon = listOf(
             episode(1, 1, title = "Pilot"),
             episode(2, 1, title = "Other"),
@@ -144,7 +149,7 @@ class TraktEpisodeMappingServiceTest {
             episode(1, 2, title = "Pilot"),
         )
 
-        val mapped = TraktEpisodeMappingService.remapEpisodeByTitleOrIndex(
+        val mapped = service.remapEpisodeByTitleOrIndex(
             requestedSeason = 1,
             requestedEpisode = 1,
             requestedVideoId = null,
@@ -158,7 +163,7 @@ class TraktEpisodeMappingServiceTest {
     }
 
     @Test
-    fun `video id selects source episode before season episode`() = kotlinx.coroutines.runBlocking {
+    fun `video id selects source episode before season episode`() = kotlinx.coroutines.test.runTest {
         val addon = listOf(
             episode(1, 1, videoId = "show:1:1"),
             episode(2, 1, videoId = "show:2:1"),
@@ -168,7 +173,7 @@ class TraktEpisodeMappingServiceTest {
             episode(1, 2),
         )
 
-        val mapped = TraktEpisodeMappingService.remapEpisodeByTitleOrIndex(
+        val mapped = service.remapEpisodeByTitleOrIndex(
             requestedSeason = 1,
             requestedEpisode = 1,
             requestedVideoId = "show:2:1",
@@ -182,14 +187,14 @@ class TraktEpisodeMappingServiceTest {
     }
 
     @Test
-    fun `index outside target range returns null`() = kotlinx.coroutines.runBlocking {
+    fun `index outside target range returns null`() = kotlinx.coroutines.test.runTest {
         val addon = listOf(
             episode(1, 1),
             episode(1, 2),
         )
         val trakt = listOf(episode(1, 1))
 
-        val mapped = TraktEpisodeMappingService.remapEpisodeByTitleOrIndex(
+        val mapped = service.remapEpisodeByTitleOrIndex(
             requestedSeason = 1,
             requestedEpisode = 2,
             requestedVideoId = null,
