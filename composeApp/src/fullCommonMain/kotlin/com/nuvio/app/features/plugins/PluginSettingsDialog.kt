@@ -18,7 +18,6 @@ import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.Menu
 import com.nuvio.app.core.ui.MenuItem
 import com.nuvio.app.core.ui.NuvioInputField
-import kotlinx.serialization.json.*
 
 @Composable
 fun PluginSettingsDialog(
@@ -27,17 +26,8 @@ fun PluginSettingsDialog(
     layoutJson: String,
     onDismiss: () -> Unit
 ) {
-    val json = remember { Json { ignoreUnknownKeys = true } }
-    val layout = remember(layoutJson) {
-        runCatching { json.parseToJsonElement(layoutJson).jsonArray }.getOrElse { JsonArray(emptyList()) }
-    }
-
-    val savedSettingsJson = remember(scraperId) { PluginStorage.loadScraperSettings(scraperId) ?: "{}" }
-    val initialSettings = remember(savedSettingsJson) {
-        runCatching { json.parseToJsonElement(savedSettingsJson).jsonObject }.getOrElse { JsonObject(emptyMap()) }
-    }
-
-    val currentSettings = remember { mutableStateMapOf<String, JsonElement>().apply { putAll(initialSettings) } }
+    val editor = remember(scraperId, layoutJson) { openPluginSettings(scraperId, layoutJson) }
+    val changes = remember(editor) { mutableStateMapOf<String, String>() }
 
     DialogSurface(
         onDismissRequest = onDismiss,
@@ -49,15 +39,13 @@ fun PluginSettingsDialog(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            layout.forEach { element ->
-                val field = element.jsonObject
-                val type = field["type"]?.jsonPrimitive?.content ?: "info"
-                val key = field["key"]?.jsonPrimitive?.content ?: ""
-                val label = field["label"]?.jsonPrimitive?.content ?: ""
-                val description = field["description"]?.jsonPrimitive?.content
-
-                when (type) {
-                    "header" -> {
+            editor.fields.forEach { field ->
+                val key = field.key
+                val label = field.label
+                val description = field.description
+                val currentValue = changes[key] ?: field.value
+                when (field.kind) {
+                    PluginFieldKind.Header -> {
                         Text(
                             text = label,
                             style = MaterialTheme.typography.titleMedium,
@@ -65,22 +53,20 @@ fun PluginSettingsDialog(
                             modifier = Modifier.padding(top = 8.dp)
                         )
                     }
-                    "info" -> {
+                    PluginFieldKind.Info -> {
                         Text(
                             text = label,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    "text" -> {
-                        val value = currentSettings[key]?.jsonPrimitive?.content ?: ""
-                        val isPassword = field["isPassword"]?.jsonPrimitive?.boolean ?: false
+                    PluginFieldKind.Text -> {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(text = label, style = MaterialTheme.typography.labelLarge)
                             NuvioInputField(
-                                value = value,
-                                onValueChange = { currentSettings[key] = JsonPrimitive(it) },
-                                placeholder = field["placeholder"]?.jsonPrimitive?.content ?: ""
+                                value = currentValue,
+                                onValueChange = { changes[key] = it },
+                                placeholder = field.placeholder
                             )
                             description?.let {
                                 Text(
@@ -91,11 +77,9 @@ fun PluginSettingsDialog(
                             }
                         }
                     }
-                    "select" -> {
-                        val options = field["options"]?.jsonArray ?: JsonArray(emptyList())
-                        val defaultValue = field["defaultValue"]?.jsonPrimitive?.content ?: ""
-                        val currentValue = currentSettings[key]?.jsonPrimitive?.content ?: defaultValue
-                        
+                    PluginFieldKind.Select -> {
+                        val options = field.options
+
                         var expanded by remember { mutableStateOf(false) }
 
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -112,10 +96,8 @@ fun PluginSettingsDialog(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        val selectedLabel = options.find { 
-                                            it.jsonObject["value"]?.jsonPrimitive?.content == currentValue 
-                                        }?.jsonObject?.get("label")?.jsonPrimitive?.content ?: currentValue
-                                        
+                                        val selectedLabel = options.find { it.value == currentValue }?.label ?: currentValue
+
                                         Text(text = selectedLabel.ifBlank { "Select option" })
                                         Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
                                     }
@@ -125,15 +107,14 @@ fun PluginSettingsDialog(
                                     onDismissRequest = { expanded = false },
                                     modifier = Modifier.fillMaxWidth(0.8f)
                                 ) {
-                                    options.forEach { optionElement ->
-                                        val option = optionElement.jsonObject
-                                        val optionLabel = option["label"]?.jsonPrimitive?.content ?: ""
-                                        val optionValue = option["value"]?.jsonPrimitive?.content ?: ""
+                                    options.forEach { option ->
+                                        val optionLabel = option.label
+                                        val optionValue = option.value
                                         MenuItem(
                                             text = optionLabel,
                                             selected = optionValue == currentValue,
                                             onClick = {
-                                                currentSettings[key] = JsonPrimitive(optionValue)
+                                                changes[key] = optionValue
                                                 expanded = false
                                             }
                                         )
@@ -149,8 +130,8 @@ fun PluginSettingsDialog(
                             }
                         }
                     }
-                    "toggle" -> {
-                        val value = currentSettings[key]?.jsonPrimitive?.boolean ?: field["defaultValue"]?.jsonPrimitive?.boolean ?: false
+                    PluginFieldKind.Toggle -> {
+                        val value = currentValue.toBoolean()
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -168,7 +149,7 @@ fun PluginSettingsDialog(
                             }
                             Switch(
                                 checked = value,
-                                onCheckedChange = { currentSettings[key] = JsonPrimitive(it) }
+                                onCheckedChange = { changes[key] = it.toString() }
                             )
                         }
                     }
@@ -185,8 +166,7 @@ fun PluginSettingsDialog(
             DialogButton(
                 text = "Save",
                 onClick = {
-                    val result = JsonObject(currentSettings.toMap())
-                    PluginStorage.saveScraperSettings(scraperId, result.toString())
+                    editor.save(changes)
                     onDismiss()
                 },
                 style = DialogButtonStyle.Primary,
