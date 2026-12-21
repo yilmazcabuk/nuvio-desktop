@@ -20,8 +20,7 @@ import kotlin.time.TimeSource
 
 private const val BASE_URL = "https://api.trakt.tv"
 
-private val NON_ALPHANUMERIC = Regex("[^a-z0-9]+")
-private val COLLAPSED_SPACES = Regex("\\s+")
+
 private val titleMutex = Mutex()
 private val normalizedTitleCache = mutableMapOf<String, String>()
 
@@ -272,11 +271,7 @@ object TraktEpisodeMappingService {
     internal fun hasSameSeasonStructure(
         addonEpisodes: List<EpisodeMappingEntry>,
         traktEpisodes: List<EpisodeMappingEntry>,
-    ): Boolean {
-        val addonPerSeason = addonEpisodes.groupBy { it.season }.mapValues { it.value.size }
-        val traktPerSeason = traktEpisodes.groupBy { it.season }.mapValues { it.value.size }
-        return addonPerSeason == traktPerSeason
-    }
+    ): Boolean = sameTraktSeasonStructure(addonEpisodes, traktEpisodes)
 
     // ── Forward mapping: addon → Trakt ──────────────────────────────────
 
@@ -295,6 +290,7 @@ object TraktEpisodeMappingService {
             requestedTitle = requestedTitle,
             sourceEpisodes = addonEpisodes,
             targetEpisodes = traktEpisodes,
+            normalizeEpisodeTitle = { normalizeEpisodeTitle(it) },
         )
     }
 
@@ -314,49 +310,8 @@ object TraktEpisodeMappingService {
             requestedTitle = requestedTitle,
             sourceEpisodes = traktEpisodes,
             targetEpisodes = addonEpisodes,
+            normalizeEpisodeTitle = { normalizeEpisodeTitle(it) },
         )
-    }
-
-    private suspend fun remapEpisodeBetweenLists(
-        requestedSeason: Int,
-        requestedEpisode: Int,
-        requestedVideoId: String?,
-        requestedTitle: String?,
-        sourceEpisodes: List<EpisodeMappingEntry>,
-        targetEpisodes: List<EpisodeMappingEntry>,
-    ): EpisodeMappingEntry? {
-        if (sourceEpisodes.isEmpty() || targetEpisodes.isEmpty()) return null
-
-        val orderedSourceEpisodes = sourceEpisodes
-            .sortedWith(compareBy(EpisodeMappingEntry::season, EpisodeMappingEntry::episode))
-        val orderedTargetEpisodes = targetEpisodes
-            .sortedWith(compareBy(EpisodeMappingEntry::season, EpisodeMappingEntry::episode))
-
-        val currentSourceEpisode = requestedVideoId
-            ?.takeIf { it.isNotBlank() }
-            ?.let { videoId -> orderedSourceEpisodes.firstOrNull { it.videoId == videoId } }
-            ?: orderedSourceEpisodes.firstOrNull {
-                it.season == requestedSeason && it.episode == requestedEpisode
-            }
-            ?: return null
-
-        val normalizedTitle = normalizeEpisodeTitle(requestedTitle ?: currentSourceEpisode.title)
-        if (isUsefulEpisodeTitle(normalizedTitle)) {
-            val titleMatches = mutableListOf<EpisodeMappingEntry>()
-            for (episode in orderedTargetEpisodes) {
-                if (normalizeEpisodeTitle(episode.title) == normalizedTitle) {
-                    titleMatches.add(episode)
-                }
-            }
-            if (titleMatches.size == 1) {
-                return titleMatches.first()
-            }
-        }
-
-        val sourceIndex = orderedSourceEpisodes.indexOf(currentSourceEpisode)
-        if (sourceIndex !in orderedTargetEpisodes.indices) return null
-
-        return orderedTargetEpisodes[sourceIndex]
     }
 
     // ── Addon episodes fetching (with dedup) ───────────────────────────
@@ -532,29 +487,6 @@ object TraktEpisodeMappingService {
 
     // ── Helpers ───────────────────────────────────────────────────────────
 
-    private fun resolveShowLookupId(contentId: String?, videoId: String?): String? {
-        val contentIds = parseTraktContentIds(contentId)
-        if (contentIds.hasAnyId()) {
-            return when {
-                !contentIds.imdb.isNullOrBlank() -> contentIds.imdb
-                contentIds.trakt != null -> contentIds.trakt.toString()
-                !contentIds.slug.isNullOrBlank() -> contentIds.slug
-                else -> null
-            }
-        }
-
-        val videoIds = parseTraktContentIds(videoId)
-        return when {
-            !videoIds.imdb.isNullOrBlank() -> videoIds.imdb
-            videoIds.trakt != null -> videoIds.trakt.toString()
-            !videoIds.slug.isNullOrBlank() -> videoIds.slug
-            else -> null
-        }
-    }
-
-    private fun TraktExternalIds.hasAnyId(): Boolean =
-        !imdb.isNullOrBlank() || trakt != null || !slug.isNullOrBlank()
-
     private fun cacheKey(
         contentId: String?,
         contentType: String?,
@@ -585,24 +517,6 @@ object TraktEpisodeMappingService {
         return "${contentType.trim().lowercase()}|${contentId.trim()}"
     }
 
-    private fun List<MetaVideo>.toEpisodeMappingEntries(): List<EpisodeMappingEntry> {
-        return asSequence()
-            .mapNotNull { video ->
-                val season = video.season ?: return@mapNotNull null
-                val episode = video.episode ?: return@mapNotNull null
-                if (season <= 0) return@mapNotNull null
-                EpisodeMappingEntry(
-                    season = season,
-                    episode = episode,
-                    title = video.title.takeIf { it.isNotBlank() },
-                    videoId = video.id.takeIf { it.isNotBlank() },
-                )
-            }
-            .distinctBy { it.videoId ?: "${it.season}:${it.episode}" }
-            .sortedWith(compareBy(EpisodeMappingEntry::season, EpisodeMappingEntry::episode))
-            .toList()
-    }
-
     private suspend fun normalizeEpisodeTitle(title: String?): String {
         val startTime = TimeSource.Monotonic.markNow()
         normalizeTitleCount++
@@ -610,23 +524,12 @@ object TraktEpisodeMappingService {
             if (title == null) return ""
             return titleMutex.withLock {
                 normalizedTitleCache.getOrPut(title) {
-                    title.lowercase()
-                        .replace(NON_ALPHANUMERIC, " ")
-                        .trim()
-                        .replace(COLLAPSED_SPACES, " ")
+                    normalizeTraktEpisodeTitle(title)
                 }
             }
         } finally {
             normalizeTitleTimeNs += startTime.elapsedNow().inWholeNanoseconds
         }
-    }
-
-    private fun isUsefulEpisodeTitle(normalizedTitle: String): Boolean {
-        if (normalizedTitle.isBlank()) return false
-        if (normalizedTitle.matches(Regex("episode \\d+"))) return false
-        if (normalizedTitle.matches(Regex("ep \\d+"))) return false
-        if (normalizedTitle.matches(Regex("e \\d+"))) return false
-        return true
     }
 }
 
