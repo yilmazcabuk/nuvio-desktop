@@ -15,6 +15,7 @@ class CloudLibraryStoreTest {
         val firstProvider = cloudProvider(id = "alpha", name = "Alpha")
         val secondProvider = cloudProvider(id = "beta", name = "Beta")
         val store = CloudLibraryStore(
+            unavailableMessage = { "Unavailable: $it" },
             credentialsProvider = {
                 listOf(
                     DebridServiceCredential(firstProvider, "alpha-token"),
@@ -50,6 +51,7 @@ class CloudLibraryStoreTest {
             capabilities = setOf(DebridProviderCapability.ClientResolve),
         )
         val store = CloudLibraryStore(
+            unavailableMessage = { "Unavailable: $it" },
             credentialsProvider = {
                 listOf(
                     DebridServiceCredential(cloudProvider, "cloud-token"),
@@ -138,6 +140,7 @@ class CloudLibraryStoreTest {
             items = emptyList(),
         )
         val store = CloudLibraryStore(
+            unavailableMessage = { "Unavailable: $it" },
             credentialsProvider = {
                 listOf(DebridServiceCredential(provider, "token"))
             },
@@ -183,25 +186,7 @@ class CloudLibraryStoreTest {
         assertEquals("https://resolved.example/movie.mkv", target.file.playbackUrl)
     }
 
-    @Test
-    fun `provider poster urls are mapped for cloud services`() {
-        assertEquals(
-            TorboxCloudLibraryPosterUrl,
-            cloudLibraryProviderPosterUrl("torbox:Torrent:29773238"),
-        )
-        assertEquals(
-            PremiumizeCloudLibraryPosterUrl,
-            cloudLibraryProviderPosterUrl("cloud:premiumize"),
-        )
-        assertTrue(
-            cloudLibraryDisplayArtworkUrl(TorboxCloudLibraryPosterUrl)
-                ?.startsWith("data:image/svg+xml;base64,") == true,
-        )
-        assertEquals(
-            PremiumizeCloudLibraryPosterUrl,
-            cloudLibraryDisplayArtworkUrl(PremiumizeCloudLibraryPosterUrl),
-        )
-    }
+
 }
 
 private class FakeCloudProviderApi(

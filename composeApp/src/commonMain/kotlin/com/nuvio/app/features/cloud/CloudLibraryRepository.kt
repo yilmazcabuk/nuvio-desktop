@@ -17,75 +17,6 @@ import nuvio.composeapp.generated.resources.cloud_library_playback_disabled
 import nuvio.composeapp.generated.resources.cloud_library_provider_unavailable
 import org.jetbrains.compose.resources.getString
 
-internal class CloudLibraryStore(
-    private val credentialsProvider: suspend () -> List<DebridServiceCredential>,
-    private val providerApis: List<CloudLibraryProviderApi>,
-) {
-    suspend fun refresh(): CloudLibraryUiState {
-        val credentials = credentialsProvider()
-            .filter { credential -> credential.provider.supports(DebridProviderCapability.CloudLibrary) }
-
-        val providerStates = credentials.map { credential ->
-            val api = providerApis.firstOrNull { it.provider.id == credential.provider.id }
-            if (api == null) {
-                return@map CloudLibraryProviderState(
-                    provider = credential.provider,
-                    errorMessage = getString(
-                        Res.string.cloud_library_provider_unavailable,
-                        credential.provider.displayName,
-                    ),
-                )
-            }
-
-            api.listItems(credential.apiKey)
-                .fold(
-                    onSuccess = { items ->
-                        CloudLibraryProviderState(
-                            provider = credential.provider,
-                            items = items,
-                        )
-                    },
-                    onFailure = { error ->
-                        CloudLibraryProviderState(
-                            provider = credential.provider,
-                            errorMessage = error.message,
-                        )
-                    },
-                )
-        }
-
-        return CloudLibraryUiState(
-            isLoaded = true,
-            isRefreshing = false,
-            providers = providerStates,
-        )
-    }
-
-    suspend fun resolvePlayback(
-        item: CloudLibraryItem,
-        file: CloudLibraryFile,
-    ): CloudLibraryPlaybackResult {
-        if (!file.playable) return CloudLibraryPlaybackResult.NotPlayable
-        val credential = credentialsProvider()
-            .firstOrNull { credential -> credential.provider.id == item.providerId }
-            ?: return CloudLibraryPlaybackResult.MissingCredentials
-        val api = providerApis.firstOrNull { it.provider.id == item.providerId }
-            ?: return CloudLibraryPlaybackResult.Failed()
-        file.playbackUrl?.takeIf { it.isNotBlank() }?.let { url ->
-            return CloudLibraryPlaybackResult.Success(
-                url = url,
-                filename = file.name.takeIf { it.isNotBlank() },
-                videoSizeBytes = file.sizeBytes,
-            )
-        }
-        return api.resolvePlayback(
-            apiKey = credential.apiKey,
-            item = item,
-            file = file,
-        )
-    }
-}
-
 object CloudLibraryRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val store = CloudLibraryStore(
@@ -94,6 +25,7 @@ object CloudLibraryRepository {
             DebridProviders.configuredServices(DebridSettingsRepository.snapshot())
         },
         providerApis = CloudLibraryProviderApis.all(),
+        unavailableMessage = { getString(Res.string.cloud_library_provider_unavailable, it) },
     )
     private val _uiState = MutableStateFlow(CloudLibraryUiState())
     private var loadedConnectionKeys: List<CloudConnectionKey> = emptyList()
@@ -255,61 +187,4 @@ object CloudLibraryRepository {
         val providerId: String,
         val apiKeyHash: Int,
     )
-}
-
-internal fun CloudLibraryUiState.findPlaybackTargetForProgress(
-    contentId: String,
-    videoId: String,
-): CloudLibraryPlaybackTarget? {
-    val normalizedContentId = contentId.trim()
-    val normalizedVideoId = videoId.trim()
-    if (normalizedContentId.isBlank()) return null
-
-    val matchingItems = items.filter { item -> item.stableKey == normalizedContentId }
-    if (matchingItems.isEmpty()) return null
-
-    for (item in matchingItems) {
-        val exactFile = item.playableFiles.firstOrNull { file ->
-            item.playbackVideoId(file) == normalizedVideoId
-        }
-        if (exactFile != null) {
-            return CloudLibraryPlaybackTarget(item = item, file = exactFile)
-        }
-    }
-
-    val singleItem = matchingItems.singleOrNull() ?: return null
-    val singleFile = singleItem.playableFiles.singleOrNull() ?: return null
-    return CloudLibraryPlaybackTarget(item = singleItem, file = singleFile)
-}
-
-internal fun CloudLibraryUiState.withResolvedPlaybackUrl(
-    item: CloudLibraryItem,
-    file: CloudLibraryFile,
-    url: String,
-): CloudLibraryUiState {
-    val normalizedUrl = url.trim().takeIf { it.isNotBlank() } ?: return this
-    val targetItemKey = item.stableKey
-    val targetFileKey = file.stableKey
-    var didUpdate = false
-    val updatedProviders = providers.map { providerState ->
-        if (providerState.providerId != item.providerId) return@map providerState
-        val updatedItems = providerState.items.map { candidateItem ->
-            if (candidateItem.stableKey != targetItemKey) return@map candidateItem
-            val updatedFiles = candidateItem.files.map { candidateFile ->
-                if (candidateFile.stableKey != targetFileKey) {
-                    candidateFile
-                } else {
-                    didUpdate = true
-                    candidateFile.copy(playbackUrl = normalizedUrl)
-                }
-            }
-            candidateItem.copy(files = updatedFiles)
-        }
-        providerState.copy(items = updatedItems)
-    }
-    return if (didUpdate) {
-        copy(providers = updatedProviders)
-    } else {
-        this
-    }
 }
