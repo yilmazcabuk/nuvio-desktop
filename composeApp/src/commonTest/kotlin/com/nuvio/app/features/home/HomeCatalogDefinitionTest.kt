@@ -71,11 +71,20 @@ class HomeCatalogDefinitionTest {
         val localAddon = catalogAddon()
         val serverAddon = localAddon.copy(userSetName = "My addon", errorMessage = "Timed out")
 
-        val localKeys = buildHomeCatalogDefinitions(listOf(localAddon)).map(HomeCatalogDefinition::cacheKey)
-        val serverDefinitions = buildHomeCatalogDefinitions(listOf(serverAddon))
+        val localDefinition = catalogDefinition(localAddon)
+        val serverDefinition = catalogDefinition(serverAddon)
 
-        assertEquals(localKeys, serverDefinitions.map(HomeCatalogDefinition::cacheKey))
-        assertEquals("My addon", serverDefinitions.single().addonName)
+        assertEquals(localDefinition.cacheKey, serverDefinition.cacheKey)
+        assertEquals("My addon", serverDefinition.addonName)
+    }
+
+    @Test
+    fun `localized titles do not change catalog cache keys`() {
+        val addon = catalogAddon()
+        val localized = buildAddonHomeCatalogDefinitions(listOf(addon)) { "${it.name} - Films" }.single()
+
+        assertEquals("Popular - Films", localized.defaultTitle)
+        assertEquals(catalogDefinition(addon).cacheKey, localized.cacheKey)
     }
 
     @Test
@@ -83,11 +92,11 @@ class HomeCatalogDefinitionTest {
         val addon = catalogAddon()
         val updated = addon.copy(manifest = addon.manifest?.copy(version = "2.0.0"))
 
-        assertNotEquals(
-            buildHomeCatalogDefinitions(listOf(addon)).single().cacheKey,
-            buildHomeCatalogDefinitions(listOf(updated)).single().cacheKey,
-        )
+        assertNotEquals(catalogDefinition(addon).cacheKey, catalogDefinition(updated).cacheKey)
     }
+
+    private fun catalogDefinition(addon: ManagedAddon) =
+        buildAddonHomeCatalogDefinitions(listOf(addon)) { it.name }.single()
 
     private fun catalogAddon() = ManagedAddon(
         manifestUrl = "https://example.test/manifest.json",

@@ -32,6 +32,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -119,7 +120,14 @@ class HomeCatalogSettingsRepositoryTest {
     }
 
     @Test
-    fun catalogSyncPreservesPendingCollectionHeroSourceChanges(): Unit = runBlocking {
+    fun catalogSyncPreservesPendingCollectionHeroSourceChanges() =
+        verifyCollectionHeroSourceChange(syncCatalogsFirst = true)
+
+    @Test
+    fun collectionSourceChangesAreAppliedWithTheSameTitleAndFolderCount() =
+        verifyCollectionHeroSourceChange(syncCatalogsFirst = false)
+
+    private fun verifyCollectionHeroSourceChange(syncCatalogsFirst: Boolean): Unit = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         listOf("nuvio_addons", "nuvio_collections", "nuvio_collection_mobile_settings").forEach { name ->
             context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
@@ -155,23 +163,24 @@ class HomeCatalogSettingsRepositoryTest {
                 HomeCatalogSettingsRepository.syncCollections(CollectionRepository.collections.value)
                 withTimeout(5_000) { HomeRepository.uiState.first { it.heroItems.singleOrNull()?.id == "old" } }
                 val settings = HomeCatalogSettingsRepository.uiState.value
+                val editCount = preferences.editCount
                 CollectionRepository.updateCollection(initialCollection.copy(
                     folders = initialCollection.folders.map { folder ->
                         folder.copy(sources = listOf(CollectionSource(addonId = "test", type = "movie", catalogId = "new")))
                     },
                 ))
 
-                HomeCatalogSettingsRepository.syncCatalogs(addons)
-                val editCount = preferences.editCount
+                if (syncCatalogsFirst) HomeCatalogSettingsRepository.syncCatalogs(addons)
                 assertEquals(settings, HomeCatalogSettingsRepository.uiState.value)
                 assertEquals("old", HomeRepository.uiState.value.heroItems.single().id)
                 HomeCatalogSettingsRepository.syncCollections(CollectionRepository.collections.value)
 
                 withTimeout(5_000) { HomeRepository.uiState.first { it.heroItems.singleOrNull()?.id == "new" } }
-                assertEquals(editCount + 1, preferences.editCount)
+                assertEquals(settings, HomeCatalogSettingsRepository.uiState.value)
+                assertEquals(editCount, preferences.editCount)
                 HomeCatalogSettingsRepository.syncCatalogs(addons)
                 HomeCatalogSettingsRepository.syncCollections(CollectionRepository.collections.value)
-                assertEquals(editCount + 1, preferences.editCount)
+                assertEquals(editCount, preferences.editCount)
                 assertEquals(3, server.requestCount)
             } finally {
                 HomeRepository.clear()
@@ -182,36 +191,25 @@ class HomeCatalogSettingsRepositoryTest {
     }
 
     @Test
-    fun collectionSourceChangesAreAppliedWithTheSameTitleAndFolderCount(): Unit = runBlocking {
-        val collection = collection()
-        HomeCatalogSettingsRepository.syncCollections(listOf(collection))
-        val editCount = preferences.editCount
-        val settings = HomeCatalogSettingsRepository.uiState.value
-        val changed = collection.copy(
-            folders = collection.folders.map { folder ->
-                folder.copy(sources = listOf(CollectionSource(addonId = "other", type = "movie", catalogId = "new")))
-            },
-        )
-
-        HomeCatalogSettingsRepository.syncCollections(listOf(changed))
-
-        assertTrue(preferences.editCount > editCount)
-        assertEquals(settings, HomeCatalogSettingsRepository.uiState.value)
-    }
-
-    @Test
+    @Config(qualifiers = "en")
     fun localeChangesRebuildCatalogAndCollectionLabels(): Unit = runBlocking {
         val addons = listOf(addon())
         val collections = listOf(collection())
+        CollectionRepository.setCollections(collections)
         HomeCatalogSettingsRepository.syncCatalogs(addons)
         HomeCatalogSettingsRepository.syncCollections(collections)
+        val english = HomeCatalogSettingsRepository.uiState.value.items
         val editCount = preferences.editCount
 
+        RuntimeEnvironment.setQualifiers("+fr")
         Locale.setDefault(Locale.FRENCH)
         HomeCatalogSettingsRepository.syncCatalogs(addons)
         HomeCatalogSettingsRepository.syncCollections(collections)
 
-        assertEquals(editCount + 2, preferences.editCount)
+        val french = HomeCatalogSettingsRepository.uiState.value.items
+        assertNotEquals(english.single { !it.isCollection }.defaultTitle, french.single { !it.isCollection }.defaultTitle)
+        assertNotEquals(english.single { it.isCollection }.addonName, french.single { it.isCollection }.addonName)
+        assertEquals(editCount, preferences.editCount)
     }
 
     @Test

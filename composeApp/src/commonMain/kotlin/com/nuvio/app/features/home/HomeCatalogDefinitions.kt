@@ -43,6 +43,20 @@ fun buildAddonCatalogRefreshSignature(addons: List<ManagedAddon>): List<String> 
     }.sorted()
 
 fun buildHomeCatalogDefinitions(addons: List<ManagedAddon>): List<HomeCatalogDefinition> =
+    buildAddonHomeCatalogDefinitions(addons) { catalog ->
+        runBlocking {
+            getString(
+                Res.string.home_catalog_default_title,
+                catalog.name,
+                localizedMediaTypeLabel(catalog.type),
+            )
+        }
+    } + ServerCatalog.homeDefinitions()
+
+internal fun buildAddonHomeCatalogDefinitions(
+    addons: List<ManagedAddon>,
+    formatTitle: (AddonCatalog) -> String,
+): List<HomeCatalogDefinition> =
     addons.enabledAddons().mapNotNull { addon ->
         val manifest = addon.manifest ?: return@mapNotNull null
         addon to manifest
@@ -52,13 +66,7 @@ fun buildHomeCatalogDefinitions(addons: List<ManagedAddon>): List<HomeCatalogDef
             .map { catalog ->
                 HomeCatalogDefinition(
                     key = "${manifest.id}:${catalog.type}:${catalog.id}",
-                    defaultTitle = runBlocking {
-                        getString(
-                            Res.string.home_catalog_default_title,
-                            catalog.name,
-                            localizedMediaTypeLabel(catalog.type),
-                        )
-                    },
+                    defaultTitle = formatTitle(catalog),
                     catalogName = catalog.name,
                     addonName = addon.displayTitle,
                     manifestUrl = addon.manifestUrl,
@@ -68,7 +76,7 @@ fun buildHomeCatalogDefinitions(addons: List<ManagedAddon>): List<HomeCatalogDef
                     descriptorSignature = buildHomeCatalogDescriptorSignature(addon, manifest, catalog),
                 )
             }
-    }.distinctBy(HomeCatalogDefinition::key) + ServerCatalog.homeDefinitions()
+    }.distinctBy(HomeCatalogDefinition::key)
 
 private fun buildHomeCatalogDescriptorSignature(
     addon: ManagedAddon,
