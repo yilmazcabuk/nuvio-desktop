@@ -22,18 +22,18 @@ internal fun newUsenetSourceId(): String = Uuid.random().toString()
 
 @Serializable
 data class UsenetProvider(
-    val id: String = newUsenetSourceId(),
-    val name: String = "",
-    val host: String = "",
-    val port: Int = 563,
+    override val id: String = newUsenetSourceId(),
+    override val name: String = "",
+    override val host: String = "",
+    override val port: Int = 563,
     val tls: Boolean = true,
-    val username: String = "",
-    val password: String = "",
-    val connections: Int = 20,
-    val enabled: Boolean = true,
+    override val username: String = "",
+    override val password: String = "",
+    override val connections: Int = 20,
+    override val enabled: Boolean = true,
     /** Equal priorities share article traffic; lower priorities only fill missing articles. */
-    val priority: Int = 1,
-) {
+    override val priority: Int = 1,
+) : UsenetProviderDetails {
     /** The provider as the engine is given it: credentials, connection allowance and priority in one URL. */
     fun serverUrl(): String {
         val authority = if (host.contains(':')) "[${host.removeSurrounding("[", "]")}]" else host
@@ -50,10 +50,10 @@ data class UsenetProvider(
 
 @Serializable
 data class UsenetIndexer(
-    val id: String = newUsenetSourceId(),
+    override val id: String = newUsenetSourceId(),
     override val name: String = "",
     /** The indexer's URL; [apiPath] is appended to it. */
-    val apiUrl: String = "",
+    override val apiUrl: String = "",
     val apiKey: String = "",
     override val enabled: Boolean = true,
     /** Equal priorities are searched together; lower priorities only when higher ones find nothing. */
@@ -62,15 +62,12 @@ data class UsenetIndexer(
      * Path of the Newznab API under [apiUrl], usually /api, which new indexers start with. A URL that
      * already ends with it is used as is; an empty path uses the URL as the complete endpoint.
      */
-    val apiPath: String = "",
+    override val apiPath: String = "",
     /** Null uses the global fetch setting; zero reads all pages. Independent of the display limit. */
-    val fetchResultsLimit: Int? = null,
-) : UsenetSearchIndexer {
+    override val fetchResultsLimit: Int? = null,
+) : ReleaseIndexer {
     override fun toString() = "UsenetIndexer(id=$id, enabled=$enabled)"
 }
-
-@Serializable
-enum class UsenetSort { QUALITY, LARGEST, SMALLEST, NEWEST, INDEXER }
 
 @Serializable
 data class UsenetSourceConfiguration(
@@ -78,13 +75,14 @@ data class UsenetSourceConfiguration(
     /** Set once the notice shown before the first switch-on in this profile was accepted. */
     val firstUseAccepted: Boolean = false,
     val providers: List<UsenetProvider> = emptyList(),
-    val indexers: List<UsenetIndexer> = emptyList(),
-    val sort: UsenetSort = UsenetSort.QUALITY,
+    override val indexers: List<UsenetIndexer> = emptyList(),
+    override val sort: UsenetSort = UsenetSort.QUALITY,
     /** Missing in existing settings: retain their exact ordering until a profile is chosen. */
-    val ranking: StreamRankingSettings = StreamRankingSettings(),
-    val minResolution: Int = 0,
-    val maxSizeGb: Int = 0,
-    val maxAgeDays: Int = 0,
+    @Serializable(with = StreamRankingSettingsSerializer::class)
+    override val ranking: StreamRankingSettings = StreamRankingSettings(),
+    override val minResolution: Int = 0,
+    override val maxSizeGb: Int = 0,
+    override val maxAgeDays: Int = 0,
     /** [UNLIMITED_RESULTS] lists every result. */
     val maxResults: Int = 50,
     /**
@@ -92,9 +90,9 @@ data class UsenetSourceConfiguration(
      * [maxResults]; a number caps the pages read, each an API hit on most indexers.
      */
     val indexerResultsLimit: Int = DEFAULT_INDEXER_RESULTS,
-    val excludeLowQuality: Boolean = true,
+    override val excludeLowQuality: Boolean = true,
     /** On: whole Blu-ray and DVD releases are hidden. Off by default: a Blu-ray plays from its feature clip. */
-    val excludeFullDisc: Boolean = false,
+    override val excludeFullDisc: Boolean = false,
     /** On: lower indexer priorities are only searched when higher ones find nothing. */
     val indexerFallback: Boolean = false,
     /** On: a release found by several indexers is shown once, from the highest priority. */
@@ -110,14 +108,14 @@ data class UsenetSourceConfiguration(
      * on this device, and never in the synced addon order. See [BuiltInUsenetOrder].
      */
     val addonsAbove: List<String>? = null,
-) {
+) : UsenetReleaseFilters {
     val ready: Boolean get() = enabled && providers.any { it.enabled } && indexers.any { it.enabled }
 
     /** Has a provider and an indexer, so it can be switched on. */
     val configured: Boolean get() = providers.isNotEmpty() && indexers.isNotEmpty()
 
     /** How many results are listed. */
-    val resultLimit: Int get() = if (maxResults == UNLIMITED_RESULTS) Int.MAX_VALUE else maxResults
+    override val resultLimit: Int get() = if (maxResults == UNLIMITED_RESULTS) Int.MAX_VALUE else maxResults
 
     /**
      * Resolves the global fallback. Auto requests at least 200, increasing with the display limit;
@@ -140,9 +138,9 @@ data class UsenetSourceConfiguration(
 
     companion object {
         const val UNLIMITED_RESULTS = 0
-        const val MAX_LISTED_RESULTS = 500
+        const val MAX_LISTED_RESULTS = MAX_SEARCH_RESULTS
         const val DEFAULT_INDEXER_RESULTS = 200
-        const val MAX_INDEXER_RESULTS = 1000
+        const val MAX_INDEXER_RESULTS = MAX_FETCH_RESULTS
         const val AUTO_INDEXER_RESULTS = 0
 
         /** The choices offered for [indexerResultsLimit]; indexers send at most 100 per page. */
@@ -152,9 +150,6 @@ data class UsenetSourceConfiguration(
 
 /** The usual Newznab API path, filled in for new indexers. */
 const val DEFAULT_API_PATH = "/api"
-
-/** 1 is the highest priority. */
-val USENET_PRIORITIES = 1..5
 
 /** Replaces the element with the same id as [value], or adds it at the end. */
 internal fun <T> List<T>.replaceOrAdd(value: T, id: (T) -> String): List<T> =

@@ -73,12 +73,3 @@ internal object UsenetFallbackHandoff {
 private val monotonicOrigin = TimeSource.Monotonic.markNow()
 
 private fun monotonicMs(): Long = monotonicOrigin.elapsedNow().inWholeMilliseconds
-
-private fun StreamItem.fallbackKey(): FallbackKey {
-    val headers = behaviorHints.proxyHeaders?.request.orEmpty()
-    return when {
-        !nzbUrl.isNullOrBlank() -> FallbackKey("nzb:$nzbUrl", fileIdx, fileMustInclude, headers, nzbServers.sorted())
-        !url.isNullOrBlank() -> FallbackKey(url, headers = headers)
-        else -> FallbackKey("torrent:${infoHash?.lowercase().orEmpty()}", fileIdx, behaviorHints.filename)
-    }
-}

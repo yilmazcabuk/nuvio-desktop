@@ -30,19 +30,7 @@ internal fun httpLinkOrNull(value: String): String? {
     return text
 }
 
-/** A host name, an IPv4 address or an IPv6 address, bracketed or not. */
-internal fun isValidHost(host: String): Boolean {
-    val bare = host.removeSurrounding("[", "]")
-    if (bare.isEmpty() || bare.length > 253) return false
-    if (bare.contains(':')) return IPV6.matches(bare)
-    // A fully qualified name may end with a dot, as java.net.URI and OkHttp accept.
-    return bare.removeSuffix(".").split('.').all { label -> label.isNotEmpty() && label.length <= 63 && HOST_LABEL.matches(label) }
-}
-
 private val HTTP_AUTHORITY = Regex("^(?i)https?://([^/?#\\s]+)")
-private val HOST_LABEL = Regex("[\\p{L}\\p{N}_-]+")
-private val IPV6 = Regex("[0-9A-Fa-f:.]+(%[\\w.]+)?")
-
 internal fun Url.queryParameter(name: String): String? = parameters[name]
 
 internal fun URLBuilder.setQueryParameter(name: String, value: String): URLBuilder = apply { parameters[name] = value }

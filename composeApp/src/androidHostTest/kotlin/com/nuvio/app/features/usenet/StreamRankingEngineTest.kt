@@ -18,7 +18,7 @@ class StreamRankingEngineTest {
             val profile = StreamRankingPresets.profile(preset)
             profile.validate()
             val settings = StreamRankingSettings(preset, profile)
-            assertEquals(settings, Json.decodeFromString<StreamRankingSettings>(Json.encodeToString(settings)))
+            assertEquals(settings, Json.decodeFromString(StreamRankingSettingsSerializer, Json.encodeToString(StreamRankingSettingsSerializer, settings)))
         }
         assertNull(StreamRankingSettings().profile())
         assertThrows(IllegalArgumentException::class.java) { StreamRankingSettings(StreamRankingPreset.CUSTOM).validate() }
@@ -239,7 +239,7 @@ class StreamRankingEngineTest {
         val unknown = candidate("Film.1080p.WEB-DL-NTb", 3.0)
         val settings = StreamRankingSettings(StreamRankingPreset.BEST_QUALITY, preferredLanguage = "nl")
         settings.validate()
-        assertEquals(settings, Json.decodeFromString<StreamRankingSettings>(Json.encodeToString(settings)))
+        assertEquals(settings, Json.decodeFromString(StreamRankingSettingsSerializer, Json.encodeToString(StreamRankingSettingsSerializer, settings)))
         val result = StreamRankingEngine(settings.profile()!!).rank(listOf(english, unknown, dutch))
         assertEquals(dutch, result.first().candidate)
         assertEquals(3, result.size)

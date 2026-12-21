@@ -6,7 +6,7 @@ package com.nuvio.app.features.usenet
  * read from the year, episode or resolution on, so words of the title (It, Max, Now) are not taken
  * for tags.
  */
-internal data class UsenetReleaseLabels(
+data class UsenetReleaseLabels(
     val service: String?,
     /** The best audio track it names, with its channels and Atmos: "TrueHD 7.1 Atmos". */
     val audio: String?,

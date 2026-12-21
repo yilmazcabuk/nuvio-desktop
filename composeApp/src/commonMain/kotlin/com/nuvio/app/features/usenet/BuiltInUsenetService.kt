@@ -122,7 +122,7 @@ internal class BuiltInUsenetService(
         val resolvedSeason = equivalent?.season ?: season ?: idSeason
         val resolvedEpisode = equivalent?.episode ?: episode ?: idEpisode
         // The episode as searched, which picks its file in a pack, when it differs from the player's.
-        val searched = if (equivalent?.season != null && equivalent.episode != null) equivalent.season to equivalent.episode else null
+        val searched = equivalent?.season?.let { number -> equivalent.episode?.let { number to it } }
         // TMDB finds the show by its IMDb id when the video id is a catalog's own.
         val lookupId = equivalent?.imdbId ?: videoId
         val request = UsenetSearchRequest(baseImdb ?: equivalent?.imdbId, baseTmdb, season = resolvedSeason,

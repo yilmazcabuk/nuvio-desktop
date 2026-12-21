@@ -19,6 +19,7 @@ internal interface NewznabStateStorage {
 
 @Serializable
 internal data class NewznabIndexerState(
+    @Serializable(with = NewznabCapabilitiesSerializer::class)
     val caps: NewznabCapabilities? = null,
     val capsFetchedAt: Long = 0,
     val blockedUntil: Long = 0,

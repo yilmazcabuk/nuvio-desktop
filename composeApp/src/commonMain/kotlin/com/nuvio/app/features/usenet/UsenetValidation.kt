@@ -28,46 +28,14 @@ internal val UsenetIndexer.endpoint: String
  */
 internal fun UsenetIndexer.stateKey(): String = UsenetText.sha256Hex("$endpoint\n$apiKey")
 
-internal fun UsenetProvider.validate() {
-    require(name.isNotBlank() && host.isNotBlank()) { "Name and server host are required" }
-    require(port in 1..65535 && connections in 1..4096) { "Invalid port or connection limit" }
-    require(priority in USENET_PRIORITIES) { "Invalid priority" }
-    require(!host.contains(Regex("[\\s/@?#]"))) { "Enter a server host without a URL or port" }
-    require(!username.contains(':') && !(username + password).contains(Regex("[\\r\\n\\u0000]"))) {
-        "Invalid provider credentials"
-    }
-    require(isValidHost(host)) { "Enter a valid server host" }
-}
+internal fun UsenetProvider.validate() = validateProvider()
 
 internal fun UsenetIndexer.validate() {
     val url = endpointUrl()
-    require(name.isNotBlank() && url != null) { "A name and valid HTTP(S) API URL are required" }
-    require(priority in USENET_PRIORITIES) { "Invalid priority" }
-    require(fetchResultsLimit == null || fetchResultsLimit in 0..UsenetSourceConfiguration.MAX_INDEXER_RESULTS) {
-        "Invalid fetch limit"
-    }
-    require(!apiPath.contains(Regex("[?#\\\\\\s]")) && apiPath.split('/').none { it == "." || it == ".." }) {
-        "Enter an API path such as /api"
-    }
-    require(url.user.isNullOrEmpty() && url.password.isNullOrEmpty() && !apiUrl.contains('#')) {
-        "Use an API URL without user credentials or a fragment"
-    }
+    validateIndexer(urlValid = url != null, hasCredentials = !url?.user.isNullOrEmpty() || !url?.password.isNullOrEmpty())
 }
 
 internal fun UsenetSourceConfiguration.validate() {
     ranking.validate()
-    require(providers.size <= 64 && indexers.size <= 20) { "Too many providers or indexers" }
-    require((addonsAbove?.size ?: 0) <= 500) { "Too many addons above built-in Usenet" }
-    require(providers.map { it.id }.distinct().size == providers.size)
-    require(indexers.map { it.id }.distinct().size == indexers.size)
-    providers.forEach { it.validate() }
-    indexers.forEach { it.validate() }
-    require(providers.filter { it.enabled }.sumOf { it.connections } <= 4096) { "Total connections exceed 4096" }
-    require(minResolution in listOf(0, 480, 720, 1080, 2160))
-    require(
-        maxSizeGb in 0..1000 && maxAgeDays in 0..10000 &&
-            (maxResults == UsenetSourceConfiguration.UNLIMITED_RESULTS ||
-                maxResults in 1..UsenetSourceConfiguration.MAX_LISTED_RESULTS) &&
-            indexerResultsLimit in UsenetSourceConfiguration.AUTO_INDEXER_RESULTS..UsenetSourceConfiguration.MAX_INDEXER_RESULTS,
-    )
+    validateLimits(providers, indexers, addonsAbove?.size ?: 0, maxResults, indexerResultsLimit, UsenetIndexer::validate)
 }
