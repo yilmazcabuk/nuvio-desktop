@@ -11,7 +11,7 @@ import kotlin.math.sqrt
  * and the masked Pearson correlation against speech probability is computed for every lag with
  * FFTs. The mapping is media time = subtitle time * scale + shift.
  */
-internal object SubtitleAudioAligner {
+object SubtitleAudioAligner {
     /** Common frame-rate mismatches between subtitle and video releases. 1.0 must stay first. */
     val CANDIDATE_SCALES = doubleArrayOf(
         1.0,
@@ -80,7 +80,7 @@ internal object SubtitleAudioAligner {
         detectorBiasMs: Double = DETECTOR_BIAS_MS,
     ): Estimate? = estimate(listOf(SpeechSegment(fromFrame, probabilities)), track, scales, minShiftMs, maxShiftMs, detectorBiasMs)
 
-    /** Like the single-array form, over separate stretches of known speech (see [SpeechTimeline.segments]). */
+    /** Like the single-array form, over separate stretches of known speech (see [SpeechSegment]). */
     fun estimate(
         segments: List<SpeechSegment>,
         track: SubtitleSpeechTrack,
@@ -111,7 +111,7 @@ internal object SubtitleAudioAligner {
         maxShiftMs: Double,
         detectorBiasMs: Double = DETECTOR_BIAS_MS,
     ): PreparedSpeech? {
-        val frameMs = SpeechTimeline.FRAME_DURATION_MS
+        val frameMs = SPEECH_FRAME_DURATION_MS
         val minLag = (minShiftMs + detectorBiasMs).roundToInt().floorDiv(frameMs.toInt())
         val maxLag = (maxShiftMs + detectorBiasMs).roundToInt().floorDiv(frameMs.toInt()) + 1
         val lagCount = maxLag - minLag + 1
@@ -232,7 +232,7 @@ internal object SubtitleAudioAligner {
             maxShiftMs: Double? = null,
         ): Estimate? {
             if (track.size == 0) return null
-            val frameMs = SpeechTimeline.FRAME_DURATION_MS
+            val frameMs = SPEECH_FRAME_DURATION_MS
             // Index k = maxLag - lag; a narrower shift range is a slice of the same lags.
             val rangeMaxLag = maxShiftMs?.let { (it + detectorBiasMs).roundToInt().floorDiv(frameMs.toInt()) + 1 }
                 ?.coerceAtMost(maxLag) ?: maxLag

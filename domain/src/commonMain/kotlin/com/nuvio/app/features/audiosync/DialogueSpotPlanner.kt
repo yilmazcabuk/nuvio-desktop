@@ -11,7 +11,7 @@ import kotlin.math.sqrt
  * high-bitrate stream only a spot's opening seconds may be read, so spots also start inside long
  * stretches of dialogue, where the opening finds speech even if the subtitle's timing is off.
  */
-internal object DialogueSpotPlanner {
+object DialogueSpotPlanner {
     /** Slack around a spot for subtitles that are off by this much. */
     private const val TIMING_SLACK_MS = 10_000L
     private const val STEP_MS = 5_000L

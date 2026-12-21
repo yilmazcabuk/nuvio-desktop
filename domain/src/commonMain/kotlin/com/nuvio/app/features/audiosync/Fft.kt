@@ -1,13 +1,13 @@
 package com.nuvio.app.features.audiosync
 
-import kotlinx.atomicfu.locks.SynchronizedObject
-import kotlinx.atomicfu.locks.synchronized
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 /** Iterative in-place radix-2 complex FFT with precomputed twiddles and bit-reversal table. */
-internal class Fft(val size: Int) {
+class Fft(val size: Int) {
     private val cosTable: DoubleArray
     private val sinTable: DoubleArray
     private val bitReversed: IntArray
@@ -62,20 +62,30 @@ internal class Fft(val size: Int) {
         }
     }
 
+    @OptIn(ExperimentalAtomicApi::class)
     companion object {
         private const val CACHED_SIZES = 4
 
         // The tables never change, so transforms of one size share them instead of rebuilding
         // 1.5 MB of them on every alignment pass (every few seconds while searching).
-        private val cache = LinkedHashMap<Int, Fft>()
-        private val cacheLock = SynchronizedObject()
+        private class Entry(val size: Int) {
+            // Publish the slot first so simultaneous searches build its tables just once.
+            val transform by lazy { Fft(size) }
+        }
 
-        /** A shared instance for [size]; [transform] only reads the tables, so it is thread-safe. */
-        fun of(size: Int): Fft = synchronized(cacheLock) {
-            val fft = cache.remove(size) ?: Fft(size)
-            cache[size] = fft
-            if (cache.size > CACHED_SIZES) cache.remove(cache.keys.first())
-            fft
+        private val cache = AtomicReference<List<Entry>>(emptyList())
+
+        /** Most recently used first. Readers only see complete, immutable tables. */
+        fun of(size: Int): Fft {
+            var snapshot = cache.load()
+            while (true) {
+                val existing = snapshot.firstOrNull { it.size == size }
+                if (existing != null && existing === snapshot.first()) return existing.transform
+                val entry = existing ?: Entry(size)
+                val next = listOf(entry) + snapshot.filterNot { it.size == size }.take(CACHED_SIZES - 1)
+                if (cache.compareAndSet(snapshot, next)) return entry.transform
+                snapshot = cache.load()
+            }
         }
 
         fun sizeFor(minimum: Int): Int {

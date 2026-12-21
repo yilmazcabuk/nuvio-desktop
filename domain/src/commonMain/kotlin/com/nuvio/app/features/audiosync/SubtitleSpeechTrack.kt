@@ -3,7 +3,7 @@ package com.nuvio.app.features.audiosync
 import com.nuvio.app.features.player.SubtitleSdhFilter
 
 /** Dialogue intervals of a subtitle file, in subtitle time (milliseconds). */
-internal class SubtitleSpeechTrack private constructor(
+class SubtitleSpeechTrack private constructor(
     val startsMs: LongArray,
     val endsMs: LongArray,
 ) {
@@ -31,7 +31,7 @@ internal class SubtitleSpeechTrack private constructor(
     fun renderInto(out: DoubleArray, fromFrame: Int, scale: Double): DoubleArray {
         out.fill(0.0)
         if (out.isEmpty()) return out
-        val frameMs = SpeechTimeline.FRAME_DURATION_MS
+        val frameMs = SPEECH_FRAME_DURATION_MS
         for (i in startsMs.indices) {
             val a = startsMs[i] * scale / frameMs - fromFrame
             val b = endsMs[i] * scale / frameMs - fromFrame
@@ -82,7 +82,7 @@ internal class SubtitleSpeechTrack private constructor(
             )
         }
 
-        internal fun isDialogue(text: String): Boolean {
+        fun isDialogue(text: String): Boolean {
             if (text.isBlank()) return true // Bitmap or styled cues without text still mark dialogue.
             val plain = htmlTag.replace(text, "")
             val filtered = SubtitleSdhFilter.filter(plain) ?: return false

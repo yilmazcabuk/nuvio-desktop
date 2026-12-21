@@ -238,10 +238,3 @@ internal class SpeechTimeline {
         fun frameForTimeUs(timeUs: Long): Int = timeUs.floorDiv(FRAME_DURATION_US).toInt()
     }
 }
-
-/** A stretch of the speech timeline: probabilities from [fromFrame] on, NaN where unknown. */
-internal class SpeechSegment(val fromFrame: Int, val probabilities: FloatArray) {
-    val toFrame: Int get() = fromFrame + probabilities.size
-
-    val knownFrames: Int get() = probabilities.count { !it.isNaN() }
-}

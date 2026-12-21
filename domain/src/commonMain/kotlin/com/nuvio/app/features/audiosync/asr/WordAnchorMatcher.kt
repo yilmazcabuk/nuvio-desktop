@@ -3,13 +3,13 @@ package com.nuvio.app.features.audiosync.asr
 import kotlin.math.abs
 
 /** A recognised word at media time [timeSec]; [segment] groups words from one speech segment. */
-internal data class HeardWord(val timeSec: Double, val text: String, val segment: Int) {
+data class HeardWord(val timeSec: Double, val text: String, val segment: Int) {
     /** [text] as the matcher compares it, normalised once: every word is matched again after each segment. */
     val key: String = WordAnchorMatcher.normalize(text)
 }
 
 /** Media = subtitle time * [scale] + [shiftSec], plus how strongly the heard words support it. */
-internal data class AnchorFit(
+data class AnchorFit(
     val scale: Double,
     val shiftSec: Double,
     val score: Double,
@@ -39,7 +39,7 @@ internal data class AnchorFit(
  * vote much more strongly. A tight cluster of votes from several separate speech segments is an
  * unambiguous anchor, usually after the first handful of lines.
  */
-internal class WordAnchorMatcher(cues: List<Triple<Long, Long, String>>) {
+class WordAnchorMatcher(cues: List<Triple<Long, Long, String>>) {
     private class SubWord(val timeSec: Double, val word: String, val firstInCue: Boolean)
 
     private val words = ArrayList<SubWord>()
@@ -70,7 +70,7 @@ internal class WordAnchorMatcher(cues: List<Triple<Long, Long, String>>) {
      * neighbour bonuses, so sums over a window are exact and do not depend on summation order.
      */
     inner class Votes internal constructor(heard: List<HeardWord>) {
-        internal val owner: WordAnchorMatcher get() = this@WordAnchorMatcher
+        val owner: WordAnchorMatcher get() = this@WordAnchorMatcher
         internal var size = 0
             private set
         internal var mediaSec = DoubleArray(INITIAL_CAPACITY)

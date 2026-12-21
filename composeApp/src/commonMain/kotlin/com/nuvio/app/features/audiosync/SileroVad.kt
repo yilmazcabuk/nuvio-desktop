@@ -99,9 +99,9 @@ internal class SileroVad(private val weights: SileroVadWeights) {
     }
 
     companion object {
-        const val SAMPLE_RATE = 16_000
-        const val CHUNK_SAMPLES = 512
-        const val CHUNK_DURATION_US = CHUNK_SAMPLES * 1_000_000L / SAMPLE_RATE
+        const val SAMPLE_RATE = SPEECH_SAMPLE_RATE_HZ
+        const val CHUNK_SAMPLES = SPEECH_FRAME_SAMPLES
+        const val CHUNK_DURATION_US = SPEECH_FRAME_DURATION_US
         private const val CONTEXT_SAMPLES = 64
         private const val REFLECT_PAD = 64
         private const val PADDED_SAMPLES = CONTEXT_SAMPLES + CHUNK_SAMPLES + REFLECT_PAD
