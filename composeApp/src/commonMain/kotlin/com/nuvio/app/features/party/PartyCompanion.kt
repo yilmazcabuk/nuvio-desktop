@@ -141,7 +141,7 @@ object PartyCompanion {
         when (event) {
             "chat" -> PartyChat.receive(payload)
             "media" -> payload["media"]
-                ?.let { runCatching { PartyApi.json.decodeFromJsonElement(PartyMedia.serializer(), it) }.getOrNull() }
+                ?.let { runCatching { partyJson.decodeFromJsonElement(PartyMediaPayload.serializer(), it).toMedia() }.getOrNull() }
                 ?.let { media -> updateLink { it.copy(media = media) } }
             "member_left" -> {
                 val memberId = (payload["member_id"] as? JsonPrimitive)?.contentOrNull

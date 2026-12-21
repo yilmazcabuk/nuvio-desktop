@@ -58,7 +58,7 @@ internal class NuvioPartySocket(
     }
 
     internal fun receive(text: String, onMessage: (String, JsonObject) -> Unit, onPresence: PartyPresenceHandler?) {
-        val frame = runCatching { PartyApi.json.decodeFromString<Incoming>(text) }.getOrNull() ?: return
+        val frame = runCatching { partyJson.decodeFromString<Incoming>(text) }.getOrNull() ?: return
         when (frame.type) {
             "broadcast" -> {
                 val event = frame.event ?: return

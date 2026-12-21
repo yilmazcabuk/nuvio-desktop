@@ -15,7 +15,7 @@ internal class NuvioPartyApi(
         NuvioApi.request(method, path, body, authenticated = authenticated)
     },
 ) {
-    private val json get() = PartyApi.json
+    private val json = partyJson
 
     private suspend inline fun <reified T> get(path: String, authenticated: Boolean = false): T =
         json.decodeFromString(request("GET", "/v1/party/$path", null, authenticated))
@@ -33,57 +33,64 @@ internal class NuvioPartyApi(
         return json.decodeFromString(request(method, "/v1/party$path", body, true))
     }
 
+    private suspend fun sendSnapshot(
+        method: String,
+        path: String,
+        deviceId: String? = null,
+        content: JsonObjectBuilder.() -> Unit = {},
+    ): PartySnapshot = send<PartySnapshotPayload>(method, path, deviceId, content).toSnapshot()
+
     private fun partyPath(id: String) = "/${id.encodeURLPathPart()}"
 
     suspend fun enabled(): Boolean = get("enabled")
 
     suspend fun clock(): Long = get("clock")
 
-    suspend fun preview(code: String): PartyPreview = get("preview/${code.encodeURLPathPart()}")
+    suspend fun preview(code: String): PartyPreview = get<PartyPreviewPayload>("preview/${code.encodeURLPathPart()}").toPreview()
 
     suspend fun create(identity: PartyIdentity, media: PartyMedia, playback: PartyPlayback?): PartySnapshot =
-        send("POST", "") {
-            put("identity", json.encodeToJsonElement(identity))
-            put("media", json.encodeToJsonElement(media))
+        sendSnapshot("POST", "") {
+            put("identity", json.encodeToJsonElement(identity.toPayload()))
+            put("media", json.encodeToJsonElement(media.toPayload()))
             playback?.let { put("playback", json.encodeToJsonElement(it.toPayload())) }
         }
 
     suspend fun join(code: String, identity: PartyIdentity): PartySnapshot =
-        send("POST", "/join") {
+        sendSnapshot("POST", "/join") {
             put("code", code)
-            put("identity", json.encodeToJsonElement(identity))
+            put("identity", json.encodeToJsonElement(identity.toPayload()))
         }
 
     suspend fun linkProfile(deviceId: String, profileIndex: Int, memberId: String?): PartySnapshot =
-        send("POST", "/link-profile", deviceId) {
+        sendSnapshot("POST", "/link-profile", deviceId) {
             put("profile_index", profileIndex)
             memberId?.let { put("member_id", it) }
         }
 
     suspend fun heartbeat(partyId: String, deviceId: String): PartySnapshot = try {
-        send("POST", "${partyPath(partyId)}/heartbeat", deviceId)
+        sendSnapshot("POST", "${partyPath(partyId)}/heartbeat", deviceId)
     } catch (error: NuvioApiException) {
         if (error.status != 403) throw error
         PartySnapshot(error = "not_member")
     }
 
     suspend fun update(partyId: String, deviceId: String, media: PartyMedia?, playback: PartyPlayback?): PartySnapshot =
-        send("PUT", partyPath(partyId), deviceId) {
-            media?.let { put("media", json.encodeToJsonElement(it)) }
+        sendSnapshot("PUT", partyPath(partyId), deviceId) {
+            media?.let { put("media", json.encodeToJsonElement(it.toPayload())) }
             playback?.let { put("playback", json.encodeToJsonElement(it.toPayload())) }
         }
 
     suspend fun leave(partyId: String, deviceId: String): PartySnapshot =
-        send("POST", "${partyPath(partyId)}/leave", deviceId)
+        sendSnapshot("POST", "${partyPath(partyId)}/leave", deviceId)
 
     suspend fun end(partyId: String, deviceId: String): PartySnapshot =
-        send("POST", "${partyPath(partyId)}/end", deviceId)
+        sendSnapshot("POST", "${partyPath(partyId)}/end", deviceId)
 
     suspend fun setHostOnly(partyId: String, deviceId: String, hostOnly: Boolean): PartySnapshot =
-        send("PUT", "${partyPath(partyId)}/host-only", deviceId) { put("host_only", hostOnly) }
+        sendSnapshot("PUT", "${partyPath(partyId)}/host-only", deviceId) { put("host_only", hostOnly) }
 
     suspend fun removeMember(partyId: String, deviceId: String, memberId: String): PartySnapshot =
-        send("POST", "${partyPath(partyId)}/members/remove", deviceId) { put("member_id", memberId) }
+        sendSnapshot("POST", "${partyPath(partyId)}/members/remove", deviceId) { put("member_id", memberId) }
 
     suspend fun sendMessage(partyId: String, deviceId: String, body: String, clientId: String): PartyChatSendResult =
         send("POST", "${partyPath(partyId)}/messages", deviceId) {

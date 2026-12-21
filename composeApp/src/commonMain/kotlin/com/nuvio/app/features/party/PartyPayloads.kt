@@ -3,16 +3,29 @@
 package com.nuvio.app.features.party
 
 import com.nuvio.app.features.streams.StreamBadge
-import com.nuvio.app.features.streams.StreamBehaviorHints
-import com.nuvio.app.features.streams.StreamItem
-import com.nuvio.app.features.streams.StreamProxyHeaders
-import com.nuvio.app.features.streams.toStreamClearKeys
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+internal val partyJson = Json {
+    ignoreUnknownKeys = true
+    explicitNulls = false
+    encodeDefaults = true
+}
 
 @Serializable
-data class PartySource(
+internal data class PartyIdentityPayload(
+    @SerialName("device_id") val deviceId: String,
+    @SerialName("display_name") val displayName: String,
+    @SerialName("avatar_url") val avatarUrl: String?,
+    @SerialName("avatar_color") val avatarColor: String?,
+    @SerialName("profile_index") val profileIndex: Int?,
+)
+
+internal fun PartyIdentity.toPayload() = PartyIdentityPayload(deviceId, displayName, avatarUrl, avatarColor, profileIndex)
+
+@Serializable
+internal data class PartySourcePayload(
     @SerialName("info_hash") val infoHash: String? = null,
     @SerialName("file_idx") val fileIdx: Int? = null,
     val filename: String? = null,
@@ -20,10 +33,14 @@ data class PartySource(
     @SerialName("binge_group") val bingeGroup: String? = null,
     @SerialName("addon_id") val addonId: String? = null,
     val name: String? = null,
-)
+) {
+    fun toSource() = PartySource(infoHash, fileIdx, filename, videoSize, bingeGroup, addonId, name)
+}
+
+internal fun PartySource.toPayload() = PartySourcePayload(infoHash, fileIdx, filename, videoSize, bingeGroup, addonId, name)
 
 @Serializable
-data class PartyMedia(
+internal data class PartyMediaPayload(
     val type: String,
     @SerialName("meta_id") val metaId: String,
     @SerialName("meta_type") val metaType: String,
@@ -36,14 +53,21 @@ data class PartyMedia(
     val poster: String? = null,
     val background: String? = null,
     val logo: String? = null,
-    val source: PartySource? = null,
+    val source: PartySourcePayload? = null,
 ) {
-    val key: String
-        get() = partyMediaKey(metaType, metaId, season, episode)
+    fun toMedia() = PartyMedia(
+        type, metaId, metaType, videoId, season, episode, title, episodeTitle, description, poster,
+        background, logo, source?.toSource(),
+    )
 }
 
+internal fun PartyMedia.toPayload() = PartyMediaPayload(
+    type, metaId, metaType, videoId, season, episode, title, episodeTitle, description, poster,
+    background, logo, source?.toPayload(),
+)
+
 @Serializable
-data class PartyStream(
+internal data class PartyStreamPayload(
     @SerialName("media_key") val mediaKey: String,
     val url: String,
     val headers: Map<String, String> = emptyMap(),
@@ -61,28 +85,16 @@ data class PartyStream(
     // Guests need the host's ClearKey pairs to play the same stream.
     @SerialName("clear_keys") val clearKeys: String? = null,
 ) {
-    fun toStreamItem(): StreamItem = StreamItem(
-        name = name,
-        description = description,
-        url = url,
-        addonName = addonName,
-        addonId = addonId,
-        addonLogo = addonLogo,
-        streamType = streamType,
-        behaviorHints = StreamBehaviorHints(
-            bingeGroup = bingeGroup,
-            videoSize = videoSize,
-            filename = filename,
-            proxyHeaders = StreamProxyHeaders(request = headers, response = responseHeaders),
-            clearKeys = clearKeys?.let(::JsonPrimitive).toStreamClearKeys(),
-        ),
-        badges = badges,
+    fun toStream() = PartyStream(
+        mediaKey, url, headers, responseHeaders, name, description, addonName, addonId, addonLogo,
+        filename, videoSize, bingeGroup, streamType, badges, clearKeys,
     )
 }
 
-internal fun isShareableStreamUrl(url: String): Boolean = SHAREABLE_URL.containsMatchIn(url)
-
-private val SHAREABLE_URL = Regex("^https?://(?!localhost|127\\.|0\\.0\\.0\\.0|\\[::1])[^\\s/]+", RegexOption.IGNORE_CASE)
+internal fun PartyStream.toPayload() = PartyStreamPayload(
+    mediaKey, url, headers, responseHeaders, name, description, addonName, addonId, addonLogo,
+    filename, videoSize, bingeGroup, streamType, badges, clearKeys,
+)
 
 @Serializable
 internal data class PartyPlaybackPayload(
@@ -102,27 +114,28 @@ internal fun PartyPlayback.toPayload() =
     PartyPlaybackPayload(seq, memberId, paused, positionMs, rate, at, mediaKey, waiting)
 
 @Serializable
-data class PartyMember(
-    override val id: String,
+internal data class PartyMemberPayload(
+    val id: String,
     @SerialName("display_name") val displayName: String,
     @SerialName("avatar_url") val avatarUrl: String? = null,
     @SerialName("avatar_color") val avatarColor: String? = null,
-) : PartyParticipant
+) {
+    fun toMember() = PartyMember(id, displayName, avatarUrl, avatarColor)
+}
 
 @Serializable
-data class PartyPreview(
-    val media: PartyMedia? = null,
-    val host: PartyMember? = null,
+internal data class PartyPreviewPayload(
+    val media: PartyMediaPayload? = null,
+    val host: PartyMemberPayload? = null,
     val members: Int = 0,
     @SerialName("max_members") val maxMembers: Int = 0,
     val error: String? = null,
 ) {
-    val isFull: Boolean
-        get() = maxMembers in 1..members
+    fun toPreview() = PartyPreview(media?.toMedia(), host?.toMember(), members, maxMembers, error)
 }
 
 @Serializable
-enum class PartyMemberStatus {
+internal enum class PartyStatusPayload {
     @SerialName("browsing") Browsing,
     @SerialName("loading") Loading,
     @SerialName("buffering") Buffering,
@@ -131,38 +144,42 @@ enum class PartyMemberStatus {
 }
 
 @Serializable
-data class PartyPresence(
-    @SerialName("member_id") override val memberId: String,
-    val status: PartyMemberStatus = PartyMemberStatus.Browsing,
-    @SerialName("media_key") override val mediaKey: String? = null,
+internal data class PartyPresencePayload(
+    @SerialName("member_id") val memberId: String,
+    val status: PartyStatusPayload = PartyStatusPayload.Browsing,
+    @SerialName("media_key") val mediaKey: String? = null,
     @SerialName("behind_ms") val behindMs: Long? = null,
-) : MemberPresence {
-    override val isWaiting: Boolean
-        get() = status == PartyMemberStatus.Loading || status == PartyMemberStatus.Buffering
+) {
+    fun toPresence() = PartyPresence(memberId, PartyMemberStatus.valueOf(status.name), mediaKey, behindMs)
 }
 
+internal fun PartyPresence.toPayload() =
+    PartyPresencePayload(memberId, PartyStatusPayload.valueOf(status.name), mediaKey, behindMs)
+
 @Serializable
-internal data class PartyInfo(
+internal data class PartyInfoPayload(
     val id: String,
     val code: String,
     @SerialName("host_member_id") val hostMemberId: String? = null,
     @SerialName("host_only") val hostOnly: Boolean = false,
-    val media: PartyMedia,
+    val media: PartyMediaPayload,
     @SerialName("playback") private val playbackPayload: PartyPlaybackPayload? = null,
     @SerialName("max_members") val maxMembers: Int = 3,
 ) {
-    val playback: PartyPlayback? get() = playbackPayload?.toPlayback()
+    fun toInfo() = PartyInfo(id, code, hostMemberId, hostOnly, media.toMedia(), playbackPayload?.toPlayback(), maxMembers)
 }
 
 @Serializable
-internal data class PartySnapshot(
-    val party: PartyInfo? = null,
-    val members: List<PartyMember> = emptyList(),
+internal data class PartySnapshotPayload(
+    val party: PartyInfoPayload? = null,
+    val members: List<PartyMemberPayload> = emptyList(),
     @SerialName("member_id") val memberId: String? = null,
     @SerialName("server_time_ms") val serverTimeMs: Long? = null,
     val error: String? = null,
     val ok: Boolean? = null,
-)
+) {
+    fun toSnapshot() = PartySnapshot(party?.toInfo(), members.map { it.toMember() }, memberId, serverTimeMs, error, ok)
+}
 
 @Serializable
 internal data class PartyChatPayload(
@@ -187,65 +204,4 @@ internal data class PartyChatSendResult(
 internal data class PartyChatHistory(
     val messages: List<PartyChatPayload> = emptyList(),
     val error: String? = null,
-)
-
-enum class PartyError {
-    NotFound,
-    Full,
-    Removed,
-    Ended,
-    RateLimited,
-    SignInRequired,
-    Unavailable,
-    Network,
-}
-
-internal fun partyErrorOf(code: String?): PartyError? = when (code) {
-    null -> null
-    "party_not_found" -> PartyError.NotFound
-    "party_full" -> PartyError.Full
-    "removed", "not_member" -> PartyError.Removed
-    "party_ended" -> PartyError.Ended
-    "rate_limited" -> PartyError.RateLimited
-    "unavailable" -> PartyError.Unavailable
-    else -> PartyError.Network
-}
-
-data class ActiveParty(
-    val id: String,
-    val code: String,
-    override val memberId: String,
-    override val hostMemberId: String?,
-    override val members: List<PartyMember>,
-    override val presence: Map<String, PartyPresence>,
-    val media: PartyMedia,
-    val maxMembers: Int,
-    override val connected: Boolean,
-    override val hostOnly: Boolean = false,
-    val sharing: Boolean = false,
-) : PartyRoom {
-    override val mediaKey: String get() = media.key
-
-    fun member(id: String?): PartyMember? = members.firstOrNull { it.id == id }
-}
-
-data class PartyUiState(
-    val party: ActiveParty? = null,
-    val busy: Boolean = false,
-)
-
-sealed interface PartyEvent {
-    data class MemberJoined(val name: String) : PartyEvent
-    data class MemberLeft(val name: String) : PartyEvent
-    data object Removed : PartyEvent
-    data object Ended : PartyEvent
-    data class MediaChanged(val media: PartyMedia) : PartyEvent
-    data class ControlChanged(val hostOnly: Boolean) : PartyEvent
-}
-
-data class PartyNotice(
-    val name: String,
-    val action: PartyAction,
-    val positionMs: Long,
-    val rate: Float,
 )

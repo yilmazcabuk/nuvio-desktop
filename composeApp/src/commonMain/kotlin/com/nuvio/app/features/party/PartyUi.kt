@@ -77,13 +77,6 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
-internal enum class PartyPresenceState {
-    Watching,
-    Busy,
-    Away,
-    Offline,
-}
-
 internal data class ProfileAvatar(
     val name: String,
     val imageUrl: String?,
@@ -317,24 +310,6 @@ internal fun rememberProfileAvatar(): ProfileAvatar {
         color = profile?.avatarColorHex,
     )
 }
-
-private fun ActiveParty.presenceOf(member: PartyMember): PartyPresence? =
-    presence[member.id] ?: PartyPresence(memberId = member.id).takeIf { member.id == memberId }
-
-internal fun ActiveParty.presenceState(member: PartyMember): PartyPresenceState {
-    val presence = presenceOf(member) ?: return PartyPresenceState.Offline
-    if (presence.mediaKey != media.key) return PartyPresenceState.Away
-    return when (presence.status) {
-        PartyMemberStatus.Ready -> PartyPresenceState.Watching
-        PartyMemberStatus.Loading, PartyMemberStatus.Buffering -> PartyPresenceState.Busy
-        PartyMemberStatus.Browsing, PartyMemberStatus.Behind -> PartyPresenceState.Away
-    }
-}
-
-internal fun ActiveParty.behindMs(member: PartyMember): Long? =
-    presenceOf(member)
-        ?.takeIf { it.status == PartyMemberStatus.Behind && it.mediaKey == media.key }
-        ?.let { it.behindMs ?: 0L }
 
 internal val PartyError.messageRes: StringResource
     get() = when (this) {

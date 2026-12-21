@@ -5,9 +5,6 @@ import com.nuvio.app.core.network.SupabaseProvider
 import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -16,28 +13,15 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
-@Serializable
-internal data class PartyIdentity(
-    @SerialName("device_id") val deviceId: String,
-    @SerialName("display_name") val displayName: String,
-    @SerialName("avatar_url") val avatarUrl: String?,
-    @SerialName("avatar_color") val avatarColor: String?,
-    @SerialName("profile_index") val profileIndex: Int?,
-)
-
 internal object PartyApi {
     private val native = NuvioPartyApi()
-    val json = Json {
-        ignoreUnknownKeys = true
-        explicitNulls = false
-        encodeDefaults = true
-    }
+    private val json = partyJson
 
     suspend fun create(identity: PartyIdentity, media: PartyMedia, playback: PartyPlayback?): PartySnapshot =
         if (NuvioApi.isActive) native.create(identity, media, playback)
         else callWithProfile("watch_party_create", identity.profileIndex, buildJsonObject {
             putIdentity(identity)
-            put("p_media", json.encodeToJsonElement(media))
+            put("p_media", json.encodeToJsonElement(media.toPayload()))
             put("p_playback", playback?.let { json.encodeToJsonElement(it.toPayload()) } ?: JsonNull)
         })
 
@@ -59,7 +43,7 @@ internal object PartyApi {
     suspend fun preview(code: String): PartyPreview {
         if (NuvioApi.isActive) return native.preview(code)
         val body = SupabaseProvider.client.postgrest.rpc("watch_party_preview", buildJsonObject { put("p_code", code) }).data
-        return json.decodeFromString(PartyPreview.serializer(), body)
+        return json.decodeFromString(PartyPreviewPayload.serializer(), body).toPreview()
     }
 
     suspend fun heartbeat(partyId: String, deviceId: String): PartySnapshot =
@@ -74,7 +58,7 @@ internal object PartyApi {
         else call("watch_party_update", buildJsonObject {
             put("p_party_id", partyId)
             put("p_device_id", deviceId)
-            media?.let { put("p_media", json.encodeToJsonElement(it)) }
+            media?.let { put("p_media", json.encodeToJsonElement(it.toPayload())) }
             playback?.let { put("p_playback", json.encodeToJsonElement(it.toPayload())) }
         })
 
@@ -141,7 +125,7 @@ internal object PartyApi {
 
     private suspend fun call(function: String, params: JsonObject): PartySnapshot {
         val body = SupabaseProvider.client.postgrest.rpc(function, params).data
-        return json.decodeFromString(PartySnapshot.serializer(), body)
+        return json.decodeFromString(PartySnapshotPayload.serializer(), body).toSnapshot()
     }
 
     private suspend fun callWithProfile(function: String, profileIndex: Int?, params: JsonObject): PartySnapshot {

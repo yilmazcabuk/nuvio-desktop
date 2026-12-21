@@ -135,7 +135,7 @@ object PartyChat {
     internal fun receive(payload: JsonObject) {
         scope.launch {
             if (room == null) return@launch
-            val message = runCatching { PartyApi.json.decodeFromJsonElement(PartyChatPayload.serializer(), payload) }
+            val message = runCatching { partyJson.decodeFromJsonElement(PartyChatPayload.serializer(), payload) }
                 .getOrNull() ?: return@launch
             apply(listOf(message), replaceOlder = false, notify = true)
         }

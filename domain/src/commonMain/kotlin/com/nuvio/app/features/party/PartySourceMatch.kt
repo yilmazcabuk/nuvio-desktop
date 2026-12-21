@@ -2,7 +2,7 @@ package com.nuvio.app.features.party
 
 import com.nuvio.app.features.streams.StreamItem
 
-internal fun PartySource.matches(stream: StreamItem): Boolean {
+fun PartySource.matches(stream: StreamItem): Boolean {
     val hash = infoHash?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
     val streamHash = stream.p2pInfoHash?.lowercase()
     if (hash != null && streamHash != null) {

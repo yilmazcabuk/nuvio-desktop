@@ -50,6 +50,11 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Clock
 import kotlin.time.TimeSource
 
+data class PartyUiState(
+    val party: ActiveParty? = null,
+    val busy: Boolean = false,
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 object PartyRepository {
     private val log = Logger.withTag("Party")
@@ -346,7 +351,7 @@ object PartyRepository {
                 val current = _playback.value ?: return
                 runCatching { channel?.send("state", encodePlayback(current)) }
             }
-            "status" -> decode(payload, PartyPresence.serializer())?.let(::applyStatus)
+            "status" -> decode(payload, PartyPresencePayload.serializer())?.toPresence()?.let(::applyStatus)
             "control" -> {
                 val hostOnly = (payload["host_only"] as? JsonPrimitive)?.booleanOrNull ?: return
                 if (party.hostOnly == hostOnly) return
@@ -364,7 +369,7 @@ object PartyRepository {
                 finish(PartyEvent.Ended)
             }
             "media" -> {
-                val media = payload["media"]?.let { decode(it, PartyMedia.serializer()) } ?: return
+                val media = payload["media"]?.let { decode(it, PartyMediaPayload.serializer())?.toMedia() } ?: return
                 val playback = payload["playback"]?.takeIf { it !is JsonNull }?.let { decode(it, PartyPlaybackPayload.serializer())?.toPlayback() }
                 applyMedia(media, playback)
             }
@@ -372,7 +377,7 @@ object PartyRepository {
                 if (party.isHost || payload.string("member_id") != party.hostMemberId) return
                 _sharedStream.value = payload["stream"]
                     ?.takeIf { it !is JsonNull }
-                    ?.let { decode(it, PartyStream.serializer()) }
+                    ?.let { decode(it, PartyStreamPayload.serializer())?.toStream() }
                     ?.takeIf { isShareableStreamUrl(it.url) }
             }
             "chat" -> PartyChat.receive(payload)
@@ -386,7 +391,7 @@ object PartyRepository {
         presence -= left.toSet()
         joins.forEach { (key, value) ->
             if (key == party.memberId || key in presence) return@forEach
-            val decoded = decode(value, PartyPresence.serializer()) ?: PartyPresence(memberId = key)
+            val decoded = decode(value, PartyPresencePayload.serializer())?.toPresence() ?: PartyPresence(memberId = key)
             presence[key] = decoded.copy(memberId = key)
             if (decoded.status == PartyMemberStatus.Ready) coordinator.stopIgnoring(key)
         }
@@ -642,39 +647,22 @@ object PartyRepository {
         _sharedStream.value = stream
         val payload = buildJsonObject {
             put("member_id", party.memberId)
-            put("stream", stream?.let { PartyApi.json.encodeToJsonElement(PartyStream.serializer(), it) } ?: JsonNull)
+            put("stream", stream?.let { partyJson.encodeToJsonElement(PartyStreamPayload.serializer(), it.toPayload()) } ?: JsonNull)
         }
         runCatching { channel?.send("stream", payload) }
     }
 
     private fun encodePlayback(playback: PartyPlayback): JsonObject =
-        PartyApi.json.encodeToJsonElement(PartyPlaybackPayload.serializer(), playback.toPayload()).jsonObject
+        partyJson.encodeToJsonElement(PartyPlaybackPayload.serializer(), playback.toPayload()).jsonObject
 
     private fun encodePresence(presence: PartyPresence): JsonObject =
-        PartyApi.json.encodeToJsonElement(PartyPresence.serializer(), presence).jsonObject
+        partyJson.encodeToJsonElement(PartyPresencePayload.serializer(), presence.toPayload()).jsonObject
 
     private fun <T> decode(element: JsonElement, serializer: KSerializer<T>): T? =
-        runCatching { PartyApi.json.decodeFromJsonElement(serializer, element) }.getOrNull()
+        runCatching { partyJson.decodeFromJsonElement(serializer, element) }.getOrNull()
 
     private fun JsonObject.string(key: String): String? =
         (get(key) as? JsonPrimitive)?.contentOrNull
-
-    private fun PartySnapshot.toActiveParty(): ActiveParty? {
-        val info = party ?: return null
-        val self = memberId ?: return null
-        return ActiveParty(
-            id = info.id,
-            code = info.code,
-            memberId = self,
-            hostMemberId = info.hostMemberId,
-            members = members,
-            presence = emptyMap(),
-            media = info.media,
-            maxMembers = info.maxMembers,
-            connected = false,
-            hostOnly = info.hostOnly,
-        )
-    }
 
     private const val DEFAULT_NAME = "Nuvio"
     private val COLOR_PATTERN = Regex("^#[0-9A-Fa-f]{6}$")

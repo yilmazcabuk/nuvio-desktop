@@ -69,35 +69,6 @@ class PartySyncTest {
         assertEquals(listOf("c"), PartySync.waitingMemberIds(party, ignored = emptySet()))
     }
 
-    @Test
-    fun behindPresenceSurvivesTheWire() {
-        val presence = PartyPresence("b", PartyMemberStatus.Behind, "movie|tt1||", behindMs = 15_000)
-        val encoded = PartyApi.json.encodeToString(PartyPresence.serializer(), presence)
-        assertEquals(presence, PartyApi.json.decodeFromString(PartyPresence.serializer(), encoded))
-    }
-
-    @Test
-    fun previewsReadTheServerReply() {
-        val preview = PartyApi.json.decodeFromString(
-            PartyPreview.serializer(),
-            """{"host":{"id":"h","avatar_url":null,"avatar_color":"#48B461","display_name":"Aju"},""" +
-                """"media":{"type":"series","title":"Ted Lasso","season":1,"episode":6,"description":"Richmond plays Everton.",""" +
-                """"meta_id":"tt10986410","video_id":"tt10986410:1:6","meta_type":"series"},""" +
-                """"members":1,"max_members":3}""",
-        )
-        assertEquals("Ted Lasso", preview.media?.title)
-        assertEquals(6, preview.media?.episode)
-        assertEquals("Richmond plays Everton.", preview.media?.description)
-        assertEquals(null, preview.media?.source)
-        assertEquals(PartyMember(id = "h", displayName = "Aju", avatarColor = "#48B461"), preview.host)
-        assertFalse(preview.isFull)
-        assertTrue(preview.copy(members = 3).isFull)
-
-        val missing = PartyApi.json.decodeFromString(PartyPreview.serializer(), """{"error":"party_not_found"}""")
-        assertEquals(PartyError.NotFound, partyErrorOf(missing.error))
-        assertEquals(null, missing.media)
-    }
-
     private fun party(memberId: String, hostMemberId: String, online: List<String>) = ActiveParty(
         id = "p",
         code = "ABC234",
@@ -109,4 +80,20 @@ class PartySyncTest {
         maxMembers = 3,
         connected = true,
     )
+
+    @Test
+    fun presenceDistinguishesOfflineWatchingAndBehindOnTheSameTitle() {
+        val party = party("a", "a", emptyList())
+        val member = requireNotNull(party.member("b"))
+        assertEquals(PartyPresenceState.Offline, party.presenceState(member))
+        assertEquals(PartyMemberStatus.Browsing, party.presenceOf(requireNotNull(party.member("a")))?.status)
+        val ready = PartyPresence("b", PartyMemberStatus.Ready, party.mediaKey)
+        fun withPresence(status: PartyPresence) = party.copy(presence = mapOf("b" to status))
+        assertEquals(PartyPresenceState.Watching, withPresence(ready).presenceState(member))
+        assertEquals(PartyPresenceState.Busy, withPresence(ready.copy(status = PartyMemberStatus.Buffering)).presenceState(member))
+        val behind = ready.copy(status = PartyMemberStatus.Behind, behindMs = 1000L)
+        assertEquals(PartyPresenceState.Away, withPresence(behind).presenceState(member))
+        assertEquals(1000L, withPresence(behind).behindMs(member))
+        assertEquals(null, withPresence(behind.copy(mediaKey = "other")).behindMs(member))
+    }
 }
