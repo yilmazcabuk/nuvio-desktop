@@ -10,7 +10,7 @@ import com.nuvio.app.features.player.SubtitleSyncCue
  * versa). Comparing dialogue-to-dialogue lets AutoSync achieve high coverage and tight alignment,
  * while the rendered/retimed subtitle keeps every original SDH cue untouched.
  */
-internal object AutoSyncSdhCueFilter {
+object AutoSyncSdhCueFilter {
     private const val MIN_DIALOGUE_CUES = 20
     private const val MIN_SDH_CUES_TO_FILTER = 10
     private const val MIN_SDH_RATIO_TO_FILTER = 0.05
@@ -52,7 +52,7 @@ internal object AutoSyncSdhCueFilter {
      * (`[...]`, `(...)`, `♪...♪`, `♫...♫`, or music symbols only). Lines containing spoken
      * dialogue alongside a tag (e.g. `(whispering) Come here.`) return false.
      */
-    internal fun isPureSdhCueText(text: String): Boolean {
+    fun isPureSdhCueText(text: String): Boolean {
         val len = text.length
         if (len == 0) return false
         var lineStart = 0

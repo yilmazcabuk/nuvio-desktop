@@ -2,15 +2,14 @@ package com.nuvio.app.features.autosync
 
 import com.nuvio.app.features.player.SubtitleSyncCue
 import kotlin.concurrent.Volatile
-import kotlinx.atomicfu.locks.SynchronizedObject
-import kotlinx.atomicfu.locks.synchronized
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.time.TimeMark
-import kotlin.time.TimeSource
 
 /**
  * Lightweight, text-independent full-timeline subtitle retiming.
@@ -26,7 +25,7 @@ import kotlin.time.TimeSource
  * This file is deliberately commonMain and player-independent so the algorithm can be unit-tested
  * without Android, Media3, networking, or playback state.
  */
-internal object AutoSyncTimelineRetimer {
+object AutoSyncTimelineRetimer {
     private const val MIN_CUES = 4
     private const val BAND_RADIUS_CUES = 28
     private const val DP_MAX_GAP_BRIDGE_CUES = 250
@@ -166,7 +165,7 @@ internal object AutoSyncTimelineRetimer {
     private const val GROUPED_REPLY_CONTEXT_GROUP_RADIUS = 2
     private const val GROUPED_REPLY_REFERENCE_NEIGHBOR_RADIUS = 2
 
-    internal fun normalizeExternalTimeline(
+    fun normalizeExternalTimeline(
         cues: List<SubtitleSyncCue>,
     ): List<SubtitleSyncCue> {
         if (cues.size < 2) return cues
@@ -207,13 +206,13 @@ internal object AutoSyncTimelineRetimer {
      * SDH and over-segmented references (1.5x the target's cues or more) legitimately produce
      * ambiguous delay-only margins, so the margin gate is relaxed for them.
      */
-    internal fun shouldRelaxDelayOnlyMargin(
+    fun shouldRelaxDelayOnlyMargin(
         sdhReference: Boolean,
         referenceSize: Int,
         targetSize: Int,
     ): Boolean = sdhReference || referenceSize.toLong() * 2L >= targetSize.toLong() * 3L
 
-    internal fun prepareUnitActivity(
+    fun prepareUnitActivity(
         cues: List<SubtitleSyncCue>,
     ): PreparedActivity? {
         if (cues.size < MIN_CUES) return null
@@ -250,10 +249,11 @@ internal object AutoSyncTimelineRetimer {
         precomputedDelayOnlyEvidence: DelayOnlySearchEvidence? = null,
         allowPrecomputedDelayFastPath: Boolean = true,
         cancellationCheck: (() -> Unit)? = null,
+        markNow: (() -> TimeMark)? = null,
         timingObserver: ((AutoSyncRetimePhaseTimings) -> Unit)? = null,
     ): AutoSyncTimelineRetimeResult? {
         val timingEnabled = timingObserver != null
-        val totalMark = if (timingEnabled) TimeSource.Monotonic.markNow() else null
+        val totalMark = if (timingEnabled) markNow?.invoke() else null
         var prepareActivityMs = 0L
         var delayValidationMs = 0L
         var activitySearchMs = 0L
@@ -278,7 +278,7 @@ internal object AutoSyncTimelineRetimer {
         }
 
         if (!discoverAlignment) {
-            val dpMark = if (timingEnabled) TimeSource.Monotonic.markNow() else null
+            val dpMark = if (timingEnabled) markNow?.invoke() else null
             val result = retimeWithSeed(
                 reference = reference,
                 target = target,
@@ -289,7 +289,7 @@ internal object AutoSyncTimelineRetimer {
             ) ?: return null
             dpMs += elapsedMs(dpMark)
 
-            val validationMark = if (timingEnabled) TimeSource.Monotonic.markNow() else null
+            val validationMark = if (timingEnabled) markNow?.invoke() else null
             var finalized = result.copy(
                 alignmentSource = "provided",
                 alignmentScale = coarseScale,
@@ -315,7 +315,7 @@ internal object AutoSyncTimelineRetimer {
             return finalized
         }
 
-        val prepareMark = if (timingEnabled) TimeSource.Monotonic.markNow() else null
+        val prepareMark = if (timingEnabled) markNow?.invoke() else null
         val referenceActivity =
             preparedReferenceActivity ?: prepareUnitActivity(reference) ?: return null
         val targetActivity =
@@ -334,7 +334,7 @@ internal object AutoSyncTimelineRetimer {
                 alignment.segmentsPassed >= DELAY_ONLY_FAST_PATH_REQUIRED_SEGMENTS
         }
         if (fastDelayOnly != null) {
-            val fastDpMark = if (timingEnabled) TimeSource.Monotonic.markNow() else null
+            val fastDpMark = if (timingEnabled) markNow?.invoke() else null
             val fastResult = retimeWithSeed(
                 reference = reference,
                 target = target,
@@ -347,7 +347,7 @@ internal object AutoSyncTimelineRetimer {
             dpMs += elapsedMs(fastDpMark)
             if (fastResult != null) {
                 val fastValidationMark =
-                    if (timingEnabled) TimeSource.Monotonic.markNow() else null
+                    if (timingEnabled) markNow?.invoke() else null
                 val validatedFast = finalizeDiscoveredResult(
                     result = fastResult,
                     referenceSize = reference.size,
@@ -418,7 +418,7 @@ internal object AutoSyncTimelineRetimer {
             return sparse
         }
 
-        val activityMark = if (timingEnabled) TimeSource.Monotonic.markNow() else null
+        val activityMark = if (timingEnabled) markNow?.invoke() else null
         var alignment = discoverActivityAlignment(
             reference = reference,
             target = target,
@@ -431,7 +431,7 @@ internal object AutoSyncTimelineRetimer {
         activitySearchMs += elapsedMs(activityMark)
         if (alignment == null) return trySparseFallback()
 
-        val delayMark = if (timingEnabled) TimeSource.Monotonic.markNow() else null
+        val delayMark = if (timingEnabled) markNow?.invoke() else null
         var delayOnly = resolveDelayOnlyFor(alignment, precomputedDelayOnly)
         delayValidationMs += elapsedMs(delayMark)
 
@@ -520,7 +520,7 @@ internal object AutoSyncTimelineRetimer {
                 cancellationCheck = cancellationCheck,
             )
         ) {
-            val wideActivityMark = if (timingEnabled) TimeSource.Monotonic.markNow() else null
+            val wideActivityMark = if (timingEnabled) markNow?.invoke() else null
             val wideAlignment = discoverActivityAlignment(
                 reference = reference,
                 target = target,
@@ -532,7 +532,7 @@ internal object AutoSyncTimelineRetimer {
             )
             activitySearchMs += elapsedMs(wideActivityMark)
             if (wideAlignment != null) {
-                val wideDelayMark = if (timingEnabled) TimeSource.Monotonic.markNow() else null
+                val wideDelayMark = if (timingEnabled) markNow?.invoke() else null
                 val wideDelayOnly = resolveDelayOnlyFor(wideAlignment, reusablePrecomputed = null)
                 delayValidationMs += elapsedMs(wideDelayMark)
                 val wideScore = wideDelayOnly?.score ?: wideAlignment.score
@@ -597,7 +597,7 @@ internal object AutoSyncTimelineRetimer {
             )
         }
 
-        val dpMark = if (timingEnabled) TimeSource.Monotonic.markNow() else null
+        val dpMark = if (timingEnabled) markNow?.invoke() else null
         val result = retimeWithSeed(
             reference = reference,
             target = target,
@@ -610,7 +610,7 @@ internal object AutoSyncTimelineRetimer {
         dpMs += elapsedMs(dpMark)
         if (result == null) return trySparseFallback()
 
-        val validationMark = if (timingEnabled) TimeSource.Monotonic.markNow() else null
+        val validationMark = if (timingEnabled) markNow?.invoke() else null
         var finalized = finalizeDiscoveredResult(
             result = result,
             referenceSize = reference.size,
@@ -637,7 +637,7 @@ internal object AutoSyncTimelineRetimer {
                         abs(refined.second - candidateInterceptMs) >= AFFINE_REFINE_MIN_INTERCEPT_DELTA_MS
                     )
             ) {
-                val refinedDpMark = if (timingEnabled) TimeSource.Monotonic.markNow() else null
+                val refinedDpMark = if (timingEnabled) markNow?.invoke() else null
                 val refinedRaw = retimeWithSeed(
                     reference = reference,
                     target = target,
@@ -1429,7 +1429,7 @@ internal object AutoSyncTimelineRetimer {
         }
     }
 
-    internal fun findDelayOnlyAlignment(
+    fun findDelayOnlyAlignment(
         reference: List<SubtitleSyncCue>,
         target: List<SubtitleSyncCue>,
         allowAmbiguousMargin: Boolean = false,
@@ -1446,7 +1446,7 @@ internal object AutoSyncTimelineRetimer {
         )
     }
 
-    internal fun prepareDelayOnlySearchEvidence(
+    fun prepareDelayOnlySearchEvidence(
         referenceActivity: PreparedActivity,
         targetActivity: PreparedActivity,
         cancellationCheck: (() -> Unit)? = null,
@@ -1550,7 +1550,7 @@ internal object AutoSyncTimelineRetimer {
         )
     }
 
-    internal fun findDelayOnlyAlignmentPrepared(
+    fun findDelayOnlyAlignmentPrepared(
         referenceActivity: PreparedActivity,
         targetActivity: PreparedActivity,
         targetSize: Int,
@@ -2151,7 +2151,7 @@ internal object AutoSyncTimelineRetimer {
         23.976 / 24.0,
     )
 
-    internal fun buildDelayOnlyTimeline(
+    fun buildDelayOnlyTimeline(
         target: List<SubtitleSyncCue>,
         alignment: AutoSyncDelayOnlyAlignment,
     ): AutoSyncTimelineRetimeResult {
@@ -2911,7 +2911,7 @@ internal object AutoSyncTimelineRetimer {
         return compatible.toDouble() / result.groups.size
     }
 
-    internal class ActivityTimeline(
+    class ActivityTimeline(
         val binCount: Int,
         val packed: LongArray,
         val wordPrefix: IntArray,
@@ -2930,41 +2930,37 @@ internal object AutoSyncTimelineRetimer {
         }
     }
 
-    internal class PreparedActivity(
+    @OptIn(ExperimentalAtomicApi::class)
+    class PreparedActivity(
         val coarse: ActivityTimeline,
         val fine: ActivityTimeline,
         /** Sorted cue start times, for breaking ties between equally overlapping delays. */
         val starts: LongArray = LongArray(0),
     ) {
-        private val scaledCoarseLock = SynchronizedObject()
-        private var scaledCoarseCache: MutableMap<Double, ActivityTimeline?>? = null
+        // A reference may be compared with several subtitles in parallel. Publish
+        // only complete snapshots so readers never see a partially built timeline.
+        private val scaledCoarseCache = AtomicReference<Map<Double, ActivityTimeline?>>(emptyMap())
 
         fun scaledCoarse(scale: Double, cues: List<SubtitleSyncCue>): ActivityTimeline? {
             if (scale == 1.0) return coarse
-            synchronized(scaledCoarseLock) {
-                val map = scaledCoarseCache
-                if (map != null && map.containsKey(scale)) {
-                    return map[scale]
-                }
-            }
+            var cached = scaledCoarseCache.load()
+            if (scale in cached) return cached[scale]
             val built = buildActivityTimeline(cues, scale, ACTIVITY_COARSE_BIN_MS)
-            synchronized(scaledCoarseLock) {
-                val map = scaledCoarseCache ?: HashMap<Double, ActivityTimeline?>(8).also {
-                    scaledCoarseCache = it
-                }
-                map[scale] = built
+            while (!scaledCoarseCache.compareAndSet(cached, cached + (scale to built))) {
+                cached = scaledCoarseCache.load()
+                if (scale in cached) return cached[scale]
             }
             return built
         }
     }
 
-    internal data class ActivityCandidate(
+    data class ActivityCandidate(
         val scale: Double,
         val interceptMs: Long,
         val score: Double,
     )
 
-    internal class DelayOnlySearchSeed(
+    class DelayOnlySearchSeed(
         val coarse: ActivityCandidate,
         val margin: Double,
         fine: ActivityCandidate?,
@@ -2987,7 +2983,7 @@ internal object AutoSyncTimelineRetimer {
             )
     }
 
-    internal data class DelayOnlySearchEvidence(
+    data class DelayOnlySearchEvidence(
         /** Coarse score per offset, where index 0 is [firstOffsetBins]; NaN when unscorable. */
         val coarseScores: DoubleArray,
         val firstOffsetBins: Int,
@@ -3366,7 +3362,7 @@ internal object AutoSyncTimelineRetimer {
 }
 
 
-internal data class AutoSyncRetimePhaseTimings(
+data class AutoSyncRetimePhaseTimings(
     val path: String,
     val prepareActivityMs: Long,
     val delayValidationMs: Long,
@@ -3375,7 +3371,7 @@ internal data class AutoSyncRetimePhaseTimings(
     val validationMs: Long,
     val totalMs: Long,
 )
-internal data class AutoSyncCueGroup(
+data class AutoSyncCueGroup(
     val referenceStartIndex: Int,
     val referenceCount: Int,
     val targetStartIndex: Int,
@@ -3383,14 +3379,14 @@ internal data class AutoSyncCueGroup(
     val cost: Double,
 )
 
-internal data class AutoSyncRetimedCue(
+data class AutoSyncRetimedCue(
     val originalStartTimeMs: Long,
     val originalEndTimeMs: Long,
     val startTimeMs: Long,
     val endTimeMs: Long,
 )
 
-internal data class AutoSyncDelayOnlyAlignment(
+data class AutoSyncDelayOnlyAlignment(
     val offsetMs: Double,
     val score: Double,
     val margin: Double,
@@ -3398,7 +3394,7 @@ internal data class AutoSyncDelayOnlyAlignment(
     val stableSegmentMarginOverride: Boolean = false,
 )
 
-internal data class AutoSyncTimelineRetimeResult(
+data class AutoSyncTimelineRetimeResult(
     val cues: List<AutoSyncRetimedCue>,
     val groups: List<AutoSyncCueGroup>,
     val targetCoverage: Double,
@@ -3432,7 +3428,7 @@ internal data class AutoSyncTimelineRetimeResult(
  * Largest correction the alignment transform applies anywhere in the subtitle's span. The
  * transform is linear, so the extremes are at the first and last cue.
  */
-internal fun AutoSyncTimelineRetimeResult.maxAlignmentShiftMs(): Double {
+fun AutoSyncTimelineRetimeResult.maxAlignmentShiftMs(): Double {
     fun shiftAt(timeMs: Long): Double =
         abs((alignmentScale - 1.0) * timeMs + alignmentInterceptMs)
     val first = cues.firstOrNull()?.originalStartTimeMs ?: return abs(alignmentInterceptMs)
@@ -3447,7 +3443,7 @@ private const val TRANSFORM_DISAGREEMENT_MS = 300.0
  * target, at most one is right, and the one whose matched groups fit tighter wins. Returns null
  * when the transforms agree (or fit equally), leaving the normal quality ranking in charge.
  */
-internal fun preferTighterFitOnDisagreement(
+fun preferTighterFitOnDisagreement(
     candidate: AutoSyncTimelineRetimeResult,
     current: AutoSyncTimelineRetimeResult,
 ): Boolean? {

@@ -8,7 +8,7 @@ import kotlin.math.max
  * for long files. Nuvio TV's own [com.nuvio.tv.ui.screens.player.PlayerSubtitleCueParser] only
  * reads SRT and WebVTT, so AutoSync keeps this one to itself and leaves Nuvio's untouched.
  */
-internal object AutoSyncSubtitleCueParser {
+object AutoSyncSubtitleCueParser {
     private const val CANCELLATION_CHECK_INTERVAL = 64
     private val ttmlDetectRegex = Regex("""<tt[\s>]""", RegexOption.IGNORE_CASE)
     private val ttmlParagraphRegex = Regex("""(?is)<p\b([^>]*)>(.*?)</p>""")
@@ -31,7 +31,7 @@ internal object AutoSyncSubtitleCueParser {
             cancellationCheck = null,
         )
 
-    internal fun parse(
+    fun parse(
         text: String,
         sourceUrl: String?,
         cancellationCheck: (() -> Unit)?,
@@ -47,7 +47,7 @@ internal object AutoSyncSubtitleCueParser {
         }
     }
 
-    internal fun cleanText(rawText: String): String {
+    fun cleanText(rawText: String): String {
         if (rawText.indexOf('\uFEFF') < 0 && rawText.indexOf('\r') < 0) return rawText
         val len = rawText.length
         val out = StringBuilder(len)
@@ -94,7 +94,7 @@ internal object AutoSyncSubtitleCueParser {
     }
 
     /** Exact zero-regex equivalent of `Regex("""^[ \t]*\[Events\][ \t]*$""", IGNORE_CASE + MULTILINE)`. */
-    internal fun hasAssEventsHeader(text: String): Boolean {
+    fun hasAssEventsHeader(text: String): Boolean {
         val len = text.length
         var idx = text.indexOf('[')
         while (idx >= 0 && idx + 8 <= len) {
@@ -420,7 +420,7 @@ internal object AutoSyncSubtitleCueParser {
         }
     }
 
-    internal fun findNextAssSectionAfterBulk(text: String, startPos: Int): Int {
+    fun findNextAssSectionAfterBulk(text: String, startPos: Int): Int {
         val len = text.length
         var scan = startPos
         while (scan < len) {
@@ -450,7 +450,7 @@ internal object AutoSyncSubtitleCueParser {
         return len
     }
 
-    internal fun splitAssCommaRanges(
+    fun splitAssCommaRanges(
         text: String,
         start: Int,
         end: Int,
@@ -664,7 +664,7 @@ internal object AutoSyncSubtitleCueParser {
         return false
     }
 
-    internal fun indexOfArrow(text: String, start: Int, end: Int): Int {
+    fun indexOfArrow(text: String, start: Int, end: Int): Int {
         val limit = end - 3
         var i = start
         while (i <= limit) {
@@ -698,7 +698,7 @@ internal object AutoSyncSubtitleCueParser {
     /**
      * Exact zero-allocation equivalent of `Regex("""(?:(\d+):)?(\d{1,2}):(\d{2})([.,](\d+))?""")`.
      */
-    internal fun parseTimestampMsRange(text: CharSequence, rawStart: Int, rawEnd: Int): Long? {
+    fun parseTimestampMsRange(text: CharSequence, rawStart: Int, rawEnd: Int): Long? {
         var i = rawStart
         var end = rawEnd
         while (i < end && text[i].isWhitespace()) i++
@@ -792,13 +792,13 @@ internal object AutoSyncSubtitleCueParser {
     private fun List<String>.indexOfField(name: String): Int =
         indexOfFirst { it.equals(name, ignoreCase = true) }
 
-    internal fun trimStartIndex(text: CharSequence, start: Int, end: Int): Int {
+    fun trimStartIndex(text: CharSequence, start: Int, end: Int): Int {
         var i = start
         while (i < end && text[i].isWhitespace()) i++
         return i
     }
 
-    internal fun trimEndIndex(text: CharSequence, start: Int, end: Int): Int {
+    fun trimEndIndex(text: CharSequence, start: Int, end: Int): Int {
         var i = end
         while (i > start && text[i - 1].isWhitespace()) i--
         return i

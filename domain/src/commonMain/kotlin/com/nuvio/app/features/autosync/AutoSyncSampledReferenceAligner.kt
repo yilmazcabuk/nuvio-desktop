@@ -5,7 +5,7 @@ import kotlin.math.abs
 import kotlin.math.roundToLong
 
 /** Conservative constant-delay matcher for sparse embedded subtitle timelines. */
-internal object AutoSyncSampledReferenceAligner {
+object AutoSyncSampledReferenceAligner {
     private const val MAX_OFFSET_MS = 180_000L
     private const val HISTOGRAM_BIN_MS = 250L
     private const val MAX_HISTOGRAM_BIN = (MAX_OFFSET_MS / HISTOGRAM_BIN_MS).toInt()

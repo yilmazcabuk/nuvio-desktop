@@ -12,13 +12,13 @@ import kotlin.math.max
  * Tracks that are near-identical in timing (e.g. CHS / CHT / bilingual variants from one source)
  * are grouped first, so correlated copies cannot outvote an independent track.
  */
-internal object AutoSyncReferenceConsistency {
-    internal const val MAX_CHECKED_REFERENCES = 8
+object AutoSyncReferenceConsistency {
+    const val MAX_CHECKED_REFERENCES = 8
     private const val MAX_CHECKED_SOURCES = 6
     private const val SAME_SOURCE_MIN_OVERLAP = 0.90
     private const val MAX_AGREEING_OFFSET_MS = 1_000.0
 
-    internal data class Reference(
+    data class Reference(
         val key: String,
         val activity: AutoSyncTimelineRetimer.PreparedActivity,
         val cueCount: Int,
@@ -81,7 +81,7 @@ internal object AutoSyncReferenceConsistency {
     }
 
     /** Near-identical timing (e.g. CHS / CHT / bilingual variants of one source). */
-    internal fun isSameSource(
+    fun isSameSource(
         first: AutoSyncTimelineRetimer.PreparedActivity,
         second: AutoSyncTimelineRetimer.PreparedActivity,
     ): Boolean = fineActivityOverlap(first, second) >= SAME_SOURCE_MIN_OVERLAP

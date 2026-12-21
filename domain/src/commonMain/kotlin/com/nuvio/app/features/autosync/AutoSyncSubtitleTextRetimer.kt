@@ -8,7 +8,7 @@ package com.nuvio.app.features.autosync
  * Handles SRT, WebVTT and ASS/SSA. Returns null for any other format, or when the text has no
  * timing to rewrite.
  */
-internal object AutoSyncSubtitleTextRetimer {
+object AutoSyncSubtitleTextRetimer {
     private val ttmlRegex = Regex("""<tt[\s>]""", RegexOption.IGNORE_CASE)
     private const val ASS_DEFAULT_FIELD_COUNT = 10
     private const val ASS_DEFAULT_START_INDEX = 1

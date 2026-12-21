@@ -9,7 +9,7 @@ package com.nuvio.app.features.autosync
  * Near-identical tracks (one source in several variants) count once, so copies of a single
  * unsuitable source cannot end the search on their own.
  */
-internal class AutoSyncNoFitTracker(
+class AutoSyncNoFitTracker(
     private val stopAfterSources: Int = DEFAULT_STOP_AFTER_SOURCES,
 ) {
     private val noFitSources = ArrayList<AutoSyncTimelineRetimer.PreparedActivity>(stopAfterSources)

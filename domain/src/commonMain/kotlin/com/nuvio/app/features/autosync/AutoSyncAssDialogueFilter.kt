@@ -16,7 +16,7 @@ import com.nuvio.app.features.player.SubtitleSyncCue
  * Effect are dropped too. The filter only narrows what AutoSync compares; the subtitle that is shown
  * and retimed keeps every event.
  */
-internal object AutoSyncAssDialogueFilter {
+object AutoSyncAssDialogueFilter {
     private const val MIN_DIALOGUE_EVENTS = 20
     private const val TYPESET_STYLE_RATIO = 0.5
     private const val MIN_DIALOGUE_DURATION_MS = 300L
@@ -34,9 +34,9 @@ internal object AutoSyncAssDialogueFilter {
             """internal|narrat\w*|overlap|top|alt|sub|subs|subtitles?)(?:$|[^a-z])""",
     )
 
-    internal data class Style(val name: String, val alignment: Int?)
+    data class Style(val name: String, val alignment: Int?)
 
-    internal data class Event(
+    data class Event(
         val startTimeMs: Long,
         val endTimeMs: Long,
         val style: String,
@@ -165,7 +165,7 @@ internal object AutoSyncAssDialogueFilter {
      * Exact zero-regex match inside ASS `{...}` override blocks for:
      * `\\(?:pos|move|org|i?clip)\s*\(|\\t\s*\(|\\p[1-9]|\\[kK][fo]?\d|\\fr[xyz]?-?\d|\\fa[xy]`
      */
-    internal fun hasTypesetTag(rawText: String): Boolean {
+    fun hasTypesetTag(rawText: String): Boolean {
         val len = rawText.length
         var blockStart = rawText.indexOf('{')
         while (blockStart >= 0 && blockStart + 2 < len) {

@@ -88,7 +88,7 @@ class AutoSyncReliabilityAndEdgeCasesTest {
         val ref = realisticMovieCues(250, startMs = 30_000L, stepMinMs = 1_400L, stepSpreadMs = 3_800L, seed = 1)
         val unrelated = realisticMovieCues(240, startMs = 30_000L, stepMinMs = 1_400L, stepSpreadMs = 3_800L, seed = 999)
         var timings: AutoSyncRetimePhaseTimings? = null
-        val result = AutoSyncTimelineRetimer.retime(ref, unrelated, 1.0, 0.0, discoverAlignment = true, timingObserver = { timings = it })
+        val result = AutoSyncTimelineRetimer.retime(ref, unrelated, 1.0, 0.0, discoverAlignment = true, markNow = kotlin.time.TimeSource.Monotonic::markNow, timingObserver = { timings = it })
         assertNotNull(result)
         assertFalse(result!!.confident)
         assertTrue(AutoSyncNoFitTracker.confirmsNoFit(result, sampledReference = false))

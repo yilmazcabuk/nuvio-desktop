@@ -2,7 +2,6 @@ package com.nuvio.app.features.autosync
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -231,15 +230,6 @@ class AutoSyncSubtitleTextRetimerTest {
         val delayOnly = timeline(cues = emptyList(), interceptMs = 1_000.0)
 
         assertNull(AutoSyncSubtitleTextRetimer.retime(malformed, delayOnly))
-    }
-
-    @Test
-    fun legacyMatroskaAssCodecIdsAreTreatedAsAss() {
-        listOf("S_TEXT/ASS", "S_TEXT/SSA", "S_ASS", "S_SSA", "s_ass").forEach { codecId ->
-            assertTrue(EmbeddedSubtitleTimelineLoader.isMatroskaAssCodec(codecId), codecId)
-        }
-        assertFalse(EmbeddedSubtitleTimelineLoader.isMatroskaAssCodec("S_TEXT/UTF8"))
-        assertFalse(EmbeddedSubtitleTimelineLoader.isMatroskaAssCodec(null))
     }
 
     private fun shifted(srtOrVtt: String, offsetMs: Long): AutoSyncTimelineRetimeResult =

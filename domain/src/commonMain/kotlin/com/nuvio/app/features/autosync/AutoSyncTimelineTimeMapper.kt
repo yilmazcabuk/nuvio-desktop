@@ -3,7 +3,7 @@ package com.nuvio.app.features.autosync
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
-internal interface SubtitleTimeMapping {
+interface SubtitleTimeMapping {
     fun mapStartMs(originalMs: Long): Long
 
     fun mapEndMs(originalMs: Long): Long
@@ -13,7 +13,7 @@ internal interface SubtitleTimeMapping {
  * Maps original subtitle times onto a retimed AutoSync timeline: the nearest retimed cue boundary
  * when one is close enough, otherwise the timeline's whole-film transform.
  */
-internal class AutoSyncTimelineTimeMapper(private val timeline: AutoSyncTimelineRetimeResult) : SubtitleTimeMapping {
+class AutoSyncTimelineTimeMapper(private val timeline: AutoSyncTimelineRetimeResult) : SubtitleTimeMapping {
     private val startOriginal: LongArray
     private val startRetimed: LongArray
     private val endOriginal: LongArray
