@@ -5,7 +5,6 @@ import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.core.poster.CustomPosterUrlStorage
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.MetaPreview
-import com.nuvio.app.features.mdblist.MdbListSettings
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import com.nuvio.app.features.tracking.TrackingSettingsRepository
@@ -115,24 +114,7 @@ class MetaDetailsPosterNavigationTest {
         assertEquals(recommendation.poster, poster.rawPosterUrl)
     }
 
-    @Suppress("UNCHECKED_CAST")
     private fun cache(meta: MetaDetails, enriched: Boolean = false) {
-        val repositoryClass = MetaDetailsRepository::class.java
-        val fingerprint = repositoryClass.getDeclaredMethod(
-            "buildMetaScreenSettingsFingerprint",
-            MdbListSettings::class.java,
-        ).apply { isAccessible = true }
-            .invoke(MetaDetailsRepository, MdbListSettingsRepository.snapshot()) as String
-        val entryClass = repositoryClass.declaredClasses.single { it.simpleName == "CachedMetaEntry" }
-        val entry = entryClass.getDeclaredConstructor(
-            MetaDetails::class.java,
-            MetaDetails::class.java,
-            String::class.java,
-        ).apply { isAccessible = true }
-            .newInstance(meta, meta.takeIf { enriched }, fingerprint.takeIf { enriched })
-        val cache = repositoryClass.getDeclaredField("cachedMetaByRequestKey")
-            .apply { isAccessible = true }
-            .get(MetaDetailsRepository) as MutableMap<String, Any>
-        cache["${meta.type}:${meta.id}"] = entry
+        MetaDetailsRepository.cache(meta.type, meta.id, meta, meta.takeIf { enriched })
     }
 }

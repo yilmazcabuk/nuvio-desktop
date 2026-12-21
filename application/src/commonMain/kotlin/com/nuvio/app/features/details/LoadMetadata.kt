@@ -196,6 +196,15 @@ class LoadMetadata<Ratings>(
         return display(cachedMeta)
     }
 
+    /** Store a known result under the original lookup key, including any provider alias. */
+    fun cache(type: String, id: String, base: MetaDetails, enriched: MetaDetails? = null) {
+        cachedMetaByRequestKey["$type:$id"] = CachedMetaEntry(
+            baseMeta = base,
+            metaScreenMeta = enriched,
+            metaScreenSettingsFingerprint = enriched?.let { fingerprint(ratings()) },
+        )
+    }
+
     fun clear() {
         activeRequestKey = null
         cachedMetaByRequestKey.clear()
@@ -209,7 +218,7 @@ class LoadMetadata<Ratings>(
             return runCatching { serverDetails(ref).meta }
                 .onFailure { if (it is CancellationException) throw it }
                 .getOrNull()
-                ?.also { if (cacheResult) cachedMetaByRequestKey[requestKey] = CachedMetaEntry(baseMeta = it) }
+                ?.also { if (cacheResult) cache(type, id, it) }
         }
 
         val metaLookupId = resolveMetaLookupId(itemId = id, itemType = type)
@@ -223,7 +232,7 @@ class LoadMetadata<Ratings>(
 
         return (meta ?: tryFetchTmdbFallbackMeta(type = type, id = id))?.also { result ->
             if (cacheResult) {
-                cachedMetaByRequestKey[requestKey] = CachedMetaEntry(baseMeta = result)
+                cache(type, id, result)
             }
         }
     }
