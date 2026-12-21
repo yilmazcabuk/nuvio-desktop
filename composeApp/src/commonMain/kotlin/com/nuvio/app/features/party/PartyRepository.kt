@@ -72,6 +72,10 @@ object PartyRepository {
     val isSupported get() = session.isSupported
     val canUse get() = session.canUse
 
+    internal suspend fun followPlayback(player: PartyPlaybackDevice) {
+        FollowPartyPlayback(session, TimeSource.Monotonic) { message -> log.i { message } }.run(player)
+    }
+
     fun nowMs(): Long = session.nowMs()
     suspend fun create(media: PartyMedia): PartyError? = session.create(media)
     suspend fun join(code: String): PartyError? = session.join(code)

@@ -43,14 +43,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import co.touchlab.kermit.Logger
 import com.nuvio.app.features.party.ActiveParty
 import com.nuvio.app.features.party.PartyAction
 import com.nuvio.app.core.sync.AppForegroundMonitor
 import com.nuvio.app.core.sync.AppVisibility
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.party.PartyChat
-import com.nuvio.app.features.party.PartyCorrection
 import com.nuvio.app.features.party.PartyEvent
 import com.nuvio.app.features.party.PartyMedia
 import com.nuvio.app.features.party.PartyMemberStatus
@@ -60,7 +58,13 @@ import com.nuvio.app.features.party.PartyPlayback
 import com.nuvio.app.features.party.PartyRepository
 import com.nuvio.app.features.party.PartySource
 import com.nuvio.app.features.party.PartyStream
-import com.nuvio.app.features.party.isShareableStreamUrl
+import com.nuvio.app.features.party.PARTY_DESCRIPTION_LIMIT
+import com.nuvio.app.features.party.PartyMediaChange
+import com.nuvio.app.features.party.PartyPlaybackDevice
+import com.nuvio.app.features.party.changeFrom
+import com.nuvio.app.features.party.projectedPositionMs
+import com.nuvio.app.features.party.shouldPauseOnExit
+import com.nuvio.app.features.party.toPartyStream
 import com.nuvio.app.features.party.PartySync
 import com.nuvio.app.features.party.message
 import com.nuvio.app.features.party.UnreadBadge
@@ -69,7 +73,6 @@ import com.nuvio.app.features.party.partyMediaKey
 import com.nuvio.app.isDesktop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.party_action_paused
@@ -85,10 +88,7 @@ import nuvio.composeapp.generated.resources.party_waiting
 import nuvio.composeapp.generated.resources.party_waiting_for
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.TimeMark
-import kotlin.time.TimeSource
 
 internal val PlayerScreenRuntime.partyKey: String
     get() = partyMediaKey(parentMetaType, parentMetaId, activeSeasonNumber, activeEpisodeNumber)
@@ -192,7 +192,7 @@ internal fun PlayerScreenRuntime.currentPartyMedia(): PartyMedia = PartyMedia(
     episode = activeEpisodeNumber,
     title = title,
     episodeTitle = activeEpisodeTitle,
-    description = activePauseDescription?.take(DESCRIPTION_LIMIT),
+    description = activePauseDescription?.take(PARTY_DESCRIPTION_LIMIT),
     poster = poster,
     background = background,
     logo = logo,
@@ -206,39 +206,21 @@ internal fun PlayerScreenRuntime.currentPartyMedia(): PartyMedia = PartyMedia(
     ),
 )
 
-internal fun PlayerScreenRuntime.currentPartyStream(): PartyStream? {
-    val stream = activeStream ?: return null
-    if (!isShareableStreamUrl(activeSourceUrl) || activeSourceAudioUrl != null) return null
-    // A media server stream that signs in through its headers would hand the server token to every member.
-    if (stream.serverTarget != null && activeSourceHeaders.isNotEmpty()) return null
-    return PartyStream(
-        mediaKey = partyKey,
-        url = activeSourceUrl,
-        headers = activeSourceHeaders,
-        responseHeaders = activeSourceResponseHeaders,
-        name = stream.name,
-        description = stream.description,
-        addonName = stream.addonName,
-        addonId = stream.addonId,
-        addonLogo = stream.addonLogo,
-        filename = activeSourceFilename ?: stream.behaviorHints.filename,
-        videoSize = stream.behaviorHints.videoSize,
-        bingeGroup = stream.behaviorHints.bingeGroup,
-        streamType = activeStreamType,
-        badges = stream.badges,
-        clearKeys = stream.behaviorHints.clearKeys,
-    )
-}
+internal fun PlayerScreenRuntime.currentPartyStream(): PartyStream? = activeStream?.toPartyStream(
+    mediaKey = partyKey,
+    url = activeSourceUrl,
+    audioUrl = activeSourceAudioUrl,
+    headers = activeSourceHeaders,
+    responseHeaders = activeSourceResponseHeaders,
+    filename = activeSourceFilename,
+    streamType = activeStreamType,
+)
 
 internal fun PlayerScreenRuntime.partyBaseRate(): Float =
     PartyRepository.playback.value?.rate ?: playbackSnapshot.playbackSpeed
 
-internal fun PlayerScreenRuntime.currentPlaybackPositionMs(): Long {
-    val snapshot = playbackSnapshot
-    if (!snapshot.isPlaying || snapshot.isLoading) return snapshot.positionMs
-    val elapsedMs = playbackSnapshotMark?.elapsedNow()?.inWholeMilliseconds?.coerceIn(0L, 1_000L) ?: 0L
-    return snapshot.positionMs + (elapsedMs * snapshot.playbackSpeed).toLong()
-}
+internal fun PlayerScreenRuntime.currentPlaybackPositionMs(): Long =
+    playbackSnapshot.projectedPositionMs(playbackSnapshotMark?.elapsedNow()?.inWholeMilliseconds)
 
 internal fun PlayerScreenRuntime.publishPartyPlayback(
     positionMs: Long = currentPlaybackPositionMs(),
@@ -263,26 +245,20 @@ private fun PlayerScreenRuntime.applyPartyPaused(paused: Boolean, force: Boolean
 }
 
 private fun PlayerScreenRuntime.handlePartyMediaChange(media: PartyMedia) {
-    if (media.key == partyKey) return
-    val season = media.season
-    val episode = media.episode
-    if (media.metaId == parentMetaId && isSeries && season != null && episode != null) {
-        val next = nextEpisodeInfo
-        if (next != null && next.hasAired && next.season == season && next.episode == episode) {
-            playNextEpisode()
-            return
-        }
-        val video = playerMetaVideos.firstOrNull { it.season == season && it.episode == episode }
-        if (video != null) {
-            episodeStreamsPanelState = EpisodeStreamsPanelState(showStreams = true, selectedEpisode = video)
+    when (val change = media.changeFrom(partyKey, parentMetaId, isSeries, nextEpisodeInfo, playerMetaVideos)) {
+        PartyMediaChange.Unchanged -> Unit
+        PartyMediaChange.PlayNext -> playNextEpisode()
+        is PartyMediaChange.SelectEpisode -> {
+            episodeStreamsPanelState = EpisodeStreamsPanelState(showStreams = true, selectedEpisode = change.video)
             showEpisodesPanel = true
             showPartyPanel = false
-            return
+        }
+        PartyMediaChange.DifferentTitle -> {
+            showPartyChat = false
+            showPartyPanel = true
+            partyPanelToken += 1L
         }
     }
-    showPartyChat = false
-    showPartyPanel = true
-    partyPanelToken += 1L
 }
 
 @Composable
@@ -357,184 +333,52 @@ internal fun PlayerScreenRuntime.BindPartyEffects() {
             clearPartyNudge()
             return@LaunchedEffect
         }
-        val clock = TimeSource.Monotonic
-        var bufferingSince: TimeMark? = null
-        var mismatchSince: TimeMark? = null
-        var lastSeek: TimeMark? = null
-        var lastCorrection: TimeMark? = null
-        var lastSeq: Pair<Long, String?>? = null
-        var lastStatus: Triple<PartyMemberStatus, String, Long?>? = null
-        var wasInBackground = false
-        var publishedInitial = false
-        var seekLeadMs = 0L
-        var measureSeekLead = false
-        var wasBehind = false
-        while (isActive) {
-            delay(PARTY_TICK)
-            val party = PartyRepository.state.value.party ?: break
-            val snapshot = playbackSnapshot
-            val awayFromPlayback = partyAppInBackground &&
-                (playerController as? PlayerSystemControlSource)?.keepsPlaybackInBackground != true
-            val resumedFromBackground = wasInBackground && !partyAppInBackground
-            wasInBackground = partyAppInBackground
-            if (resumedFromBackground) lastSeq = null
-            val behindGap = PartyRepository.playback.value
-                ?.takeIf { partyBehind && party.media.key == partyKey }
-                ?.let { PartySync.expectedPositionMs(it, PartyRepository.nowMs(), snapshot.durationMs) - currentPlaybackPositionMs() }
-            val status = when {
-                errorMessage != null || awayFromPlayback -> PartyMemberStatus.Browsing
-                behindGap != null -> PartyMemberStatus.Behind
-                !initialLoadCompleted -> PartyMemberStatus.Loading
-                snapshot.isLoading && !snapshot.isEnded -> {
-                    val since = bufferingSince ?: clock.markNow().also { bufferingSince = it }
-                    if (since.elapsedNow() > BUFFERING_REPORT_DELAY) PartyMemberStatus.Buffering else PartyMemberStatus.Ready
-                }
-                else -> {
-                    bufferingSince = null
-                    PartyMemberStatus.Ready
-                }
-            }
-            val reportedStatus = Triple(
-                status,
-                partyKey,
-                behindGap?.takeIf { status == PartyMemberStatus.Behind }?.let(PartySync::reportedGapMs),
-            )
-            if (reportedStatus != lastStatus) {
-                lastStatus = reportedStatus
-                PartyRepository.setLocalStatus(status, partyKey, reportedStatus.third)
-            }
 
-            val controller = playerController
-            if (party.media.key != partyKey || controller == null || errorMessage != null || awayFromPlayback) {
-                clearPartyNudge()
-                continue
-            }
-            val playback = PartyRepository.playback.value
-            if (playback == null) {
-                if (initialLoadCompleted && !publishedInitial && party.isHost) {
-                    publishedInitial = true
-                    PartyRepository.publishPlayback(
-                        paused = !shouldPlay,
-                        positionMs = snapshot.positionMs,
-                        rate = snapshot.playbackSpeed,
-                    )
-                }
-                continue
-            }
-            publishedInitial = true
-            if (!initialLoadCompleted) continue
-            if (partyBehind && party.canControl) partyBehind = false
-            if (partyBehind) {
-                clearPartyNudge(playback)
-                mismatchSince = null
-                val gap = PartySync.expectedPositionMs(playback, PartyRepository.nowMs(), snapshot.durationMs) - currentPlaybackPositionMs()
-                if (PartySync.shouldRejoin(gap, playing = shouldPlay && !snapshot.isLoading)) {
-                    partyBehind = false
-                } else {
-                    val shown = partyBehindMs
-                    if (shown == null || abs(gap - shown) >= BEHIND_DISPLAY_STEP_MS) partyBehindMs = gap.coerceAtLeast(0L)
-                    wasBehind = true
-                    continue
-                }
-            }
-            if (wasBehind) {
-                wasBehind = false
-                lastSeq = null
-                partyBehindMs = null
-                if (!party.canControl) showPartyMessage(getString(Res.string.party_caught_up))
-            }
-            val expected = PartySync.expectedPositionMs(playback, PartyRepository.nowMs(), snapshot.durationMs)
-            val identity = playback.seq to playback.memberId
-            if (identity != lastSeq) {
-                val forced = lastSeq == null
-                lastSeq = identity
-                applyPartyPaused(playback.paused, force = forced)
-                val own = playback.memberId == party.memberId && !forced
-                if ((!own || playback.paused) && abs(snapshot.positionMs - expected) > PartySync.PAUSED_TOLERANCE_MS) {
-                    controller.seekTo(if (playback.paused) expected else expected + seekLeadMs)
-                    measureSeekLead = !playback.paused
-                }
-                lastSeek = clock.markNow()
-                if (partyRateNudge == null && abs(snapshot.playbackSpeed - playback.rate) > 0.01f) {
-                    controller.setPlaybackSpeed(playback.rate)
-                }
-                mismatchSince = null
-                continue
-            }
-
-            if (snapshot.isLoading || isScrubbingTimeline || snapshot.isEnded) {
-                mismatchSince = null
-                continue
-            }
-
-            if (snapshot.isPlaying != shouldPlay) {
-                val since = mismatchSince ?: clock.markNow().also { mismatchSince = it }
-                if (since.elapsedNow() > OUTSIDE_TOGGLE_DELAY) {
-                    mismatchSince = null
-                    when {
-                        party.canControl -> {
-                            shouldPlay = snapshot.isPlaying
-                            PartyRepository.publishPlayback(
-                                paused = !snapshot.isPlaying,
-                                positionMs = snapshot.positionMs,
-                                rate = playback.rate,
-                            )
-                        }
-                        snapshot.isPlaying -> applyPartyPaused(playback.paused, force = true)
-                        else -> {
-                            partyBehind = true
-                            shouldPlay = false
-                        }
-                    }
-                }
-                continue
-            }
-            mismatchSince = null
-
-            val settled = lastSeek?.let { it.elapsedNow() > SEEK_SETTLE } ?: true
-            val due = lastCorrection?.let { it.elapsedNow() >= CORRECTION_INTERVAL } ?: true
-            if (!settled || !due) continue
-            lastCorrection = clock.markNow()
-            val drift = snapshot.positionMs - expected
-            if (measureSeekLead && !playback.paused) {
-                measureSeekLead = false
-                if (abs(drift) < MAX_SEEK_LEAD_MS) seekLeadMs = (seekLeadMs - drift).coerceIn(0L, MAX_SEEK_LEAD_MS)
-            }
-            when (val correction = PartySync.correction(snapshot.positionMs, expected, playback, partyRateNudge != null)) {
-                is PartyCorrection.Seek -> {
-                    partyLog.i { "Seeking $drift ms back into sync with ${seekLeadMs} ms lead" }
-                    clearPartyNudge(playback)
-                    val target = if (playback.paused) correction.positionMs else correction.positionMs + seekLeadMs
-                    controller.seekTo(if (snapshot.durationMs > 0L) target.coerceAtMost(snapshot.durationMs) else target)
-                    lastSeek = clock.markNow()
-                    measureSeekLead = !playback.paused
-                }
-                is PartyCorrection.Nudge -> {
-                    if (partyRateNudge != correction.rate) {
-                        partyLog.i { "Nudging speed to ${correction.rate} for ${snapshot.positionMs - expected} ms drift" }
-                        partyRateNudge = correction.rate
-                        controller.setPlaybackSpeed(correction.rate)
-                    }
-                }
-                PartyCorrection.InSync -> clearPartyNudge(playback)
-            }
-        }
-        clearPartyNudge()
+        PartyRepository.followPlayback(PartyPlaybackAdapter(this@BindPartyEffects))
     }
 
     DisposableEffect(Unit) {
         onDispose {
             val party = PartyRepository.state.value.party ?: return@onDispose
             val playback = PartyRepository.playback.value
-            val othersWatching = party.presence.values.any {
-                it.memberId != party.memberId && it.mediaKey == party.media.key && it.status != PartyMemberStatus.Browsing
-            }
-            if (party.media.key == partyKey && playback != null && !playback.paused && !othersWatching) {
+
+            if (playback != null && party.shouldPauseOnExit(partyKey, playback)) {
                 PartyRepository.publishPlayback(paused = true, positionMs = playbackSnapshot.positionMs, rate = playback.rate)
             }
             PartyRepository.setLocalStatus(PartyMemberStatus.Browsing, null)
         }
     }
+}
+
+private class PartyPlaybackAdapter(private val runtime: PlayerScreenRuntime) : PartyPlaybackDevice {
+    override val playbackSnapshot get() = runtime.playbackSnapshot
+    override val partyKey get() = runtime.partyKey
+    override val hasController get() = runtime.playerController != null
+    override val hasError get() = runtime.errorMessage != null
+    override val partyAppInBackground get() = runtime.partyAppInBackground
+    override val keepsPlaybackInBackground
+        get() = (runtime.playerController as? PlayerSystemControlSource)?.keepsPlaybackInBackground == true
+    override val initialLoadCompleted get() = runtime.initialLoadCompleted
+    override val isScrubbingTimeline get() = runtime.isScrubbingTimeline
+    override var shouldPlay: Boolean
+        get() = runtime.shouldPlay
+        set(value) { runtime.shouldPlay = value }
+    override var partyBehind: Boolean
+        get() = runtime.partyBehind
+        set(value) { runtime.partyBehind = value }
+    override var partyBehindMs: Long?
+        get() = runtime.partyBehindMs
+        set(value) { runtime.partyBehindMs = value }
+    override var partyRateNudge: Float?
+        get() = runtime.partyRateNudge
+        set(value) { runtime.partyRateNudge = value }
+
+    override fun currentPlaybackPositionMs() = runtime.currentPlaybackPositionMs()
+    override fun applyPartyPaused(paused: Boolean, force: Boolean) = runtime.applyPartyPaused(paused, force)
+    override fun clearPartyNudge(playback: PartyPlayback?) = runtime.clearPartyNudge(playback)
+    override fun seekTo(positionMs: Long) { runtime.playerController?.seekTo(positionMs) }
+    override fun setPlaybackSpeed(rate: Float) { runtime.playerController?.setPlaybackSpeed(rate) }
+    override suspend fun showCaughtUp() = runtime.showPartyMessage(getString(Res.string.party_caught_up))
 }
 
 private fun PlayerScreenRuntime.clearPartyNudge(playback: PartyPlayback? = PartyRepository.playback.value) {
@@ -694,13 +538,4 @@ private fun PartyStatusPill(
     }
 }
 
-private val partyLog = Logger.withTag("Party")
-private val PARTY_TICK = 250.milliseconds
 private val NOTICE_DURATION = 3_000.milliseconds
-private val BUFFERING_REPORT_DELAY = 1_000.milliseconds
-private val OUTSIDE_TOGGLE_DELAY = 1_200.milliseconds
-private val SEEK_SETTLE = 2_500.milliseconds
-private val CORRECTION_INTERVAL = 500.milliseconds
-private const val MAX_SEEK_LEAD_MS = 3_000L
-private const val BEHIND_DISPLAY_STEP_MS = 1_000L
-private const val DESCRIPTION_LIMIT = 600
