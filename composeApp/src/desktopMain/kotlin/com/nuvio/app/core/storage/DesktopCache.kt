@@ -27,7 +27,7 @@ internal object DesktopCache {
         resources.forEach { (relativePath, url) ->
             val target = resolveTarget(directory, relativePath)
             if (!Files.exists(target)) {
-                url.openStream().use { input ->
+                url.resourceConnection().getInputStream().use { input ->
                     writeAtomically(target) { pending -> Files.copy(input, pending, StandardCopyOption.REPLACE_EXISTING) }
                 }
             }
@@ -69,10 +69,17 @@ internal object DesktopCache {
         return target
     }
 
+    // A cached JarURLConnection keeps its archive open even after the stream is closed.
+    private fun URL.resourceConnection() = openConnection().apply { useCaches = false }
+
     private fun resourceStamp(url: URL): String =
-        when (val connection = url.openConnection()) {
-            is JarURLConnection -> connection.jarEntry.let { entry -> "${entry.size}:${entry.crc}" }
-            else -> "${connection.contentLengthLong}:${connection.lastModified}"
+        when (val connection = url.resourceConnection()) {
+            is JarURLConnection -> connection.jarFile.use {
+                val entry = connection.jarEntry
+                "${entry.size}:${entry.crc}"
+            }
+            // Reading file URL metadata opens an input stream, even on a cache hit.
+            else -> connection.getInputStream().use { "${connection.contentLengthLong}:${connection.lastModified}" }
         }
 
     private fun writeIfChanged(target: Path, bytes: ByteArray) {

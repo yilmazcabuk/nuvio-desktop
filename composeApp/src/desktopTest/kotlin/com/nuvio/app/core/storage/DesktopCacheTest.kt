@@ -36,6 +36,28 @@ class DesktopCacheTest {
     }
 
     @Test
+    fun replacing_a_jar_after_a_cache_hit_reads_the_new_entry_at_the_same_url() {
+        val namespace = "test-${UUID.randomUUID()}"
+        val workDir = Files.createTempDirectory("desktop-cache-test")
+        try {
+            val jar = workDir.resolve("runtime.jar")
+            val resources = mapOf("lib.bin" to jarResource(jar, byteArrayOf(1, 2, 3)))
+            val original = DesktopCache.installVersionedResources(namespace, resources)
+            assertEquals(original, DesktopCache.installVersionedResources(namespace, resources))
+
+            Files.delete(jar)
+            val replacement = byteArrayOf(4, 5, 6)
+            jarResource(jar, replacement)
+            val updated = DesktopCache.installVersionedResources(namespace, resources)
+            assertNotEquals(original, updated)
+            assertContentEquals(replacement, Files.readAllBytes(updated.resolve("lib.bin")))
+        } finally {
+            deleteRecursively(DesktopStorage.cacheDir.resolve(namespace))
+            deleteRecursively(workDir)
+        }
+    }
+
+    @Test
     fun file_resources_are_installed() {
         val namespace = "test-${UUID.randomUUID()}"
         val workDir = Files.createTempDirectory("desktop-cache-test")
