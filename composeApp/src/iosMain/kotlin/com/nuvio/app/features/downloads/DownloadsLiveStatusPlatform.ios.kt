@@ -17,17 +17,7 @@ internal actual object DownloadsLiveStatusPlatform {
     private var lastPayload: String? = null
 
     actual fun onItemsChanged(items: List<DownloadItem>) {
-        val primary = items
-            .filter { item ->
-                item.status == DownloadStatus.Downloading ||
-                    item.status == DownloadStatus.Paused ||
-                    item.status == DownloadStatus.Failed
-            }
-            .sortedWith(
-                compareBy<DownloadItem> { statusPriority(it.status) }
-                    .thenByDescending { it.updatedAtEpochMs },
-            )
-            .firstOrNull()
+        val primary = items.primaryDownload()
 
         val payload = primary?.let { item ->
             json.encodeToString(
@@ -38,13 +28,7 @@ internal actual object DownloadsLiveStatusPlatform {
                     status = item.status.name,
                     downloadedBytes = item.downloadedBytes,
                     totalBytes = item.totalBytes,
-                    progressPercent = if (item.totalBytes != null && item.totalBytes > 0L) {
-                        ((item.downloadedBytes.toDouble() / item.totalBytes.toDouble()) * 100.0)
-                            .toInt()
-                            .coerceIn(0, 100)
-                    } else {
-                        -1
-                    },
+                    progressPercent = downloadProgressPercent(item),
                 ),
             )
         }
@@ -62,12 +46,6 @@ internal actual object DownloadsLiveStatusPlatform {
         NSNotificationCenter.defaultCenter.postNotificationName(notificationName, null)
     }
 
-    private fun statusPriority(status: DownloadStatus): Int = when (status) {
-        DownloadStatus.Downloading -> 0
-        DownloadStatus.Paused -> 1
-        DownloadStatus.Failed -> 2
-        DownloadStatus.Completed -> 3
-    }
 }
 
 @Serializable

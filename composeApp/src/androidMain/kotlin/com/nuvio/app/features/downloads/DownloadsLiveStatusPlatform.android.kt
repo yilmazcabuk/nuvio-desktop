@@ -51,7 +51,7 @@ internal actual object DownloadsLiveStatusPlatform {
         activeItems.filterNot { it.id in managedIds }.forEach { item ->
             val renderState = RenderState(
                 status = item.status,
-                progressPercent = progressPercent(item),
+                progressPercent = downloadProgressPercent(item),
                 downloadedBucket = item.downloadedBytes / (512L * 1024L),
                 totalBytes = item.totalBytes,
                 errorMessage = item.errorMessage,
@@ -143,7 +143,7 @@ internal actual object DownloadsLiveStatusPlatform {
                         ),
                     )
 
-                val progress = progressPercent(item)
+                val progress = downloadProgressPercent(item)
                 if (progress >= 0) {
                     notificationBuilder.setProgress(100, progress, false)
                 } else {
@@ -223,13 +223,6 @@ internal actual object DownloadsLiveStatusPlatform {
         } else {
             "${"%.1f".format(value)} ${units[unitIndex]}"
         }
-    }
-
-    private fun progressPercent(item: DownloadItem): Int {
-        val total = item.totalBytes?.takeIf { it > 0L } ?: return -1
-        return ((item.downloadedBytes.toDouble() / total.toDouble()) * 100.0)
-            .toInt()
-            .coerceIn(0, 100)
     }
 
     private fun buildActionPendingIntent(
