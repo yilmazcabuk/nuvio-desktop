@@ -8,7 +8,6 @@ import com.nuvio.app.features.details.MetaCompany
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaPerson
 import com.nuvio.app.features.details.MetaTrailer
-import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.MoreLikeThisSource
 import com.nuvio.app.features.details.PersonDetail
 import com.nuvio.app.features.home.MetaPreview
@@ -241,27 +240,12 @@ object TmdbMetadataService {
         }
     }
 
-    private fun shouldPreferCrewCredits(knownForDepartment: String?): Boolean {
-        val department = knownForDepartment?.trim()?.lowercase() ?: return false
-        return department.isNotBlank() && department != "acting" && department != "actors"
-    }
-
     private data class PersonCreditBuckets(
         val castMovieCredits: List<MetaPreview>,
         val crewMovieCredits: List<MetaPreview>,
         val castTvCredits: List<MetaPreview>,
         val crewTvCredits: List<MetaPreview>,
     )
-
-    private fun selectPreferredCredits(
-        preferCrew: Boolean,
-        castCredits: List<MetaPreview>,
-        crewCredits: List<MetaPreview>,
-    ): List<MetaPreview> = when {
-        preferCrew && crewCredits.isNotEmpty() -> crewCredits
-        castCredits.isNotEmpty() -> castCredits
-        else -> crewCredits
-    }
 
     private fun mapPersonMovieCreditsFromCast(
         cast: List<TmdbPersonCreditCast>,
@@ -674,260 +658,22 @@ object TmdbMetadataService {
         )
     }
 
-    private fun buildEntityMediaOrder(
-        entityKind: TmdbEntityKind,
-        sourceType: String,
-    ): List<TmdbEntityMediaType> {
-        if (entityKind == TmdbEntityKind.NETWORK) {
-            return listOf(TmdbEntityMediaType.TV)
-        }
-        return when (sourceType) {
-            "movie" -> listOf(TmdbEntityMediaType.MOVIE, TmdbEntityMediaType.TV)
-            else -> listOf(TmdbEntityMediaType.TV, TmdbEntityMediaType.MOVIE)
-        }
-    }
+    private val enrichmentWorkflow = EnrichMetadata(
+        ensureTmdbId = TmdbService::ensureTmdbId,
+        fetchEnrichment = ::fetchEnrichment,
+        fetchEpisodeEnrichment = ::fetchEpisodeEnrichment,
+        prefersTmdb = {
+            com.nuvio.app.features.tracking.TrackingSettingsRepository.ensureLoaded()
+            com.nuvio.app.features.tracking.TrackingSettingsRepository.uiState.value.moreLikeThisSource ==
+                com.nuvio.app.features.trakt.MoreLikeThisSourcePreference.TMDB
+        },
+    )
 
-    private fun normalizeEntitySourceType(sourceType: String): String {
-        return when (sourceType.trim().lowercase()) {
-            "movie" -> "movie"
-            "tv", "series", "show" -> "tv"
-            else -> "tv"
-        }
-    }
+    suspend fun enrichMeta(meta: MetaDetails, fallbackItemId: String, settings: TmdbSettings): MetaDetails =
+        enrichmentWorkflow.enrichMeta(meta, fallbackItemId, settings)
 
-    suspend fun enrichMeta(
-        meta: MetaDetails,
-        fallbackItemId: String,
-        settings: TmdbSettings,
-    ): MetaDetails {
-        if (!settings.enabled) return meta
-
-        val tmdbType = normalizeMetaType(meta.type)
-        val tmdbId = TmdbService.ensureTmdbId(meta.id, tmdbType, fallbackImdbId = meta.imdbId)
-            ?: TmdbService.ensureTmdbId(fallbackItemId, tmdbType, fallbackImdbId = meta.imdbId)
-            ?: return meta
-
-        val needsEpisodes = (
-            settings.useEpisodes || settings.useSeasonPosters
-        ) && tmdbType == "tv"
-        val (enrichment, episodeMap) = coroutineScope {
-            val enrichmentDeferred = async {
-                fetchEnrichment(
-                    tmdbId = tmdbId,
-                    mediaType = tmdbType,
-                    language = settings.language,
-                    settings = settings,
-                )
-            }
-            val episodeDeferred = if (needsEpisodes) {
-                async {
-                    val seasons = meta.videos.mapNotNull { it.season }.distinct()
-                    fetchEpisodeEnrichment(
-                        tmdbId = tmdbId,
-                        seasonNumbers = seasons,
-                        language = settings.language,
-                    )
-                }
-            } else {
-                null
-            }
-            enrichmentDeferred.await() to episodeDeferred?.await()
-        }
-
-        return applyEnrichment(
-            meta = meta,
-            enrichment = enrichment,
-            episodeMap = episodeMap.orEmpty(),
-            settings = settings,
-        )
-    }
-
-    suspend fun fetchStandaloneMeta(
-        type: String,
-        id: String,
-        settings: TmdbSettings,
-    ): MetaDetails? {
-        val tmdbId = id
-            .takeIf { it.startsWith("tmdb:", ignoreCase = true) }
-            ?.substringAfter(':')
-            ?.substringBefore(':')
-            ?.toIntOrNull()
-            ?: return null
-        val tmdbType = normalizeMetaType(type)
-        val enrichment = fetchEnrichment(
-            tmdbId = tmdbId.toString(),
-            mediaType = tmdbType,
-            language = settings.language,
-            settings = settings,
-        ) ?: return null
-
-        return buildStandaloneMeta(
-            type = type,
-            id = id,
-            tmdbId = tmdbId,
-            enrichment = enrichment,
-        )
-    }
-
-    internal fun buildStandaloneMeta(
-        type: String,
-        id: String,
-        tmdbId: Int,
-        enrichment: TmdbEnrichment,
-    ): MetaDetails =
-        MetaDetails(
-            id = id,
-            type = type,
-            name = enrichment.localizedTitle ?: "TMDB $tmdbId",
-            poster = enrichment.poster,
-            background = enrichment.backdrop,
-            logo = enrichment.logo,
-            description = enrichment.description,
-            releaseInfo = enrichment.releaseInfo,
-            lastAirDate = enrichment.lastAirDate,
-            status = enrichment.status,
-            imdbRating = enrichment.rating?.formatRating(),
-            ageRating = enrichment.ageRating,
-            runtime = enrichment.runtimeMinutes?.formatRuntime(),
-            genres = enrichment.genres,
-            director = enrichment.director,
-            writer = enrichment.writer,
-            cast = enrichment.people,
-            productionCompanies = enrichment.productionCompanies,
-            networks = enrichment.networks,
-            country = enrichment.countries.takeIf { it.isNotEmpty() }?.joinToString(", "),
-            language = enrichment.language,
-            moreLikeThis = enrichment.moreLikeThis,
-            moreLikeThisSource = MoreLikeThisSource.TMDB.takeIf { enrichment.moreLikeThis.isNotEmpty() },
-            collectionName = enrichment.collectionName,
-            collectionItems = enrichment.collectionItems,
-            trailers = enrichment.trailers,
-        )
-
-    internal fun applyEnrichment(
-        meta: MetaDetails,
-        enrichment: TmdbEnrichment?,
-        episodeMap: Map<Pair<Int, Int>, TmdbEpisodeEnrichment>,
-        settings: TmdbSettings,
-    ): MetaDetails {
-        if (enrichment == null && episodeMap.isEmpty()) return meta
-
-        var updated = meta
-
-        if (enrichment != null && settings.useArtwork) {
-            updated = updated.copy(
-                background = enrichment.backdrop ?: updated.background,
-                poster = enrichment.poster ?: updated.poster,
-                logo = enrichment.logo ?: updated.logo,
-            )
-        }
-
-        if (enrichment != null && settings.useBasicInfo) {
-            updated = updated.copy(
-                name = enrichment.localizedTitle ?: updated.name,
-                description = enrichment.description ?: updated.description,
-                imdbRating = updated.imdbRating?.takeIf { it.isNotBlank() }
-                    ?: enrichment.rating?.formatRating(),
-                genres = enrichment.genres.ifEmpty { updated.genres },
-            )
-        }
-
-        if (enrichment != null && settings.useDetails) {
-            updated = updated.copy(
-                status = enrichment.status ?: updated.status,
-                ageRating = enrichment.ageRating ?: updated.ageRating,
-                runtime = enrichment.runtimeMinutes?.formatRuntime() ?: updated.runtime,
-                country = enrichment.countries.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: updated.country,
-                language = enrichment.language ?: updated.language,
-            )
-        }
-
-        if (enrichment != null && settings.useCredits) {
-            updated = updated.copy(
-                director = enrichment.director.ifEmpty { updated.director },
-                writer = enrichment.writer.ifEmpty { updated.writer },
-                cast = enrichment.people.ifEmpty { updated.cast },
-            )
-        }
-
-        if (enrichment != null && settings.useProductions && enrichment.productionCompanies.isNotEmpty()) {
-            updated = updated.copy(productionCompanies = enrichment.productionCompanies)
-        }
-
-        if (enrichment != null && settings.useNetworks && enrichment.networks.isNotEmpty()) {
-            updated = updated.copy(networks = enrichment.networks)
-        }
-
-        if (episodeMap.isNotEmpty()) {
-            updated = updated.copy(
-                videos = meta.videos.map { video ->
-                    val key = video.season?.let { season ->
-                        video.episode?.let { episode -> season to episode }
-                    }
-                    val enrichmentForEpisode = key?.let(episodeMap::get)
-                    if (enrichmentForEpisode == null) {
-                        video
-                    } else {
-                        video.copy(
-                            title = if (settings.useEpisodes) {
-                                enrichmentForEpisode.title ?: video.title
-                            } else {
-                                video.title
-                            },
-                            overview = if (settings.useEpisodes) {
-                                enrichmentForEpisode.overview ?: video.overview
-                            } else {
-                                video.overview
-                            },
-                            released = video.released,
-                            thumbnail = if (settings.useEpisodes) {
-                                enrichmentForEpisode.thumbnail ?: video.thumbnail
-                            } else {
-                                video.thumbnail
-                            },
-                            seasonPoster = if (settings.useSeasonPosters) {
-                                enrichmentForEpisode.seasonPoster ?: video.seasonPoster
-                            } else {
-                                video.seasonPoster
-                            },
-                            runtime = if (settings.useEpisodes) {
-                                enrichmentForEpisode.runtimeMinutes ?: video.runtime
-                            } else {
-                                video.runtime
-                            },
-                        )
-                    }
-                },
-            )
-        }
-
-        if (enrichment != null && settings.useMoreLikeThis) {
-            val userMoreLikeThisSource = run {
-                com.nuvio.app.features.tracking.TrackingSettingsRepository.ensureLoaded()
-                com.nuvio.app.features.tracking.TrackingSettingsRepository.uiState.value.moreLikeThisSource
-            }
-            val tmdbIsPreferredSource = userMoreLikeThisSource == com.nuvio.app.features.trakt.MoreLikeThisSourcePreference.TMDB
-            if (tmdbIsPreferredSource || updated.moreLikeThis.isEmpty()) {
-                updated = updated.copy(
-                    moreLikeThis = enrichment.moreLikeThis,
-                    moreLikeThisSource = MoreLikeThisSource.TMDB.takeIf { enrichment.moreLikeThis.isNotEmpty() },
-                )
-            }
-        }
-
-        if (enrichment != null && settings.useCollections) {
-            updated = updated.copy(
-                collectionName = enrichment.collectionName,
-                collectionItems = enrichment.collectionItems,
-            )
-        }
-
-        if (enrichment != null && settings.useTrailers && enrichment.trailers.isNotEmpty()) {
-            updated = updated.copy(trailers = (enrichment.trailers + updated.trailers).distinctBy { it.key })
-        }
-
-        return updated
-    }
+    suspend fun fetchStandaloneMeta(type: String, id: String, settings: TmdbSettings): MetaDetails? =
+        enrichmentWorkflow.fetchStandaloneMeta(type, id, settings)
 
     private suspend fun fetchEnrichment(
         tmdbId: String,
@@ -1249,7 +995,7 @@ object TmdbMetadataService {
                     description = recommendation.overview?.trim()?.takeIf(String::isNotBlank),
                     releaseInfo = (recommendation.releaseDate ?: recommendation.firstAirDate)?.take(4),
                     rawReleaseDate = recommendation.releaseDate ?: recommendation.firstAirDate,
-                    imdbRating = recommendation.voteAverage?.formatRating(),
+                    imdbRating = recommendation.voteAverage?.formatTmdbRating(),
                 )
             }
             .take(12)
@@ -1285,7 +1031,7 @@ object TmdbMetadataService {
                     description = part.overview?.trim()?.takeIf(String::isNotBlank),
                     releaseInfo = part.releaseDate?.take(4),
                     rawReleaseDate = part.releaseDate,
-                    imdbRating = part.voteAverage?.formatRating(),
+                    imdbRating = part.voteAverage?.formatTmdbRating(),
                 )
             }
 
@@ -1338,70 +1084,10 @@ object TmdbMetadataService {
     }
 }
 
-internal data class TmdbEnrichment(
-    val originalTitle: String? = null,
-    val localizedTitle: String?,
-    val description: String?,
-    val genres: List<String>,
-    val backdrop: String?,
-    val logo: String?,
-    val poster: String?,
-    val people: List<MetaPerson>,
-    val director: List<String>,
-    val writer: List<String>,
-    val releaseInfo: String?,
-    val lastAirDate: String? = null,
-    val rating: Double?,
-    val runtimeMinutes: Int?,
-    val ageRating: String?,
-    val status: String?,
-    val countries: List<String>,
-    val language: String?,
-    val productionCompanies: List<MetaCompany>,
-    val networks: List<MetaCompany>,
-    val collectionName: String? = null,
-    val collectionItems: List<MetaPreview> = emptyList(),
-    val moreLikeThis: List<MetaPreview> = emptyList(),
-    val trailers: List<MetaTrailer> = emptyList(),
-) {
-    fun hasContent(): Boolean =
-        localizedTitle != null ||
-            description != null ||
-            genres.isNotEmpty() ||
-            backdrop != null ||
-            logo != null ||
-            poster != null ||
-            people.isNotEmpty() ||
-            director.isNotEmpty() ||
-            writer.isNotEmpty() ||
-            releaseInfo != null ||
-            lastAirDate != null ||
-            rating != null ||
-            runtimeMinutes != null ||
-            ageRating != null ||
-            status != null ||
-            countries.isNotEmpty() ||
-            language != null ||
-            productionCompanies.isNotEmpty() ||
-            networks.isNotEmpty() ||
-            collectionItems.isNotEmpty() ||
-            moreLikeThis.isNotEmpty() ||
-            trailers.isNotEmpty()
-}
-
 private data class EnrichmentPayload(
     val ageRating: String?,
     val moreLikeThis: List<MetaPreview>,
     val trailers: List<MetaTrailer>,
-)
-
-internal data class TmdbEpisodeEnrichment(
-    val title: String?,
-    val overview: String?,
-    val thumbnail: String?,
-    val seasonPoster: String? = null,
-    val airDate: String?,
-    val runtimeMinutes: Int?,
 )
 
 internal fun discoverResultsContainCjkTitles(results: List<TmdbDiscoverResult>): Boolean {
@@ -1619,15 +1305,6 @@ private fun buildImageUrl(path: String?, size: String): String? {
     val clean = path?.trim()?.takeIf(String::isNotBlank) ?: return null
     return "https://image.tmdb.org/t/p/$size$clean"
 }
-
-private fun Double.formatRating(): String =
-    if (this == 0.0) {
-        "0.0"
-    } else {
-        (kotlin.math.round(this * 10.0) / 10.0).toString()
-    }
-
-private fun Int.formatRuntime(): String = "${this}m"
 
 private fun List<TmdbMovieReleaseDateCountry>.selectMovieAgeRating(normalizedLanguage: String): String? {
     val preferredRegions = preferredAgeRatingRegions(normalizedLanguage)

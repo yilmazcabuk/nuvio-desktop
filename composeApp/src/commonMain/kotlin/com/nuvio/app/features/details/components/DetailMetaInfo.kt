@@ -179,9 +179,9 @@ fun DetailMetaInfo(
             )
         }
 
-        if (!meta.description.isNullOrBlank()) {
+        meta.description?.takeIf { it.isNotBlank() }?.let { description ->
             ExpandableDescription(
-                text = meta.description,
+                text = description,
                 collapsedMaxLines = 3,
                 style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
             )

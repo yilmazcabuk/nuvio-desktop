@@ -6,7 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 
-class MetaDetailsRepositoryTest {
+class ResolveMetaFromManifestsTest {
     private val preferred = MetaDetails("id", "series", "Localized", poster = "poster", description = "Localized description")
     private val episode = MetaVideo("episode", "Pilot", season = 1, episode = 1)
     private val source = preferred.copy(
@@ -22,7 +22,7 @@ class MetaDetailsRepositoryTest {
     fun fillsMissingEpisodesAndPreservesPreferredMetadata() = runTest {
         for (videos in listOf(emptyList(), listOf(MetaVideo("extra", "Extra")))) {
             val first = preferred.copy(videos = videos)
-            val result = MetaDetailsRepository.resolveMetaFromManifests("series", listOf(null, first, source)) { it }
+            val result = resolveMetaFromManifests("series", listOf(null, first, source)) { it }
             assertEquals(mapOf(1 to listOf(episode)), result?.groupedEpisodesForDisplay())
             assertEquals(preferred.copy(videos = source.videos, seasonPosters = source.seasonPosters, background = source.background), result)
         }
@@ -31,7 +31,7 @@ class MetaDetailsRepositoryTest {
     @Test
     fun stopsAtFirstUsableResponse() = runTest {
         for (first in listOf(source, preferred.copy(type = "movie"))) {
-            val result = MetaDetailsRepository.resolveMetaFromManifests(first.type, listOf(1, 2)) {
+            val result = resolveMetaFromManifests(first.type, listOf(1, 2)) {
                 assertEquals(1, it)
                 first
             }
@@ -41,8 +41,8 @@ class MetaDetailsRepositoryTest {
 
     @Test
     fun returnsFirstAvailableResponseWhenNoEpisodesExist() = runTest {
-        val result = MetaDetailsRepository.resolveMetaFromManifests("series", listOf(preferred, preferred.copy(name = "Other"))) { it }
+        val result = resolveMetaFromManifests("series", listOf(preferred, preferred.copy(name = "Other"))) { it }
         assertSame(preferred, result)
-        assertNull(MetaDetailsRepository.resolveMetaFromManifests("series", listOf(1, 2)) { null })
+        assertNull(resolveMetaFromManifests("series", listOf(1, 2)) { null })
     }
 }

@@ -90,7 +90,7 @@ fun DetailCastSection(
                         sizing = sizing,
                         sharedTransitionScope = sharedTransitionScope,
                         animatedVisibilityScope = animatedVisibilityScope,
-                        onClick = if (onCastClick != null && person.tmdbId != null && person.tmdbId > 0) {
+                        onClick = if (onCastClick != null && sharedTransitionKey != null) {
                             { onCastClick(person, sharedTransitionKey) }
                         } else {
                             null
@@ -208,9 +208,9 @@ private fun CastItem(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        if (!person.role.isNullOrBlank()) {
+        person.role?.takeIf { it.isNotBlank() }?.let { role ->
             Text(
-                text = person.role,
+                text = role,
                 modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.bodySmall.copy(
                     fontSize = sizing.subLabelSize,
