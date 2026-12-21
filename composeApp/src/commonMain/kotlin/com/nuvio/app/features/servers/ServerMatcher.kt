@@ -14,40 +14,11 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
-import kotlin.math.abs
 import kotlin.time.Clock
-import kotlin.time.Instant
-
-internal data class MatchRequest(
-    val kind: ServerMediaKind,
-    val parentId: String,
-    val ids: TrackingExternalIds,
-    val season: Int? = null,
-    val episode: Int? = null,
-    val name: String? = null,
-    val year: Int? = null,
-)
-
-internal class LibraryIndex(entries: List<ServerIndexEntry>) {
-    private val idsByItem = entries.associate { it.itemId to it.ids }
-    private val itemsByKey: Map<String, Set<String>> = entries
-        .flatMap { entry -> entry.ids.keys().map { it to entry.itemId } }
-        .groupBy({ it.first }, { it.second })
-        .mapValues { it.value.toSet() }
-
-    fun lookup(ids: TrackingExternalIds): List<String> =
-        ids.keys()
-            .flatMap { itemsByKey[it].orEmpty() }
-            .distinct()
-            .filterNot { itemId -> idsByItem[itemId]?.conflictsWith(ids) == true }
-}
 
 internal class ServerMatcher(
     private val cachedMeta: (String, String) -> MetaDetails? = MetaDetailsRepository::peek,
@@ -162,12 +133,8 @@ internal class ServerMatcher(
         connection: ServerConnection,
         query: ServerTitleQuery,
         libraries: List<ServerLibrary>,
-    ): List<String>? = coroutineScope {
-        val found = libraries.map { library ->
-            async { ServerRepository.call(connection.id) { provider, session -> provider.lookupTitle(session, library, query) } }
-        }.awaitAll()
-        if (found.any { it == null }) return@coroutineScope null
-        found.flatMap { verifiedTitleMatches(it.orEmpty(), query) }.distinct()
+    ): List<String>? = findServerTitles(libraries, query) { library ->
+        ServerRepository.call(connection.id) { provider, session -> provider.lookupTitle(session, library, query) }
     }
 
     private suspend fun fetchTitleName(request: MatchRequest): TitleName? {
@@ -226,17 +193,12 @@ internal class ServerMatcher(
         return build
     }
 
-    private suspend fun fetchEntries(connection: ServerConnection, library: ServerLibrary): List<ServerIndexEntry> {
-        val entries = mutableListOf<ServerIndexEntry>()
-        while (true) {
-            val page = ServerRepository.call(connection.id) { provider, session ->
-                provider.externalIdIndex(session, library, entries.size, INDEX_PAGE_SIZE)
+    private suspend fun fetchEntries(connection: ServerConnection, library: ServerLibrary): List<ServerIndexEntry> =
+        loadServerIndex { offset, limit ->
+            ServerRepository.call(connection.id) { provider, session ->
+                provider.externalIdIndex(session, library, offset, limit)
             }
-            entries += page.items
-            val total = page.totalCount
-            if (page.items.size < INDEX_PAGE_SIZE || (total != null && entries.size >= total)) return entries
         }
-    }
 
     private suspend fun withConvertedIds(request: MatchRequest): TrackingExternalIds {
         val ids = withConvertedImdb(request)
@@ -289,7 +251,6 @@ internal class ServerMatcher(
     companion object {
         val shared = ServerMatcher()
         private val YEAR = Regex("""\b\d{4}\b""")
-        private const val INDEX_PAGE_SIZE = 500
         private const val INDEX_TTL_MS = 10 * 60_000L
         private const val INDEX_WAIT_MS = 12_000L
         private const val LOOKUP_TTL_MS = 10 * 60_000L
@@ -300,36 +261,3 @@ internal class ServerMatcher(
         private const val CONVERSION_TIMEOUT_MS = 5_000L
     }
 }
-
-internal fun datesCompatible(catalogDate: String?, serverDate: String?): Boolean {
-    val catalogDay = catalogDate?.epochDay() ?: return true
-    val serverDay = serverDate?.epochDay() ?: return true
-    return abs(catalogDay - serverDay) <= MAX_AIR_DATE_DRIFT_DAYS
-}
-
-private fun String.epochDay(): Long? =
-    runCatching { Instant.parse("${take(10)}T00:00:00Z").toEpochMilliseconds() / 86_400_000L }.getOrNull()
-
-internal fun TrackingExternalIds.catalogIds(): List<String> = listOfNotNull(
-    imdb,
-    tmdb?.let { "tmdb:$it" },
-    tvdb?.let { "tvdb:$it" },
-    kitsu?.let { "kitsu:$it" },
-    mal?.let { "mal:$it" },
-    anilist?.let { "anilist:$it" },
-    anidb?.let { "anidb:$it" },
-    trakt?.let { "trakt:$it" },
-    simkl?.let { "simkl:$it" },
-)
-
-private fun TrackingExternalIds.keys(): List<String> = catalogIds().map { it.lowercase() }
-
-private fun TrackingExternalIds.conflictsWith(other: TrackingExternalIds): Boolean {
-    val mine = catalogIds().associateBy { it.lowercase().substringBefore(':', "imdb") }
-    return other.catalogIds().any { id ->
-        val existing = mine[id.lowercase().substringBefore(':', "imdb")]
-        existing != null && !existing.equals(id, ignoreCase = true)
-    }
-}
-
-private const val MAX_AIR_DATE_DRIFT_DAYS = 2L

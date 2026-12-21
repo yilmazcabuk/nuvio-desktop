@@ -123,14 +123,7 @@ object ServerRepository {
         val session = session(connectionId) ?: throw ServerException(ServerFailure.AUTH_REQUIRED)
         val provider = provider(session.connection) ?: throw ServerException(ServerFailure.UNSUPPORTED)
         return try {
-            val current = if (provider.renewalDue(session)) renewedAhead(provider, session) else session
-            try {
-                block(provider, current)
-            } catch (error: ServerException) {
-                if (error.failure != ServerFailure.AUTH_REQUIRED) throw error
-                val renewed = renewed(provider, current, error) ?: throw error
-                block(provider, renewed)
-            }.also {
+            execute(provider, session, block).also {
                 if (startedGeneration != generation) throw CancellationException("Server scope changed")
                 setFailure(connectionId, null)
             }
@@ -154,23 +147,19 @@ object ServerRepository {
     ): T {
         val session = session(started.connection.id) ?: started
         val provider = provider(session.connection) ?: throw ServerException(ServerFailure.UNSUPPORTED)
-        val current = if (provider.renewalDue(session)) renewedAhead(provider, session) else session
-        return try {
-            block(provider, current)
-        } catch (error: ServerException) {
-            if (error.failure != ServerFailure.AUTH_REQUIRED) throw error
-            val renewed = renewed(provider, current, error) ?: throw error
-            block(provider, renewed)
-        }
+        return execute(provider, session, block)
     }
 
-    /** Renews ahead of time; the current token is kept when the server can't be asked right now. */
-    private suspend fun renewedAhead(provider: ServerProvider, session: ServerSession): ServerSession = try {
-        renewed(provider, session, failure = null) ?: session
-    } catch (error: ServerException) {
-        if (error.failure == ServerFailure.AUTH_REQUIRED) throw error
-        session
-    }
+    private suspend fun <T> execute(
+        provider: ServerProvider,
+        session: ServerSession,
+        block: suspend (ServerProvider, ServerSession) -> T,
+    ): T = callWithRenewal(
+        session = session,
+        renewalDue = provider.renewalDue(session),
+        renew = { current, failure -> renewed(provider, current, failure) },
+        call = { block(provider, it) },
+    )
 
     /** One renewal at a time per connection: a call that waited gets the token the first one saved. */
     private suspend fun renewed(provider: ServerProvider, session: ServerSession, failure: ServerException?): ServerSession? {
