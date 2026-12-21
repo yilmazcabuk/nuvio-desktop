@@ -1,0 +1,50 @@
+package com.nuvio.app.features.addons
+
+data class ManagedAddon(
+    val manifestUrl: String,
+    val manifest: AddonManifest? = null,
+    val userSetName: String? = null,
+    val enabled: Boolean = true,
+    val isRefreshing: Boolean = false,
+    val errorMessage: String? = null,
+) {
+    val isActive: Boolean
+        get() = enabled && manifest != null
+
+    val titleOrNull: String?
+        get() = userSetName?.takeIf { it.isNotBlank() && it != manifest?.name }
+            ?: manifest?.name
+            ?: manifestUrl.substringBefore("?").substringAfterLast("/").takeIf { it.isNotBlank() }
+}
+
+data class AddonOverview(
+    val totalAddons: Int,
+    val activeAddons: Int,
+    val totalCatalogs: Int,
+)
+
+fun List<ManagedAddon>.toOverview(): AddonOverview =
+    AddonOverview(
+        totalAddons = size,
+        activeAddons = count { it.isActive },
+        totalCatalogs = filter { it.enabled }.sumOf { it.manifest?.catalogs?.size ?: 0 },
+    )
+
+fun List<ManagedAddon>.enabledAddons(): List<ManagedAddon> =
+    filter { it.enabled }
+
+fun List<ManagedAddon>.hasPendingEnabledManifests(): Boolean =
+    any { addon -> addon.enabled && addon.isRefreshing }
+
+fun List<ManagedAddon>.isWaitingForFirstEnabledManifest(): Boolean {
+    val enabledAddons = enabledAddons()
+    return enabledAddons.isNotEmpty() &&
+        enabledAddons.none { addon -> addon.manifest != null } &&
+        enabledAddons.any { addon -> addon.isRefreshing }
+}
+
+fun List<ManagedAddon>.firstEnabledManifestError(): String? =
+    asSequence()
+        .filter { addon -> addon.enabled && addon.manifest == null }
+        .mapNotNull { addon -> addon.errorMessage?.takeIf(String::isNotBlank) }
+        .firstOrNull()

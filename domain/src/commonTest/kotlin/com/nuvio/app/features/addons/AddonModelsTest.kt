@@ -6,6 +6,15 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AddonModelsTest {
+    @Test
+    fun titleUsesCustomNameManifestThenUrlWithoutQuery() {
+        val addon = ManagedAddon("https://example.test/default?key=x")
+        assertEquals("default", addon.titleOrNull)
+        assertEquals(null, addon.copy(manifestUrl = "https://example.test/").titleOrNull)
+        assertEquals("addon", addon.copy(manifest = manifest()).titleOrNull)
+        assertEquals("custom", addon.copy(manifest = manifest(), userSetName = "custom").titleOrNull)
+    }
+
 
     @Test
     fun `disabled addon is installed but not active`() {
