@@ -55,12 +55,11 @@ import com.nuvio.app.core.ui.LocalPosterClickAnchor
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.PosterCardStyleRepository
 import com.nuvio.app.core.ui.collectMappedAsState
-import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.navigation.PosterNavigationState
 import com.nuvio.app.navigation.posterNavigationEntry
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
-import com.nuvio.app.core.auth.DeviceSessionRegistration
+import com.nuvio.app.core.sync.profileSyncLifecycle
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.deeplink.AppDeepLink
 import com.nuvio.app.core.deeplink.AppDeepLinkRepository
@@ -68,10 +67,6 @@ import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.poster.playbackBackground
-import com.nuvio.app.core.sync.AppForegroundMonitor
-import com.nuvio.app.core.sync.AppVisibility
-import com.nuvio.app.core.sync.ProfileSettingsSync
-import com.nuvio.app.core.sync.SyncManager
 import com.nuvio.app.core.ui.DisintegrationRequestController
 import com.nuvio.app.core.ui.NativeTabBridge
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
@@ -189,7 +184,6 @@ import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
 import com.nuvio.app.features.watchprogress.ResumePromptRepository
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
-import com.nuvio.app.features.watchprogress.WatchProgressSourceCoordinator
 import com.nuvio.app.features.watchprogress.continueWatchingItemKey
 import com.nuvio.app.features.watchprogress.nextUpDismissKey
 import com.nuvio.app.features.watchprogress.toContinueWatchingItem
@@ -417,7 +411,7 @@ internal fun MainAppContent(
     var offlineLaunchRouteHandled by rememberSaveable { mutableStateOf(false) }
     var networkToastBaselineReady by rememberSaveable { mutableStateOf(false) }
     var lastNetworkToastCondition by rememberSaveable { mutableStateOf(NetworkCondition.Unknown.name) }
-    var watchSourceReconnectPending by remember { mutableStateOf(false) }
+    val profileSync = remember { profileSyncLifecycle() }
     val serversRevision by remember {
         ServerRepository.ensureLoaded()
         ServerRepository.uiState
@@ -627,35 +621,11 @@ internal fun MainAppContent(
         activeProfileIndex,
     ) {
         if (!ownsAppRuntime) return@LaunchedEffect
-        when (networkCondition) {
-            NetworkCondition.NoInternet,
-            NetworkCondition.ServersUnreachable,
-            -> watchSourceReconnectPending = true
-
-            NetworkCondition.Online -> {
-                if (!watchSourceReconnectPending) return@LaunchedEffect
-
-                val profileId = activeProfileIndex
-                    ?: ProfileRepository.activeProfileId
-                val authenticatedState = authState as? AuthState.Authenticated
-                if (authenticatedState != null && !authenticatedState.isAnonymous) {
-                    SyncManager.requestForegroundPull(profileId = profileId)
-                    watchSourceReconnectPending = false
-                } else {
-                    val result = WatchProgressSourceCoordinator.refreshActiveSource(
-                        profileId = profileId,
-                        force = true,
-                    )
-                    if (result.succeeded) {
-                        watchSourceReconnectPending = false
-                    }
-                }
-            }
-
-            NetworkCondition.Unknown,
-            NetworkCondition.Checking,
-            -> Unit
-        }
+        profileSync.networkChanged(
+            networkCondition,
+            authState,
+            activeProfileIndex ?: ProfileRepository.activeProfileId,
+        )
     }
 
     LaunchedEffect(
@@ -696,41 +666,7 @@ internal fun MainAppContent(
 
     LaunchedEffect(authState, activeProfileIndex) {
         if (!ownsAppRuntime) return@LaunchedEffect
-        val authenticatedState = authState as? AuthState.Authenticated
-        val activeProfileId = activeProfileIndex
-        val syncProfileId = activeProfileId?.takeIf {
-            authenticatedState != null && !authenticatedState.isAnonymous
-        }
-        if (syncProfileId != null) {
-            withContext(Dispatchers.Default) {
-                SyncManager.pullAllForProfile(syncProfileId)
-            }
-        }
-        try {
-            AppForegroundMonitor.events().collect { visibility ->
-                when (visibility) {
-                    AppVisibility.Foreground -> {
-                        UsenetRepository.onAppForegrounded()
-                        NetworkStatusRepository.requestForegroundRefresh()
-                        DeviceSessionRegistration.registerIfAuthenticated()
-                        MemberAccessRepository.refreshIfStale()
-                        if (syncProfileId != null) {
-                            SyncManager.startPeriodicNuvioSyncPull(syncProfileId)
-                            SyncManager.requestForegroundPull(syncProfileId)
-                        } else {
-                            SyncManager.stopPeriodicNuvioSyncPull()
-                        }
-                    }
-                    AppVisibility.Background -> {
-                        // The engine stops unless a session plays; a player in the background keeps it.
-                        UsenetRepository.onAppBackgrounded()
-                        SyncManager.stopPeriodicNuvioSyncPull()
-                    }
-                }
-            }
-        } finally {
-            SyncManager.stopPeriodicNuvioSyncPull()
-        }
+        profileSync.observe(authState, activeProfileIndex)
     }
     var resumePromptItem by remember { mutableStateOf<ContinueWatchingItem?>(null) }
     var lastExternalPlayerLaunch by remember { mutableStateOf<PlayerLaunch?>(null) }
@@ -1681,11 +1617,7 @@ internal fun MainAppContent(
                             activateTab(AppScreenTab.Home)
                             coroutineScope.launch {
                                 try {
-                                    ProfileRepository.switchToProfile(profile.profileIndex)
-                                    warmProfileBoundRepositories()
-                                    withContext(Dispatchers.Default) {
-                                        SyncManager.pullAllForProfile(profile.profileIndex)
-                                    }
+                                    openProfiles(coroutineScope).select(profile.profileIndex, syncOnEnter = true)
                                     delay(300)
                                 } finally {
                                     profileSwitchLoading = false
