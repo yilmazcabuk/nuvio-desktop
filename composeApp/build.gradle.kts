@@ -891,7 +891,7 @@ val windowsPlayerBridgeCommand = if (missingWindowsPlayerBridgeInputs.isNotEmpty
     )
 }
 val buildWindowsPlayerBridge = tasks.register<Exec>("buildWindowsPlayerBridge") {
-    notCompatibleWithConfigurationCache("Builds a host-local player bridge against WebView2 and libmpv for Windows.")
+    val bridge = windowsPlayerBridgeOutput
     enabled = isWindowsHost
     inputs.file(windowsPlayerBridgeSource)
     if (windowsWebView2IncludeDir.exists()) {
@@ -900,10 +900,10 @@ val buildWindowsPlayerBridge = tasks.register<Exec>("buildWindowsPlayerBridge") 
     if (windowsWebView2LoaderLib.exists()) {
         inputs.file(windowsWebView2LoaderLib)
     }
-    outputs.file(windowsPlayerBridgeOutput)
+    outputs.file(bridge)
     outputs.file(windowsPlayerBridgeImportLib)
     outputs.file(windowsPlayerBridgePdb)
-    onlyIf { !windowsPlayerBridgeOutput.get().asFile.exists() }
+    onlyIf { !bridge.get().asFile.exists() }
     commandLine(windowsPlayerBridgeCommand)
 }
 
@@ -1113,7 +1113,7 @@ if (isWindowsHost) {
 }
 
 tasks.withType<KotlinCompilationTask<*>>().configureEach {
-    dependsOn(generateRuntimeConfigs)
+    dependsOn(generateRuntimeConfigs, ":checkArchitecture")
 }
 
 abstract class DownloadAudioSyncRuntimeTask : DefaultTask() {
@@ -1217,6 +1217,7 @@ localOrEnvProperty("NUVIO_DESKTOP_SERVER_URL")?.let { serverUrl ->
 }
 
 tasks.withType<org.gradle.api.tasks.testing.Test>().matching { it.name == "desktopTest" }.configureEach {
+    dependsOn(":domain:desktopTest", ":application:desktopTest")
     javaLauncher.set(desktopLauncher)
     jvmArgs("--add-opens=java.desktop/java.awt.event=ALL-UNNAMED")
     doFirst {
@@ -1445,6 +1446,8 @@ kotlin {
             }
         }
         commonMain.dependencies {
+            // Host apps use shared model and port types exposed by the feature APIs.
+            api(projects.application)
             implementation("io.coil-kt.coil3:coil-compose:${libs.versions.coil.get()}") {
                 exclude(group = "org.jetbrains.skiko", module = "skiko")
             }
@@ -1493,7 +1496,7 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
-            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinx.coroutines.get()}")
+            implementation(libs.kotlinx.coroutines.test)
             implementation("io.ktor:ktor-client-mock:${libs.versions.ktor.get()}")
         }
     }

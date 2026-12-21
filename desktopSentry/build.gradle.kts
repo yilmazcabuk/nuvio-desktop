@@ -13,6 +13,8 @@ sentry {
     autoUploadSourceContext.set(sentryAuthToken != null)
     additionalSourceDirsForSourceContext.set(
         setOf(
+            "../domain/src/commonMain/kotlin",
+            "../application/src/commonMain/kotlin",
             "../composeApp/src/commonMain/kotlin",
             "../composeApp/src/desktopMain/kotlin",
             "../composeApp/src/fullCommonMain/kotlin",
