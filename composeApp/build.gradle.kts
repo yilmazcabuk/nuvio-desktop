@@ -1209,6 +1209,13 @@ tasks.withType<JavaExec>().matching { it.name == "desktopRun" }.configureEach {
     javaLauncher.set(desktopLauncher)
 }
 
+// Never embed a developer's local server in a packaged application.
+localOrEnvProperty("NUVIO_DESKTOP_SERVER_URL")?.let { serverUrl ->
+    tasks.withType<JavaExec>().matching { it.name == "run" || it.name == "desktopRun" }.configureEach {
+        systemProperty("nuvio.desktop.serverUrl", serverUrl)
+    }
+}
+
 tasks.withType<org.gradle.api.tasks.testing.Test>().matching { it.name == "desktopTest" }.configureEach {
     javaLauncher.set(desktopLauncher)
     jvmArgs("--add-opens=java.desktop/java.awt.event=ALL-UNNAMED")
