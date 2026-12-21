@@ -6,6 +6,8 @@ import com.nuvio.app.core.time.parseZonedIsoDateTimeToEpochMs
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+private val calendarPolicy = CalendarPolicy(::parseEpisodeReleaseEpochMs)
+
 internal const val CALENDAR_PULL_OVERLAP_MS = 120_000L
 
 @Serializable
@@ -35,7 +37,7 @@ internal fun CalendarSnapshot.withResults(
         when (result) {
             is EpisodeScheduleResult.Found -> {
                 val schedule = result.schedule
-                val episodes = trimCalendarEpisodes(schedule.episodes, nowMs)
+                val episodes = calendarPolicy.trimCalendarEpisodes(schedule.episodes, nowMs)
                 byId[id] = CalendarSeries(
                     contentId = id,
                     contentType = target.contentType,
@@ -45,7 +47,7 @@ internal fun CalendarSnapshot.withResults(
                     logo = schedule.logo ?: target.logo,
                     episodes = episodes,
                     fetchedAt = nowMs,
-                    nextRefreshAt = nextCalendarRefreshAt(
+                    nextRefreshAt = calendarPolicy.nextCalendarRefreshAt(
                         episodes,
                         nowMs,
                         hasOlderEpisodes = episodes.isEmpty() &&

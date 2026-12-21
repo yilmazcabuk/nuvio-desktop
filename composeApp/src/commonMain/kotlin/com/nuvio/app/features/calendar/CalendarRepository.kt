@@ -18,11 +18,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -48,14 +45,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 
-internal const val CALENDAR_FETCH_CONCURRENCY = 3
-internal const val CALENDAR_FETCH_BATCH_SIZE = 6
 private const val TARGETS_SHARE_TIMEOUT_MS = 5_000L
 private const val SOURCE_WAIT_MS = 15_000L
 private const val REFRESH_DEBOUNCE_MS = 500L
@@ -81,7 +74,7 @@ object CalendarRepository {
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
     )
     val viewModeChanges: Flow<CalendarViewMode> = viewModeUpdates.asSharedFlow()
-    private val fetchPermits = Semaphore(CALENDAR_FETCH_CONCURRENCY)
+    private val refreshSchedules = RefreshCalendarSchedules(::fetchEpisodeSchedule)
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
     private val _completedRefreshes = MutableStateFlow(0)
@@ -316,16 +309,15 @@ object CalendarRepository {
                 isCalendarDue(byId[target.contentId], snapshot.retries[target.contentId]?.retryAt, startedAt)
         }
 
-        for (batch in due.chunked(CALENDAR_FETCH_BATCH_SIZE)) {
-            if (syncScope.first() != current) return
-            val results = coroutineScope {
-                batch.map { target ->
-                    async { fetchPermits.withPermit { target to fetchEpisodeSchedule(target) } }
-                }.awaitAll()
-            }
-            snapshot = snapshot.withResults(results, EpisodeReleaseDatePlatform.nowEpochMs())
-            save(current.profileId, snapshot)
-        }
+        val completed = refreshSchedules.run(
+            targets = due,
+            isCurrent = { syncScope.first() == current },
+            saveBatch = { results ->
+                snapshot = snapshot.withResults(results, EpisodeReleaseDatePlatform.nowEpochMs())
+                save(current.profileId, snapshot)
+            },
+        )
+        if (!completed) return
 
         if (current.account && snapshot.pending.isNotEmpty()) snapshot = pushPending(current, snapshot)
         val trackedIds = tracked.mapTo(HashSet()) { it.contentId }
