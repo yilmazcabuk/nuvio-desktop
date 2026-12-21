@@ -2,9 +2,10 @@ package com.nuvio.app.features.simkl
 
 import com.nuvio.app.features.tracking.TrackingExternalIds
 
-internal fun SimklSyncSnapshot.applyScrobbleResult(
+fun SimklSyncSnapshot.applyScrobbleResult(
     result: SimklScrobbleResult,
     committedAtEpochMs: Long,
+    preference: SimklAnimeIdPreference,
 ): SimklSyncSnapshot {
     val localCommittedAt = committedAtEpochMs.epochMsToUtcIso()
         ?: return this
@@ -17,7 +18,7 @@ internal fun SimklSyncSnapshot.applyScrobbleResult(
                 ?.takeIf { value -> parseSimklUtcEpochMs(value) != null }
                 ?: localCommittedAt,
         )
-    }.reconcileWatchedPlayback()
+    }.reconcileWatchedPlayback(preference)
 }
 
 private fun SimklSyncSnapshot.withPausedScrobble(
@@ -241,7 +242,7 @@ private fun List<SimklLibraryEntry>.indexOfMatchingEntry(
     }
 }
 
-internal fun SimklMedia.matchesTarget(target: SimklMedia): Boolean {
+fun SimklMedia.matchesTarget(target: SimklMedia): Boolean {
     val candidateIds = toTrackingExternalIds()
     val targetIds = target.toTrackingExternalIds()
     candidateIds.comparableMatch(targetIds)?.let { return it }

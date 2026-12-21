@@ -2,7 +2,9 @@ package com.nuvio.app.features.tracking
 
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.library.LibraryStoragePayloadCodec
-import com.nuvio.app.features.simkl.SimklLibraryEntry
+import com.nuvio.app.features.simkl.StoredSimklLibraryEntry
+import com.nuvio.app.features.simkl.toDomain
+import com.nuvio.app.features.simkl.toWire
 import com.nuvio.app.features.simkl.SimklListStatus
 import com.nuvio.app.features.watched.StoredWatchedPayload
 import com.nuvio.app.features.watchprogress.WatchProgressCodec
@@ -42,8 +44,8 @@ class TrackingStorageCompatibilityTest {
 
     @Test
     fun simklStatusKeepsItsServiceSpelling() {
-        val item = Json.decodeFromString<SimklLibraryEntry>("""{"status":"plantowatch"}""")
+        val item = Json.decodeFromString<StoredSimklLibraryEntry>("""{"status":"plantowatch"}""").toDomain()
         assertEquals(SimklListStatus.PLAN_TO_WATCH, item.status)
-        assertEquals("""{"status":"plantowatch"}""", Json.encodeToString(item))
+        assertEquals("""{"status":"plantowatch"}""", Json.encodeToString(item.toWire()))
     }
 }

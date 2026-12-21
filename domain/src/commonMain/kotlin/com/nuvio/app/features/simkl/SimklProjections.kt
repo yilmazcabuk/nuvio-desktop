@@ -6,7 +6,6 @@ import com.nuvio.app.features.tracking.TrackingExternalIds
 import com.nuvio.app.features.tracking.TrackingMediaKind
 import com.nuvio.app.features.tracking.TrackingMediaReference
 import com.nuvio.app.features.tracking.TrackingProviderId
-import com.nuvio.app.features.tracking.TrackingSettingsRepository
 import com.nuvio.app.features.tracking.extractTrackingYear
 import com.nuvio.app.features.tracking.parseTrackingExternalIds
 import com.nuvio.app.features.tracking.trackingMediaKind
@@ -16,18 +15,18 @@ import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.WatchProgressSourceSimklPlayback
 import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
 
-internal data class SimklWatchedProjection(
+data class SimklWatchedProjection(
     val items: List<WatchedItem>,
     val fullyWatchedSeriesKeys: Set<String>,
 )
 
-internal fun SimklSyncSnapshot.toSimklWatchedProjection(): SimklWatchedProjection {
+fun SimklSyncSnapshot.toSimklWatchedProjection(preference: SimklAnimeIdPreference): SimklWatchedProjection {
     val watchedItems = mutableListOf<WatchedItem>()
     val fullyWatched = linkedSetOf<String>()
 
     entries.forEach { entry ->
         val media = entry.media ?: return@forEach
-        val contentId = media.canonicalContentId() ?: return@forEach
+        val contentId = media.canonicalContentId(preference) ?: return@forEach
         val contentType = if (entry.isMovieEntry()) "movie" else "series"
         val title = media.title?.takeIf(String::isNotBlank) ?: contentId
         val poster = entry.resolvedPosterUrl()
@@ -111,15 +110,15 @@ internal fun SimklSyncSnapshot.toSimklWatchedProjection(): SimklWatchedProjectio
  * the watchedKeys set so the UI can resolve watched status regardless of which
  * content ID the addon uses.
  */
-internal fun SimklSyncSnapshot.animeAlternateWatchedKeys(): Set<String> {
+fun SimklSyncSnapshot.animeAlternateWatchedKeys(preference: SimklAnimeIdPreference): Set<String> {
     val extraKeys = linkedSetOf<String>()
     entries.forEach { entry ->
         if (entry.mediaType != SimklMediaType.ANIME) return@forEach
         if (entry.isMovieEntry()) return@forEach
         val media = entry.media ?: return@forEach
-        val contentId = media.canonicalContentId() ?: return@forEach
+        val contentId = media.canonicalContentId(preference) ?: return@forEach
         val contentType = "series"
-        val alternateIds = media.alternateContentIds() - contentId
+        val alternateIds = media.alternateContentIds(preference) - contentId
 
         if (alternateIds.isEmpty()) return@forEach
 
@@ -148,14 +147,14 @@ internal fun SimklSyncSnapshot.animeAlternateWatchedKeys(): Set<String> {
  * This allows entity browsers showing movies under tmdb: IDs to display watched badges
  * even though the primary watched key uses an IMDB ID.
  */
-internal fun SimklSyncSnapshot.movieAlternateWatchedKeys(): Set<String> {
+fun SimklSyncSnapshot.movieAlternateWatchedKeys(preference: SimklAnimeIdPreference): Set<String> {
     val extraKeys = linkedSetOf<String>()
     entries.forEach { entry ->
         if (!entry.isMovieEntry()) return@forEach
         if (entry.lastWatchedAt == null && entry.status != SimklListStatus.COMPLETED) return@forEach
         val media = entry.media ?: return@forEach
-        val contentId = media.canonicalContentId() ?: return@forEach
-        val alternateIds = media.alternateContentIds() - contentId
+        val contentId = media.canonicalContentId(preference) ?: return@forEach
+        val alternateIds = media.alternateContentIds(preference) - contentId
         alternateIds.forEach { altId ->
             extraKeys += watchedItemKey("movie", altId)
         }
@@ -163,19 +162,19 @@ internal fun SimklSyncSnapshot.movieAlternateWatchedKeys(): Set<String> {
     return extraKeys
 }
 
-internal fun SimklSyncSnapshot.toSimklProgressEntries(): List<WatchProgressEntry> =
+fun SimklSyncSnapshot.toSimklProgressEntries(preference: SimklAnimeIdPreference): List<WatchProgressEntry> =
     playback
-        .mapNotNull { session -> session.toWatchProgressEntry(entries) }
+        .mapNotNull { session -> session.toWatchProgressEntry(entries, preference) }
         .groupBy(WatchProgressEntry::progressKey)
         .mapNotNull { (_, candidates) -> candidates.maxByOrNull(WatchProgressEntry::lastUpdatedEpochMs) }
         .sortedByDescending(WatchProgressEntry::lastUpdatedEpochMs)
 
-internal fun SimklSyncSnapshot.toSimklShowIdSiblings(): Map<String, Set<String>> {
+fun SimklSyncSnapshot.toSimklShowIdSiblings(preference: SimklAnimeIdPreference): Map<String, Set<String>> {
     val siblingsMap = mutableMapOf<String, MutableSet<String>>()
     entries.forEach { entry ->
         val media = entry.media ?: return@forEach
         if (entry.mediaType == SimklMediaType.MOVIES) return@forEach
-        val keys = media.alternateContentIds().toList()
+        val keys = media.alternateContentIds(preference).toList()
         if (keys.size <= 1) return@forEach
         for (key in keys) {
             siblingsMap.getOrPut(key) { mutableSetOf() }.addAll(keys - key)
@@ -184,7 +183,7 @@ internal fun SimklSyncSnapshot.toSimklShowIdSiblings(): Map<String, Set<String>>
     return siblingsMap.mapValues { (_, siblings) -> siblings.toSet() }
 }
 
-internal fun SimklSyncSnapshot.mediaReference(
+fun SimklSyncSnapshot.mediaReference(
     contentId: String,
     contentType: String,
     title: String? = null,
@@ -194,8 +193,9 @@ internal fun SimklSyncSnapshot.mediaReference(
     episodeTitle: String? = null,
     videoId: String? = null,
     posterUrl: String? = null,
+    preference: SimklAnimeIdPreference,
 ): TrackingMediaReference {
-    val entry = entries.firstOrNull { candidate -> candidate.matchesContentId(contentId) }
+    val entry = entries.firstOrNull { candidate -> candidate.matchesContentId(contentId, preference) }
     val media = entry?.media
     val parsedIds = parseTrackingExternalIds(contentId)
     val ids = media?.toTrackingExternalIds()?.mergeMissing(parsedIds) ?: parsedIds
@@ -222,7 +222,7 @@ internal fun SimklSyncSnapshot.mediaReference(
     )
 }
 
-internal fun SimklSyncSnapshot.enrichMediaReference(reference: TrackingMediaReference): TrackingMediaReference {
+fun SimklSyncSnapshot.enrichMediaReference(reference: TrackingMediaReference): TrackingMediaReference {
     val entry = entries.firstOrNull { candidate ->
         candidate.media?.toTrackingExternalIds()?.sharesIdentityWith(reference.ids) == true
     } ?: return reference
@@ -242,7 +242,7 @@ internal fun SimklSyncSnapshot.enrichMediaReference(reference: TrackingMediaRefe
     )
 }
 
-internal fun SimklMedia.toTrackingExternalIds(): TrackingExternalIds = TrackingExternalIds(
+fun SimklMedia.toTrackingExternalIds(): TrackingExternalIds = TrackingExternalIds(
     simkl = ids.simklIdValue()?.toLongOrNull(),
     imdb = ids.idValue("imdb"),
     tmdb = ids.idValue("tmdb")?.toLongOrNull(),
@@ -252,9 +252,6 @@ internal fun SimklMedia.toTrackingExternalIds(): TrackingExternalIds = TrackingE
     anilist = ids.idValue("anilist")?.toLongOrNull(),
     kitsu = ids.idValue("kitsu")?.toLongOrNull(),
 )
-
-internal fun SimklMedia.canonicalContentId(): String? =
-    canonicalContentId(TrackingSettingsRepository.uiState.value.simklAnimeIdPreference)
 
 /**
  * Resolves the canonical content ID for this media entry.
@@ -268,7 +265,7 @@ internal fun SimklMedia.canonicalContentId(): String? =
  * The function is also available without the preference parameter for call-sites that
  * don't have anime context (movies/shows always use the default chain).
  */
-internal fun SimklMedia.canonicalContentId(animeIdPreference: SimklAnimeIdPreference): String? {
+fun SimklMedia.canonicalContentId(animeIdPreference: SimklAnimeIdPreference): String? {
     val hasAnimeIds = !ids.idValue("mal").isNullOrBlank() ||
         !ids.idValue("kitsu").isNullOrBlank() ||
         !ids.idValue("anidb").isNullOrBlank()
@@ -314,8 +311,7 @@ internal fun SimklMedia.canonicalContentId(animeIdPreference: SimklAnimeIdPrefer
  * When the user prefers MAL or Kitsu as the canonical anime ID, only the preferred ID type
  * is emitted to prevent duplicates in continue watching and watched badge resolution.
  */
-private fun SimklMedia.alternateContentIds(): Set<String> {
-    val preference = TrackingSettingsRepository.uiState.value.simklAnimeIdPreference
+private fun SimklMedia.alternateContentIds(preference: SimklAnimeIdPreference): Set<String> {
     return when (preference) {
         SimklAnimeIdPreference.IMDB -> buildSet {
             ids.idValue("imdb")?.takeIf(String::isNotBlank)?.let(::add)
@@ -350,17 +346,17 @@ private fun SimklMedia.alternateContentIds(): Set<String> {
     }
 }
 
-internal fun simklPosterUrl(path: String?): String? =
+fun simklPosterUrl(path: String?): String? =
     path
         ?.trim()
         ?.trim('/')
         ?.takeIf(String::isNotBlank)
         ?.let { normalized -> "https://wsrv.nl/?url=https://simkl.in/posters/${normalized}_m.webp&q=90" }
 
-internal fun SimklLibraryEntry.resolvedPosterUrl(): String? =
+fun SimklLibraryEntry.resolvedPosterUrl(): String? =
     simklPosterUrl(media?.poster) ?: localPosterUrl?.trim()?.takeIf(String::isNotBlank)
 
-internal fun buildSimklSourceUrl(mediaType: SimklMediaType, media: SimklMedia): String? {
+fun buildSimklSourceUrl(mediaType: SimklMediaType, media: SimklMedia): String? {
     val id = media.ids.simklIdValue()?.toLongOrNull()?.takeIf { it > 0L } ?: return null
     val category = when (mediaType) {
         SimklMediaType.MOVIES -> "movies"
@@ -378,7 +374,7 @@ internal fun buildSimklSourceUrl(mediaType: SimklMediaType, media: SimklMedia): 
     }
 }
 
-internal fun parseSimklUtcEpochMs(value: String?): Long? {
+fun parseSimklUtcEpochMs(value: String?): Long? {
     val match = value?.trim()?.let(SIMKL_UTC_PATTERN::matchEntire) ?: return null
     val year = match.groupValues[1].toIntOrNull() ?: return null
     val month = match.groupValues[2].toIntOrNull() ?: return null
@@ -398,11 +394,12 @@ internal fun parseSimklUtcEpochMs(value: String?): Long? {
     return (((days * 24L + hour) * 60L + minute) * 60L + second) * 1_000L + millis
 }
 
-internal fun SimklPlaybackSession.toWatchProgressEntry(
-    libraryEntries: List<SimklLibraryEntry> = emptyList()
+fun SimklPlaybackSession.toWatchProgressEntry(
+    libraryEntries: List<SimklLibraryEntry>,
+    preference: SimklAnimeIdPreference,
 ): WatchProgressEntry? {
     val media = media ?: return null
-    val parentId = media.canonicalContentId() ?: return null
+    val parentId = media.canonicalContentId(preference) ?: return null
     val isAnimeMovie = mediaType == SimklMediaType.ANIME && (
         type == "movie" ||
         libraryEntries.any { entry ->
@@ -464,12 +461,12 @@ internal fun SimklPlaybackSession.toWatchProgressEntry(
     )
 }
 
-internal fun SimklMedia.simklTrackingProviderItemId(): String? =
+fun SimklMedia.simklTrackingProviderItemId(): String? =
     ids.simklIdValue()?.toLongOrNull()?.takeIf { it > 0L }?.let { id -> "simkl:$id" }
 
-internal fun SimklLibraryEntry.matchesContentId(contentId: String): Boolean {
+fun SimklLibraryEntry.matchesContentId(contentId: String, preference: SimklAnimeIdPreference): Boolean {
     val media = media ?: return false
-    if (media.canonicalContentId().equals(contentId, ignoreCase = true)) return true
+    if (media.canonicalContentId(preference).equals(contentId, ignoreCase = true)) return true
     val parsed = parseTrackingExternalIds(contentId)
     val candidateIds = media.toTrackingExternalIds()
     return (parsed.simkl != null && parsed.simkl == candidateIds.simkl) ||
@@ -516,7 +513,7 @@ private fun daysInMonths(year: Int): IntArray = if (year.isLeapYear()) {
  * - No catalog videoId
  * - VideoId doesn't have an anime-tracker prefix with episode number
  */
-internal fun TrackingMediaReference.resolveAnimeEpisodeForSimkl(): TrackingMediaReference {
+fun TrackingMediaReference.resolveAnimeEpisodeForSimkl(): TrackingMediaReference {
     if (kind != TrackingMediaKind.ANIME) return this
     if (episode == null) {
         val videoId = catalog?.videoId
@@ -571,9 +568,9 @@ private fun TrackingMediaReference.stripAnimeIdsIfSeasoned(): TrackingMediaRefer
  * Resolve a contentId to its canonical form by finding a matching Simkl entry.
  * e.g. "mal:123" → finds entry with mal=123 → returns "tt2560140" (its IMDB/canonical ID)
  */
-internal fun SimklSyncSnapshot.resolveCanonicalContentId(contentId: String): String? {
-    val entry = entries.firstOrNull { it.matchesContentId(contentId) }
-    return entry?.media?.canonicalContentId()
+fun SimklSyncSnapshot.resolveCanonicalContentId(contentId: String, preference: SimklAnimeIdPreference): String? {
+    val entry = entries.firstOrNull { it.matchesContentId(contentId, preference) }
+    return entry?.media?.canonicalContentId(preference)
 }
 
 /**
@@ -581,7 +578,7 @@ internal fun SimklSyncSnapshot.resolveCanonicalContentId(contentId: String): Str
  * Parses the anime-specific ID from videoId (e.g. "mal:123:5" → mal=123, ep=5),
  * finds the Simkl entry, and checks if that episode number has watched_at.
  */
-internal fun isWatchedByAnimeVideoId(
+fun isWatchedByAnimeVideoId(
     snapshot: SimklSyncSnapshot,
     videoId: String,
     episode: Int,

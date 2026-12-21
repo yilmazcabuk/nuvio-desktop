@@ -6,30 +6,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.decodeFromJsonElement
 
-internal sealed interface SimklAllItemsRequest {
-    val type: SimklMediaType?
-
-    data class Bootstrap(
-        override val type: SimklMediaType,
-    ) : SimklAllItemsRequest
-
-    data class Changes(
-        val dateFrom: String,
-    ) : SimklAllItemsRequest {
-        override val type: SimklMediaType? = null
-    }
-
-    data object CurrentIds : SimklAllItemsRequest {
-        override val type: SimklMediaType? = null
-    }
-}
-
-internal interface SimklSyncRemote {
-    suspend fun fetchActivities(): SimklActivities
-    suspend fun fetchAllItems(request: SimklAllItemsRequest): SimklAllItemsResponse
-    suspend fun fetchPlayback(): List<SimklPlaybackSession>
-}
-
 internal class SimklApiSyncRemote(
     private val client: SimklApiClient = SimklApi.client,
 ) : SimklSyncRemote {
@@ -44,7 +20,7 @@ internal class SimklApiSyncRemote(
                 method = SimklHttpMethod.GET,
                 path = "/sync/activities",
             ),
-        ).body.decode()
+        ).body.decode<StoredSimklActivities>().toDomain()
 
     override suspend fun fetchAllItems(request: SimklAllItemsRequest): SimklAllItemsResponse {
         val path = request.type?.let { type -> "/sync/all-items/${type.apiValue}" }
@@ -84,7 +60,7 @@ internal class SimklApiSyncRemote(
                 method = SimklHttpMethod.GET,
                 path = "/sync/playback",
             ),
-        ).body.decode()
+        ).body.decode<List<StoredSimklPlaybackSession>>().map { it.toDomain() }
 
     private inline fun <reified T> String.decode(): T = json.decodeFromString(this)
 
@@ -93,7 +69,7 @@ internal class SimklApiSyncRemote(
         return when {
             element is JsonNull -> SimklAllItemsResponse()
             element is JsonArray && element.isEmpty() -> SimklAllItemsResponse()
-            else -> json.decodeFromJsonElement(element)
+            else -> json.decodeFromJsonElement<StoredSimklAllItemsResponse>(element).toDomain()
         }
     }
 }

@@ -1,6 +1,5 @@
 package com.nuvio.app.features.simkl
 
-import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -41,6 +40,7 @@ class SimklScrobbleReconciliationTest {
                 media = media,
                 episode = SimklPlaybackEpisode(season = 1, number = 2),
             ),
+            preference = SimklAnimeIdPreference.IMDB,
             committedAtEpochMs = 1_700_000_000_000L,
         )
 
@@ -49,7 +49,7 @@ class SimklScrobbleReconciliationTest {
         assertEquals(8L, updated.playback.single().id)
         assertEquals(45.0, updated.playback.single().progress)
         assertEquals("2023-11-14T22:13:20Z", updated.playback.single().pausedAt)
-        assertTrue(updated.toSimklWatchedProjection().items.isEmpty())
+        assertTrue(updated.toSimklWatchedProjection(SimklAnimeIdPreference.IMDB).items.isEmpty())
     }
 
     @Test
@@ -92,13 +92,14 @@ class SimklScrobbleReconciliationTest {
                 media = media,
                 episode = SimklPlaybackEpisode(season = 1, number = 2),
             ),
+            preference = SimklAnimeIdPreference.IMDB,
             committedAtEpochMs = 1_700_000_000_000L,
         )
 
         assertEquals("v1", updated.watermark)
         assertTrue(updated.playback.isEmpty())
         assertEquals(1, updated.entries.single().watchedEpisodesCount)
-        val watched = updated.toSimklWatchedProjection().items.single()
+        val watched = updated.toSimklWatchedProjection(SimklAnimeIdPreference.IMDB).items.single()
         assertEquals(1, watched.season)
         assertEquals(2, watched.episode)
         assertEquals(1_700_000_000_000L, watched.markedAtEpochMs)
@@ -129,6 +130,7 @@ class SimklScrobbleReconciliationTest {
                     tvdbNumber = 3,
                 ),
             ),
+            preference = SimklAnimeIdPreference.IMDB,
             committedAtEpochMs = 1_700_000_000_000L,
         )
 
@@ -139,7 +141,7 @@ class SimklScrobbleReconciliationTest {
             "2023-11-14T22:13:20Z",
             second.seasons.single().episodes.single().watchedAt,
         )
-        val watched = updated.toSimklWatchedProjection().items.single()
+        val watched = updated.toSimklWatchedProjection(SimklAnimeIdPreference.IMDB).items.single()
         assertEquals(2, watched.season)
         assertEquals(3, watched.episode)
     }
@@ -150,8 +152,8 @@ class SimklScrobbleReconciliationTest {
             title = "Inception",
             year = 2010,
             ids = mapOf(
-                "simkl" to JsonPrimitive(472214L),
-                "imdb" to JsonPrimitive("tt1375666"),
+                "simkl" to SimklId(472214L.toString()),
+                "imdb" to SimklId("tt1375666"),
             ),
         )
 
@@ -165,20 +167,21 @@ class SimklScrobbleReconciliationTest {
                 episode = null,
                 watchedAt = "2023-11-14T21:00:00Z",
             ),
+            preference = SimklAnimeIdPreference.IMDB,
             committedAtEpochMs = 1_700_000_000_000L,
         )
 
         assertEquals(SimklListStatus.COMPLETED, updated.entries.single().status)
         assertEquals("2023-11-14T21:00:00Z", updated.entries.single().lastWatchedAt)
-        assertEquals("tt1375666", updated.toSimklWatchedProjection().items.single().id)
+        assertEquals("tt1375666", updated.toSimklWatchedProjection(SimklAnimeIdPreference.IMDB).items.single().id)
     }
 
     private fun showMedia(simklId: Long, imdb: String) = SimklMedia(
         title = "The Walking Dead",
         year = 2010,
         ids = mapOf(
-            "simkl" to JsonPrimitive(simklId),
-            "imdb" to JsonPrimitive(imdb),
+            "simkl" to SimklId(simklId.toString()),
+            "imdb" to SimklId(imdb),
         ),
     )
 
@@ -186,9 +189,9 @@ class SimklScrobbleReconciliationTest {
         title = "Attack on Titan",
         year = 2013,
         ids = mapOf(
-            "simkl" to JsonPrimitive(simklId),
-            "imdb" to JsonPrimitive(imdb),
-            "mal" to JsonPrimitive(mal),
+            "simkl" to SimklId(simklId.toString()),
+            "imdb" to SimklId(imdb),
+            "mal" to SimklId(mal.toString()),
         ),
     )
 

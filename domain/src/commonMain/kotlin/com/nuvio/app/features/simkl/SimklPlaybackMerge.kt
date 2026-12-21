@@ -11,7 +11,7 @@ package com.nuvio.app.features.simkl
  * Only rows both sides know about are compared, and the account stays authoritative for everything
  * else: a playback it dropped is a playback that is over.
  */
-internal fun mergeFetchedPlayback(
+fun mergeFetchedPlayback(
     fetched: List<SimklPlaybackSession>,
     held: List<SimklPlaybackSession>,
 ): List<SimklPlaybackSession> {

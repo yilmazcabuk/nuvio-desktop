@@ -3,9 +3,10 @@ package com.nuvio.app.features.simkl
 import com.nuvio.app.features.tracking.TrackingMediaKind
 import com.nuvio.app.features.tracking.TrackingMediaReference
 
-internal fun SimklSyncSnapshot.applyMutationReceipt(
+fun SimklSyncSnapshot.applyMutationReceipt(
     receipt: SimklMutationReceipt,
     committedAtEpochMs: Long,
+    preference: SimklAnimeIdPreference,
 ): SimklSyncSnapshot {
     val committedAt = committedAtEpochMs.epochMsToUtcIso() ?: return this
     return when (val mutation = receipt.mutation) {
@@ -13,9 +14,10 @@ internal fun SimklSyncSnapshot.applyMutationReceipt(
         is SimklCommittedMutation.AddToHistory -> withHistoryMutations(
             mutation.items,
             committedAtEpochMs,
+            preference,
         )
         is SimklCommittedMutation.RemoveFromHistory -> withoutHistory(mutation.items)
-    }.reconcileWatchedPlayback()
+    }.reconcileWatchedPlayback(preference)
 }
 
 private fun SimklSyncSnapshot.withListMutations(
@@ -55,6 +57,7 @@ private fun SimklSyncSnapshot.withListMutations(
 private fun SimklSyncSnapshot.withHistoryMutations(
     mutations: List<SimklResolvedHistoryMutation>,
     committedAtEpochMs: Long,
+    preference: SimklAnimeIdPreference,
 ): SimklSyncSnapshot {
     var updated = this
     mutations.forEach { mutation ->
@@ -77,6 +80,7 @@ private fun SimklSyncSnapshot.withHistoryMutations(
                 watchedAt = request.watchedAtEpochMs?.epochMsToUtcIso(),
             ),
             committedAtEpochMs = committedAtEpochMs,
+            preference = preference,
         )
         updated = updated.withResolvedHistoryStatus(mutation)
     }

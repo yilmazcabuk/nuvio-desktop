@@ -12,48 +12,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-internal data class SimklMutationReceipt(
-    val result: TrackingMutationResult,
-    val mutation: SimklCommittedMutation,
-    val requiresReconciliation: Boolean = false,
-)
-
-internal sealed interface SimklCommittedMutation {
-    data class MoveToList(
-        val items: List<SimklResolvedListMutation>,
-    ) : SimklCommittedMutation
-
-    data class AddToHistory(
-        val items: List<SimklResolvedHistoryMutation>,
-    ) : SimklCommittedMutation
-
-    data class RemoveFromHistory(
-        val items: List<TrackingMediaReference>,
-        val deleted: SimklDeletedCounts,
-    ) : SimklCommittedMutation
-}
-
-internal data class SimklResolvedListMutation(
-    val request: TrackingMediaReference,
-    val status: SimklListStatus,
-    val responseMedia: SimklMedia,
-    val resolvedMediaType: SimklMediaType? = null,
-    val animeType: String? = null,
-)
-
-internal data class SimklResolvedHistoryMutation(
-    val request: TrackingHistoryItem,
-    val status: SimklListStatus?,
-    val mediaType: SimklMediaType?,
-    val animeType: String?,
-)
-
-internal data class SimklDeletedCounts(
-    val movies: Int = 0,
-    val shows: Int = 0,
-    val episodes: Int = 0,
-)
-
 internal fun SimklApiResponse.toListMutationReceipt(
     candidates: List<TrackingMediaReference>,
     json: Json,
@@ -256,7 +214,7 @@ private fun JsonObject.toMutationResolution(
 private fun JsonObject.toResponseMedia(): SimklMedia = SimklMedia(
     title = stringValue("title"),
     year = intValue("year"),
-    ids = objectValue("ids")?.toMap().orEmpty(),
+    ids = objectValue("ids")?.toDomainIds().orEmpty(),
 )
 
 private fun JsonObject.objectValue(key: String): JsonObject? =

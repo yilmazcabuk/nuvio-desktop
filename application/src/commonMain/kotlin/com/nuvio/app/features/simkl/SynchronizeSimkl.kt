@@ -1,59 +1,94 @@
 package com.nuvio.app.features.simkl
 
-data class SimklCatalogState<E, P, A>(
-    val initialized: Boolean,
-    val watermark: String?,
-    val activities: A?,
-    val entries: List<E>,
-    val playback: List<P>,
-    val syncedAt: Long?,
-    val checkedAt: Long?,
-    val schemaVersion: Int = 1,
-)
+sealed interface SimklAllItemsRequest {
+    val type: SimklMediaType?
 
-interface SimklCatalogSource<E, P, A> {
-    suspend fun activities(): A
-    fun watermark(activities: A): String?
-    fun versions(activities: A): SimklCatalogVersions
-    suspend fun initialEntries(): List<E>
-    suspend fun changes(since: String): List<E>
-    suspend fun currentIds(): List<E>
-    suspend fun playback(): List<P>
-    fun mergePlayback(fetched: List<P>, held: List<P>): List<P>
-}
+    data class Bootstrap(
+        override val type: SimklMediaType,
+    ) : SimklAllItemsRequest
 
-/** Only an authoritative ID list can remove an entry. Changes alone are partial. */
-class SynchronizeSimkl<E, P, A : Any>(
-    private val source: SimklCatalogSource<E, P, A>,
-    private val catalog: SimklCatalogEntries<E>,
-    private val now: () -> Long,
-    private val reconcile: (SimklCatalogState<E, P, A>) -> SimklCatalogState<E, P, A>,
-) {
-    suspend fun synchronize(current: SimklCatalogState<E, P, A>): SimklCatalogState<E, P, A> {
-        if (!current.initialized) return initialSync()
-        val activities = source.activities()
-        val watermark = source.watermark(activities)
-        if (watermark == current.watermark) {
-            return current.copy(activities = activities, checkedAt = now())
-        }
-        val since = current.watermark ?: return initialSync()
-        val before = current.activities?.let(source::versions)
-        val after = source.versions(activities)
-        var entries = current.entries
-        if (before?.items != after.items) entries = catalog.merge(entries, source.changes(since))
-        if (before?.removals != after.removals) entries = catalog.retain(entries, source.currentIds())
-        val playback = if (before?.playback != after.playback) {
-            source.mergePlayback(source.playback(), current.playback)
-        } else current.playback
-        val time = now()
-        return reconcile(SimklCatalogState(true, watermark, activities, entries, playback, time, time, current.schemaVersion))
+    data class Changes(
+        val dateFrom: String,
+    ) : SimklAllItemsRequest {
+        override val type: SimklMediaType? = null
     }
 
-    private suspend fun initialSync(): SimklCatalogState<E, P, A> {
-        val entries = catalog.initial(source.initialEntries())
-        val playback = source.playback()
-        val activities = source.activities()
-        val time = now()
-        return reconcile(SimklCatalogState(true, source.watermark(activities), activities, entries, playback, time, time))
+    data object CurrentIds : SimklAllItemsRequest {
+        override val type: SimklMediaType? = null
+    }
+}
+
+interface SimklSyncRemote {
+    suspend fun fetchActivities(): SimklActivities
+    suspend fun fetchAllItems(request: SimklAllItemsRequest): SimklAllItemsResponse
+    suspend fun fetchPlayback(): List<SimklPlaybackSession>
+}
+
+class SimklSyncEngine(
+    private val remote: SimklSyncRemote,
+    private val preference: () -> SimklAnimeIdPreference = { DEFAULT_SIMKL_ANIME_ID_PREFERENCE },
+    private val nowEpochMs: () -> Long,
+) {
+    suspend fun synchronize(current: SimklSyncSnapshot): SimklSyncSnapshot {
+        if (!current.isInitialized) return initialSync()
+
+        val activities = remote.fetchActivities()
+        if (activities.all == current.watermark) {
+            return current.copy(
+                activities = activities,
+                lastCheckedAtEpochMs = nowEpochMs(),
+            )
+        }
+        val watermark = current.watermark ?: return initialSync()
+
+        var entries = current.entries
+        if (hasAllItemsActivityChanged(current.activities, activities)) {
+            val delta = remote.fetchAllItems(SimklAllItemsRequest.Changes(watermark))
+            entries = mergeDelta(entries, delta)
+        }
+
+        if (hasRemovalActivityChanged(current.activities, activities)) {
+            val authoritativeIds = remote.fetchAllItems(SimklAllItemsRequest.CurrentIds)
+            entries = reconcileRemovedEntries(entries, authoritativeIds)
+        }
+
+        val playback = if (hasPlaybackActivityChanged(current.activities, activities)) {
+            mergeFetchedPlayback(fetched = remote.fetchPlayback(), held = current.playback)
+        } else {
+            current.playback
+        }
+
+        val now = nowEpochMs()
+        return current.copy(
+            watermark = activities.all,
+            activities = activities,
+            entries = entries,
+            playback = playback,
+            lastSyncedAtEpochMs = now,
+            lastCheckedAtEpochMs = now,
+        ).reconcileWatchedPlayback(preference())
+    }
+
+    private suspend fun initialSync(): SimklSyncSnapshot {
+        val entries = buildList {
+            SimklMediaType.entries.forEach { type ->
+                addAll(
+                    remote.fetchAllItems(SimklAllItemsRequest.Bootstrap(type))
+                        .entriesFor(type),
+                )
+            }
+        }
+        val playback = remote.fetchPlayback()
+        val activities = remote.fetchActivities()
+        val now = nowEpochMs()
+        return SimklSyncSnapshot(
+            isInitialized = true,
+            watermark = activities.all,
+            activities = activities,
+            entries = entries.distinctBy(SimklLibraryEntry::stableKey),
+            playback = playback,
+            lastSyncedAtEpochMs = now,
+            lastCheckedAtEpochMs = now,
+        ).reconcileWatchedPlayback(preference())
     }
 }

@@ -16,14 +16,16 @@ import com.nuvio.app.features.tracking.TrackingRefreshIntent
 import com.nuvio.app.features.tracking.TrackingScrobbleAction
 import com.nuvio.app.features.tracking.TrackingScrobbleEvent
 import com.nuvio.app.features.tracking.TrackingScrobbler
+import kotlin.math.round
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
-import kotlin.math.round
 
 internal class SimklMutationService(
     private val client: SimklApiClient,
@@ -400,38 +402,6 @@ private fun Double.clampAndRoundProgress(): Double = round(coerceIn(0.0, 100.0) 
 
 private fun String?.nonBlankOrNull(): String? = this?.trim()?.takeIf(String::isNotEmpty)
 
-internal fun Long.epochMsToUtcIso(): String? {
-    if (this < 10_000_000_000L) return null
-    val totalSeconds = this / 1_000L
-    val second = (totalSeconds % 60L).toInt()
-    val minute = ((totalSeconds / 60L) % 60L).toInt()
-    val hour = ((totalSeconds / 3_600L) % 24L).toInt()
-    var days = totalSeconds / 86_400L
-    var year = 1970
-    while (true) {
-        val daysInYear = if (year.isLeapYear()) 366 else 365
-        if (days < daysInYear) break
-        days -= daysInYear
-        year += 1
-    }
-    val monthDays = if (year.isLeapYear()) {
-        intArrayOf(31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
-    } else {
-        intArrayOf(31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
-    }
-    var monthIndex = 0
-    while (monthIndex < monthDays.size && days >= monthDays[monthIndex]) {
-        days -= monthDays[monthIndex]
-        monthIndex += 1
-    }
-    val month = monthIndex + 1
-    val day = days.toInt() + 1
-    return "${year.pad(4)}-${month.pad(2)}-${day.pad(2)}T${hour.pad(2)}:${minute.pad(2)}:${second.pad(2)}Z"
-}
-
-private fun Int.isLeapYear(): Boolean = (this % 4 == 0 && this % 100 != 0) || this % 400 == 0
-private fun Int.pad(length: Int): String = toString().padStart(length, '0')
-
 private val SimklMutationJson = Json {
     encodeDefaults = false
     explicitNulls = false
@@ -497,3 +467,30 @@ private data class SimklScrobbleMediaDto(
     val year: Int? = null,
     val ids: JsonObject? = null,
 )
+
+internal fun buildSimklRatingBody(
+    media: TrackingMediaReference,
+    entry: SimklLibraryEntry?,
+    rating: Int?,
+): String {
+    val anime = entry?.mediaType == SimklMediaType.ANIME ||
+        entry == null && media.kind == TrackingMediaKind.ANIME
+    val bucket = when {
+        anime -> if (rating == null) "shows" else "anime"
+        entry?.mediaType == SimklMediaType.MOVIES || entry == null && media.kind == TrackingMediaKind.MOVIE -> "movies"
+        else -> "shows"
+    }
+    val item = buildJsonObject {
+        rating?.let { put("rating", it) }
+        media.title?.takeIf(String::isNotBlank)?.let { put("title", it) }
+        media.year?.let { put("year", it) }
+        media.ids.toSimklJsonObjectOrNull()?.let { put("ids", it) }
+    }
+    return buildJsonObject { put(bucket, JsonArray(listOf(item))) }.toString()
+}
+
+internal fun simklNotFoundCount(body: String): Int {
+    val payload = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return 0
+    val notFound = runCatching { payload["not_found"]?.jsonObject }.getOrNull() ?: return 0
+    return notFound.values.sumOf { value -> (value as? JsonArray)?.size ?: 0 }
+}

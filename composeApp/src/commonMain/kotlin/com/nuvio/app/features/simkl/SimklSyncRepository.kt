@@ -1,5 +1,6 @@
 package com.nuvio.app.features.simkl
 
+import com.nuvio.app.features.tracking.TrackingSettingsRepository
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.tracking.TrackingMediaReference
@@ -37,6 +38,7 @@ object SimklSyncRepository : TrackingProfileStore {
     private val refreshRequestSequence = atomic(0L)
     private val engine = SimklSyncEngine(
         remote = SimklApiSyncRemote(),
+        preference = { TrackingSettingsRepository.uiState.value.simklAnimeIdPreference },
         nowEpochMs = SimklPlatformClock::nowEpochMs,
     )
 
@@ -57,7 +59,7 @@ object SimklSyncRepository : TrackingProfileStore {
             ?.trim()
             ?.takeIf(String::isNotEmpty)
             ?.let { payload ->
-                runCatching { json.decodeFromString<SimklSyncSnapshot>(payload) }
+                runCatching { json.decodeFromString<StoredSimklSyncSnapshot>(payload).toDomain() }
                     .onFailure { error -> log.w { "Failed to parse Simkl sync snapshot: ${error.message}" } }
                     .getOrNull()
             }
@@ -172,7 +174,7 @@ object SimklSyncRepository : TrackingProfileStore {
         if (generation != profileGeneration || profileId != ProfileRepository.activeProfileId) {
             return@withLock
         }
-        SimklSyncStorage.savePayload(json.encodeToString(result))
+        SimklSyncStorage.savePayload(json.encodeToString(result.toWire()))
         _state.value = SimklSyncUiState(
             snapshot = result,
             hasLoaded = true,
@@ -188,7 +190,7 @@ object SimklSyncRepository : TrackingProfileStore {
             val updatedPlayback = current.snapshot.playback.filterNot { session -> session.id in sessionIds }
             if (updatedPlayback.size == current.snapshot.playback.size) return@withLock
             val updatedSnapshot = current.snapshot.copy(playback = updatedPlayback)
-            SimklSyncStorage.savePayload(json.encodeToString(updatedSnapshot))
+            SimklSyncStorage.savePayload(json.encodeToString(updatedSnapshot.toWire()))
             _state.value = current.copy(snapshot = updatedSnapshot)
             SimklWatchDiagnostics.logSnapshot(stage = "playback-removal", snapshot = updatedSnapshot)
         }
@@ -208,7 +210,7 @@ object SimklSyncRepository : TrackingProfileStore {
                 committedAtEpochMs = SimklPlatformClock.nowEpochMs(),
             )
             if (snapshot == current.snapshot) return@withLock
-            SimklSyncStorage.savePayload(json.encodeToString(snapshot))
+            SimklSyncStorage.savePayload(json.encodeToString(snapshot.toWire()))
             if (generation == profileGeneration && profileId == ProfileRepository.activeProfileId) {
                 _state.value = current.copy(snapshot = snapshot)
                 SimklWatchDiagnostics.logSnapshot(stage = "scrobble-commit", snapshot = snapshot)
@@ -230,7 +232,7 @@ object SimklSyncRepository : TrackingProfileStore {
                 committedAtEpochMs = SimklPlatformClock.nowEpochMs(),
             )
             if (snapshot == current.snapshot) return@withLock
-            SimklSyncStorage.savePayload(json.encodeToString(snapshot))
+            SimklSyncStorage.savePayload(json.encodeToString(snapshot.toWire()))
             if (generation == profileGeneration && profileId == ProfileRepository.activeProfileId) {
                 _state.value = current.copy(snapshot = snapshot)
                 SimklWatchDiagnostics.logSnapshot(stage = "mutation-commit", snapshot = snapshot)
@@ -249,7 +251,7 @@ object SimklSyncRepository : TrackingProfileStore {
             }
             val current = _state.value
             val snapshot = current.snapshot.withRating(media, rating, ratedAt) ?: return@withLock false
-            SimklSyncStorage.savePayload(json.encodeToString(snapshot))
+            SimklSyncStorage.savePayload(json.encodeToString(snapshot.toWire()))
             _state.value = current.copy(snapshot = snapshot)
             true
         }

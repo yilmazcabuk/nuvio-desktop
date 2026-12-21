@@ -1,7 +1,5 @@
 package com.nuvio.app.features.simkl
 
-import com.nuvio.app.features.tracking.TrackingMediaKind
-import com.nuvio.app.features.tracking.TrackingMediaReference
 import com.nuvio.app.features.tracking.TrackingScrobbleAction
 import com.nuvio.app.features.tracking.TrackingScrobbleEvent
 import kotlinx.serialization.json.Json
@@ -9,22 +7,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-
-internal enum class SimklScrobbleOutcome {
-    START,
-    PAUSE,
-    SCROBBLE,
-}
-
-internal data class SimklScrobbleResult(
-    val outcome: SimklScrobbleOutcome,
-    val playbackId: Long?,
-    val progress: Double,
-    val mediaType: SimklMediaType,
-    val media: SimklMedia,
-    val episode: SimklPlaybackEpisode?,
-    val watchedAt: String? = null,
-)
 
 internal fun SimklApiResponse.toSimklScrobbleResult(
     requestedAction: TrackingScrobbleAction,
@@ -62,17 +44,6 @@ internal fun SimklApiResponse.toSimklScrobbleResult(
     )
 }
 
-internal fun SimklMedia.mergeMissing(fallback: SimklMedia?): SimklMedia {
-    if (fallback == null) return this
-    return copy(
-        title = title?.takeIf(String::isNotBlank) ?: fallback.title,
-        poster = poster?.takeIf(String::isNotBlank) ?: fallback.poster,
-        year = year ?: fallback.year,
-        runtime = runtime ?: fallback.runtime,
-        ids = fallback.ids + ids,
-    )
-}
-
 private fun JsonObject.responseMediaType(): SimklMediaType? = when {
     get("movie") is JsonObject -> SimklMediaType.MOVIES
     get("anime") is JsonObject -> SimklMediaType.ANIME
@@ -87,7 +58,7 @@ private fun JsonObject.media(type: SimklMediaType, json: Json): SimklMedia? {
         SimklMediaType.ANIME -> "anime"
     }
     val value = get(key) ?: return null
-    return runCatching { json.decodeFromJsonElement<SimklMedia>(value) }.getOrNull()
+    return runCatching { json.decodeFromJsonElement<StoredSimklMedia>(value).toDomain() }.getOrNull()
 }
 
 private fun JsonObject.episode(
@@ -96,7 +67,7 @@ private fun JsonObject.episode(
 ): SimklPlaybackEpisode? {
     val responseEpisode = get("episode")
         ?.let { value ->
-            runCatching { json.decodeFromJsonElement<SimklPlaybackEpisode>(value) }.getOrNull()
+            runCatching { json.decodeFromJsonElement<StoredSimklPlaybackEpisode>(value).toDomain() }.getOrNull()
         }
     val fallback = event.media.episode?.let { episode ->
         SimklPlaybackEpisode(
@@ -110,18 +81,6 @@ private fun JsonObject.episode(
         tvdbSeason = base.tvdbSeason ?: intValue("tvdb_season"),
         tvdbNumber = base.tvdbNumber ?: intValue("tvdb_number"),
     )
-}
-
-internal fun TrackingMediaReference.toSimklMedia(): SimklMedia = SimklMedia(
-    title = title?.takeIf(String::isNotBlank),
-    year = year,
-    ids = ids.toSimklJsonObjectOrNull()?.toMap().orEmpty(),
-)
-
-internal fun TrackingMediaKind.toSimklMediaType(): SimklMediaType = when (this) {
-    TrackingMediaKind.MOVIE -> SimklMediaType.MOVIES
-    TrackingMediaKind.SHOW -> SimklMediaType.SHOWS
-    TrackingMediaKind.ANIME -> SimklMediaType.ANIME
 }
 
 private fun TrackingScrobbleAction.fallbackOutcome(progress: Double): SimklScrobbleOutcome =
