@@ -7,7 +7,7 @@ private val EpisodicTypes = setOf("series", "show", "tv", "tvshow")
  * `series`, `show`, `tv`, `tvshow` and, unless [includeAnime] is false, `anime`.
  * Anime items usually carry other ids (kitsu, MAL).
  */
-internal fun String?.isEpisodicType(includeAnime: Boolean = true): Boolean {
+fun String?.isEpisodicType(includeAnime: Boolean = true): Boolean {
     val normalized = this?.trim()?.lowercase() ?: return false
     return normalized in EpisodicTypes || (includeAnime && normalized == "anime")
 }

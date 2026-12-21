@@ -1,9 +1,7 @@
 package com.nuvio.app.features.watching.domain
 
-import com.nuvio.app.core.i18n.localizedPlayLabel
-import com.nuvio.app.core.i18n.localizedResumeLabel
-import com.nuvio.app.core.i18n.localizedUpNextLabel
 import com.nuvio.app.core.media.isEpisodicType
+import com.nuvio.app.core.time.EpisodeReleaseContext
 
 const val DefaultContinueWatchingLimit = 20
 
@@ -16,8 +14,17 @@ private val watchingProgressRecencyComparator =
         .thenBy(WatchingProgressRecord::identityKey)
         .thenBy(WatchingProgressRecord::videoId)
 
-internal fun String?.isSeriesLikeWatchingContentType(includeAnime: Boolean = false): Boolean =
+fun String?.isSeriesLikeWatchingContentType(includeAnime: Boolean = false): Boolean =
     isEpisodicType(includeAnime)
+
+fun isMalformedNextUpSeedContentId(contentId: String?): Boolean {
+    val trimmed = contentId?.trim().orEmpty()
+    if (trimmed.isEmpty()) return true
+    return when (trimmed.lowercase()) {
+        "tmdb", "imdb", "trakt", "tmdb:", "imdb:", "trakt:" -> true
+        else -> false
+    }
+}
 
 private fun WatchingContentRef.matchesWatchingContent(content: WatchingContentRef): Boolean {
     val bothSeriesLike = type.isSeriesLikeWatchingContentType() &&
@@ -67,12 +74,32 @@ fun nextReleasedEpisodeAfter(
     episodes: List<WatchingReleasedEpisode>,
     seasonNumber: Int?,
     episodeNumber: Int?,
-    todayIsoDate: String,
+    releaseContext: EpisodeReleaseContext,
     showUnairedNextUp: Boolean = false,
 ): WatchingReleasedEpisode? {
     val sortedEpisodes = episodes.sortedWith(
         compareBy<WatchingReleasedEpisode>({ normalizeSeasonNumber(it.seasonNumber) }, { it.episodeNumber ?: 0 }),
     )
+    val index = nextEpisodeIndexInViewingOrder(
+        content = content,
+        sortedEpisodes = sortedEpisodes,
+        seasonNumber = seasonNumber,
+        episodeNumber = episodeNumber,
+        releaseContext = releaseContext,
+        showUnairedNextUp = showUnairedNextUp,
+    ) ?: return null
+    return sortedEpisodes[index]
+}
+
+/** Preserves the caller's episode order and lets metadata adapters retain the original video. */
+fun nextEpisodeIndexInViewingOrder(
+    content: WatchingContentRef,
+    sortedEpisodes: List<WatchingReleasedEpisode>,
+    seasonNumber: Int?,
+    episodeNumber: Int?,
+    releaseContext: EpisodeReleaseContext,
+    showUnairedNextUp: Boolean,
+): Int? {
     val watchedVideoId = buildPlaybackVideoId(content, seasonNumber, episodeNumber)
     var watchedIndex = sortedEpisodes.indexOfFirst { episode ->
         buildPlaybackVideoId(content, episode.seasonNumber, episode.episodeNumber, episode.videoId) == watchedVideoId
@@ -96,19 +123,17 @@ fun nextReleasedEpisodeAfter(
     if (watchedIndex < 0) return null
 
     val watchedEpisodeSeason = sortedEpisodes[watchedIndex].seasonNumber
-    val candidates = sortedEpisodes
-        .drop(watchedIndex + 1)
-        .filter { episode ->
-            shouldSurfaceNextEpisode(
-                watchedSeasonNumber = watchedEpisodeSeason,
-                candidateSeasonNumber = episode.seasonNumber,
-                todayIsoDate = todayIsoDate,
-                releasedDate = episode.releasedDate,
-                showUnairedNextUp = showUnairedNextUp,
-                available = episode.available,
-            )
-        }
-    return candidates.firstOrNull { normalizeSeasonNumber(it.seasonNumber) > 0 }
+    return (watchedIndex + 1 until sortedEpisodes.size).firstOrNull { index ->
+        val episode = sortedEpisodes[index]
+        normalizeSeasonNumber(episode.seasonNumber) > 0 && shouldSurfaceNextEpisode(
+            watchedSeasonNumber = watchedEpisodeSeason,
+            candidateSeasonNumber = episode.seasonNumber,
+            releaseContext = releaseContext,
+            releasedDate = episode.releasedDate,
+            showUnairedNextUp = showUnairedNextUp,
+            available = episode.available,
+        )
+    }
 }
 
 fun decideSeriesPrimaryAction(
@@ -116,7 +141,7 @@ fun decideSeriesPrimaryAction(
     episodes: List<WatchingReleasedEpisode>,
     progressRecords: List<WatchingProgressRecord>,
     watchedRecords: List<WatchingWatchedRecord>,
-    todayIsoDate: String,
+    releaseContext: EpisodeReleaseContext,
     preferFurthestEpisode: Boolean = true,
     showUnairedNextUp: Boolean = false,
     defaultVideoId: String? = null,
@@ -143,7 +168,7 @@ fun decideSeriesPrimaryAction(
             episodes = episodes,
             seasonNumber = latestCompletedEpisode.seasonNumber,
             episodeNumber = latestCompletedEpisode.episodeNumber,
-            todayIsoDate = todayIsoDate,
+            releaseContext = releaseContext,
             showUnairedNextUp = showUnairedNextUp,
         )
     } else {
@@ -157,7 +182,7 @@ fun decideSeriesPrimaryAction(
             .sortedWith(compareBy<WatchingReleasedEpisode>({ normalizeSeasonNumber(it.seasonNumber) }, { it.episodeNumber ?: 0 }))
         val released = sorted.filter { episode ->
             isReleasedBy(
-                todayIsoDate = todayIsoDate,
+                releaseContext = releaseContext,
                 releasedDate = episode.releasedDate,
                 available = episode.available,
             )
@@ -170,11 +195,7 @@ fun decideSeriesPrimaryAction(
 
     return playbackEpisode?.let { episode ->
         WatchingSeriesPrimaryAction(
-            label = if (nextEpisode != null) {
-                upNextLabel(episode.seasonNumber, episode.episodeNumber)
-            } else {
-                playLabel(episode.seasonNumber, episode.episodeNumber)
-            },
+            kind = if (nextEpisode != null) WatchingSeriesActionKind.UpNext else WatchingSeriesActionKind.Play,
             videoId = buildPlaybackVideoId(
                 content = content,
                 seasonNumber = episode.seasonNumber,
@@ -202,18 +223,9 @@ fun buildPlaybackVideoId(
         fallbackVideoId?.takeIf { it.isNotBlank() } ?: content.id
     }
 
-fun playLabel(seasonNumber: Int?, episodeNumber: Int?): String =
-    localizedPlayLabel(seasonNumber = seasonNumber, episodeNumber = episodeNumber)
-
-fun upNextLabel(seasonNumber: Int?, episodeNumber: Int?): String =
-    localizedUpNextLabel(seasonNumber = seasonNumber, episodeNumber = episodeNumber)
-
-fun resumeLabel(seasonNumber: Int?, episodeNumber: Int?): String =
-    localizedResumeLabel(seasonNumber = seasonNumber, episodeNumber = episodeNumber)
-
 private fun WatchingProgressRecord.toResumeAction(): WatchingSeriesPrimaryAction =
     WatchingSeriesPrimaryAction(
-        label = resumeLabel(seasonNumber = seasonNumber, episodeNumber = episodeNumber),
+        kind = WatchingSeriesActionKind.Resume,
         videoId = videoId,
         seasonNumber = seasonNumber,
         episodeNumber = episodeNumber,

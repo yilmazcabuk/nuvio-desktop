@@ -47,8 +47,10 @@ data class WatchingCompletedEpisode(
     val markedAtEpochMs: Long,
 )
 
+enum class WatchingSeriesActionKind { Play, UpNext, Resume }
+
 data class WatchingSeriesPrimaryAction(
-    val label: String,
+    val kind: WatchingSeriesActionKind,
     val videoId: String,
     val seasonNumber: Int?,
     val episodeNumber: Int?,

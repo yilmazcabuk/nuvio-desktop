@@ -15,16 +15,14 @@ class WatchingPoliciesTest {
 
         assertFalse(
             isReleasedBy(
-                todayIsoDate = "2026-01-15",
+                releaseContext = testReleaseContext("2026-01-15", exactEpochMs - 1L),
                 releasedDate = "2026-01-15T15:00:00Z",
-                nowEpochMs = exactEpochMs - 1L,
             ),
         )
         assertTrue(
             isReleasedBy(
-                todayIsoDate = "2026-01-15",
+                releaseContext = testReleaseContext("2026-01-15", exactEpochMs),
                 releasedDate = "2026-01-15T15:00:00Z",
-                nowEpochMs = exactEpochMs,
             ),
         )
     }
@@ -35,16 +33,14 @@ class WatchingPoliciesTest {
 
         assertFalse(
             isReleasedBy(
-                todayIsoDate = "2026-01-14",
+                releaseContext = testReleaseContext("2026-01-14", utcMidnightEpochMs - 1L),
                 releasedDate = "2026-01-15",
-                nowEpochMs = utcMidnightEpochMs - 1L,
             ),
         )
         assertTrue(
             isReleasedBy(
-                todayIsoDate = "2026-01-14",
+                releaseContext = testReleaseContext("2026-01-14", utcMidnightEpochMs),
                 releasedDate = "2026-01-15",
-                nowEpochMs = utcMidnightEpochMs,
             ),
         )
     }
@@ -59,7 +55,7 @@ class WatchingPoliciesTest {
 
         val result = hasWatchedAllMainSeasonEpisodes(
             episodes = episodes,
-            todayIsoDate = "2026-03-30",
+            releaseContext = testReleaseContext("2026-03-30"),
             isEpisodeWatched = { episode -> episode.seasonNumber == 1 },
         )
 
@@ -77,13 +73,13 @@ class WatchingPoliciesTest {
             listOf("ep1"),
             releasedMainSeasonEpisodes(
                 episodes = episodes,
-                todayIsoDate = "2026-07-05",
+                releaseContext = testReleaseContext("2026-07-05"),
             ).map(WatchingReleasedEpisode::videoId),
         )
 
         val result = hasWatchedAllMainSeasonEpisodes(
             episodes = episodes,
-            todayIsoDate = "2026-07-05",
+            releaseContext = testReleaseContext("2026-07-05"),
             isEpisodeWatched = { episode -> episode.videoId == "ep1" },
         )
 
@@ -96,7 +92,7 @@ class WatchingPoliciesTest {
             shouldSurfaceNextEpisode(
                 watchedSeasonNumber = 1,
                 candidateSeasonNumber = 1,
-                todayIsoDate = "2026-07-05",
+                releaseContext = testReleaseContext("2026-07-05"),
                 releasedDate = "2026-07-12",
                 showUnairedNextUp = true,
                 available = false,
@@ -106,7 +102,7 @@ class WatchingPoliciesTest {
             shouldSurfaceNextEpisode(
                 watchedSeasonNumber = 1,
                 candidateSeasonNumber = 1,
-                todayIsoDate = "2026-07-05",
+                releaseContext = testReleaseContext("2026-07-05"),
                 releasedDate = "2026-07-12",
                 showUnairedNextUp = false,
                 available = false,
@@ -120,7 +116,7 @@ class WatchingPoliciesTest {
             shouldSurfaceNextEpisode(
                 watchedSeasonNumber = 1,
                 candidateSeasonNumber = 1,
-                todayIsoDate = "2026-07-12",
+                releaseContext = testReleaseContext("2026-07-12"),
                 releasedDate = "2026-07-12T20:00:00",
                 showUnairedNextUp = true,
                 available = false,
@@ -134,7 +130,7 @@ class WatchingPoliciesTest {
             shouldSurfaceNextEpisode(
                 watchedSeasonNumber = 1,
                 candidateSeasonNumber = 3,
-                todayIsoDate = "2026-07-05",
+                releaseContext = testReleaseContext("2026-07-05"),
                 releasedDate = null,
                 showUnairedNextUp = true,
                 available = false,
@@ -259,39 +255,5 @@ class WatchingPoliciesTest {
         assertNotNull(latestCompleted)
         assertEquals(2, latestCompleted.seasonNumber)
         assertEquals(3, latestCompleted.episodeNumber)
-    }
-
-    @Test
-    fun `isoCalendarDateOrNull parses various date formats`() {
-        assertEquals("2026-05-23", isoCalendarDateOrNull("2026-05-23T12:00:00Z"))
-        assertEquals("2026-05-23", isoCalendarDateOrNull(" 2026-05-23 "))
-        assertEquals(null, isoCalendarDateOrNull("2026-5-23"))
-        assertEquals(null, isoCalendarDateOrNull("2026-5-9"))
-        assertEquals(null, isoCalendarDateOrNull("2026-05"))
-        assertEquals(null, isoCalendarDateOrNull("invalid"))
-        assertEquals(null, isoCalendarDateOrNull(null))
-    }
-
-    @Test
-    fun `daysUntilExplicitRelease calculates correct offset`() {
-        assertEquals(0, daysUntilExplicitRelease("2026-05-23", "2026-05-23"))
-        assertEquals(1, daysUntilExplicitRelease("2026-05-23", "2026-05-24"))
-        assertEquals(7, daysUntilExplicitRelease("2026-05-23", "2026-05-30"))
-        assertEquals(-3, daysUntilExplicitRelease("2026-05-23", "2026-05-20"))
-        assertEquals(null, daysUntilExplicitRelease("invalid", "2026-05-23"))
-        assertEquals(null, daysUntilExplicitRelease("2026-05-23", null))
-    }
-
-    @Test
-    fun `isoEpochDay handles leap years and standard calculations`() {
-        // Epoch reference (1970-01-01 is epoch day 0)
-        assertEquals(0L, isoEpochDay("1970-01-01"))
-        assertEquals(20596L, isoEpochDay("2026-05-23"))
-        // Leap year: 2024-02-29
-        assertEquals(19782L, isoEpochDay("2024-02-29"))
-        assertEquals(19783L, isoEpochDay("2024-03-01"))
-        // Non-leap year: 2023-02-28
-        assertEquals(19416L, isoEpochDay("2023-02-28"))
-        assertEquals(19417L, isoEpochDay("2023-03-01"))
     }
 }

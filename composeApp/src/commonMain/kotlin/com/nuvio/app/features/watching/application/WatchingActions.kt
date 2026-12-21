@@ -1,6 +1,7 @@
 package com.nuvio.app.features.watching.application
 
 import com.nuvio.app.core.media.isEpisodicType
+import com.nuvio.app.core.time.episodeReleaseContext
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaVideo
@@ -228,7 +229,7 @@ internal fun ContinueWatchingItem.canMarkWatched(
     todayIsoDate: String = CurrentDateProvider.todayIsoDate(),
 ): Boolean =
     !parentMetaType.equals(CloudLibraryContentType, ignoreCase = true) &&
-        (!isNextUp || isReleasedBy(todayIsoDate, released))
+        (!isNextUp || isReleasedBy(episodeReleaseContext(todayIsoDate), released))
 
 /** Same shape as the details screen builds, so tracker sync takes the same path. */
 internal fun ContinueWatchingItem.toWatchedItem(markedAtEpochMs: Long = 0L): WatchedItem =

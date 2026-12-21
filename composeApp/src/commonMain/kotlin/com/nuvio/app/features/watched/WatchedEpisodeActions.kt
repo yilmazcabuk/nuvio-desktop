@@ -1,11 +1,12 @@
 package com.nuvio.app.features.watched
 
+import com.nuvio.app.core.time.episodeReleaseContext
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.normalizeSeasonNumber
 import com.nuvio.app.features.details.sortedPlayableEpisodes
+import com.nuvio.app.features.watching.adapters.toDomainReleasedEpisode
 import com.nuvio.app.features.watching.domain.WatchingContentRef
-import com.nuvio.app.features.watching.domain.WatchingReleasedEpisode
 import com.nuvio.app.features.watching.domain.buildPlaybackVideoId
 import com.nuvio.app.features.watching.domain.hasWatchedAllMainSeasonEpisodes as domainHasWatchedAllMainSeasonEpisodes
 import com.nuvio.app.features.watching.domain.releasedEpisodes
@@ -40,7 +41,7 @@ fun MetaDetails.toEpisodeWatchedItem(
 fun MetaDetails.releasedPlayableEpisodes(todayIsoDate: String): List<MetaVideo> {
     val domainEpisodes = releasedEpisodes(
         episodes = sortedPlayableEpisodes().map(MetaVideo::toDomainReleasedEpisode),
-        todayIsoDate = todayIsoDate,
+        releaseContext = episodeReleaseContext(todayIsoDate),
     )
     val releasedIds = domainEpisodes.mapTo(linkedSetOf()) { episode -> episode.videoId }
     return sortedPlayableEpisodes().filter { episode -> episode.id in releasedIds }
@@ -50,7 +51,7 @@ fun MetaDetails.releasedMainSeasonEpisodes(todayIsoDate: String): List<MetaVideo
     run {
         val domainEpisodes = domainReleasedMainSeasonEpisodes(
             episodes = sortedPlayableEpisodes().map(MetaVideo::toDomainReleasedEpisode),
-            todayIsoDate = todayIsoDate,
+            releaseContext = episodeReleaseContext(todayIsoDate),
         )
         val releasedIds = domainEpisodes.mapTo(linkedSetOf()) { episode -> episode.videoId }
         sortedPlayableEpisodes().filter { episode -> episode.id in releasedIds }
@@ -79,7 +80,7 @@ fun MetaDetails.hasWatchedAllMainSeasonEpisodes(
     isEpisodeWatched: (MetaVideo) -> Boolean,
 ): Boolean = domainHasWatchedAllMainSeasonEpisodes(
     episodes = sortedPlayableEpisodes().map(MetaVideo::toDomainReleasedEpisode),
-    todayIsoDate = todayIsoDate,
+    releaseContext = episodeReleaseContext(todayIsoDate),
     isEpisodeWatched = { domainEpisode ->
         sortedPlayableEpisodes().firstOrNull { episode -> episode.id == domainEpisode.videoId }?.let(isEpisodeWatched) == true
     },
@@ -91,15 +92,4 @@ fun MetaDetails.episodePlaybackId(video: MetaVideo): String =
         seasonNumber = video.season,
         episodeNumber = video.episode,
         fallbackVideoId = video.id,
-    )
-
-private fun MetaVideo.toDomainReleasedEpisode(): WatchingReleasedEpisode =
-    WatchingReleasedEpisode(
-        videoId = id,
-        seasonNumber = season,
-        episodeNumber = episode,
-        title = title,
-        thumbnail = thumbnail,
-        releasedDate = released,
-        available = available,
     )

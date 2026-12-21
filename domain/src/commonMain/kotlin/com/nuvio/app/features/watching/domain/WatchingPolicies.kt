@@ -1,10 +1,6 @@
 package com.nuvio.app.features.watching.domain
 
-import com.nuvio.app.core.time.EpisodeReleaseDatePlatform
-import com.nuvio.app.core.time.daysUntilEpisodeRelease
-import com.nuvio.app.core.time.isEpisodeReleaseAired
-import com.nuvio.app.core.time.isoEpochDay as coreIsoEpochDay
-import com.nuvio.app.core.time.parseEpisodeReleaseLocalDate
+import com.nuvio.app.core.time.EpisodeReleaseContext
 
 private const val CompletionThresholdFraction = 0.90
 private const val ProgressStoreThresholdMs = 1_000L
@@ -50,110 +46,66 @@ fun isShortPlaceholderDuration(durationMs: Long): Boolean =
     durationMs in 1 until MinRealContentDurationMs
 
 fun isReleasedBy(
-    todayIsoDate: String,
+    releaseContext: EpisodeReleaseContext,
     releasedDate: String?,
     available: Boolean = true,
-    nowEpochMs: Long = EpisodeReleaseDatePlatform.nowEpochMs(),
-): Boolean {
-    if (!available) return false
-    return isEpisodeReleaseAired(releasedDate, nowEpochMs) ?: true
-}
+): Boolean = available && releaseContext.hasAired(releasedDate) != false
 
 internal fun shouldSurfaceNextEpisode(
     watchedSeasonNumber: Int?,
     candidateSeasonNumber: Int?,
-    todayIsoDate: String,
+    releaseContext: EpisodeReleaseContext,
     releasedDate: String?,
     showUnairedNextUp: Boolean,
     available: Boolean = true,
-    nowEpochMs: Long = EpisodeReleaseDatePlatform.nowEpochMs(),
 ): Boolean {
     val isSeasonRollover = normalizeSeasonNumber(candidateSeasonNumber) != normalizeSeasonNumber(watchedSeasonNumber)
     if (!available) {
-        val daysUntilRelease = daysUntilExplicitRelease(
-            todayIsoDate = todayIsoDate,
-            releasedDate = releasedDate,
-        ) ?: return false
+        val daysUntilRelease = releaseContext.daysUntil(releasedDate) ?: return false
         if (daysUntilRelease <= 0) return true
         if (!showUnairedNextUp) return false
         return !isSeasonRollover || daysUntilRelease <= UpcomingNextSeasonWindowDays
     }
     if (!isSeasonRollover) {
-        if (showUnairedNextUp) return true
-        return isReleasedBy(
-            todayIsoDate = todayIsoDate,
-            releasedDate = releasedDate,
-            nowEpochMs = nowEpochMs,
-        )
+        return showUnairedNextUp || isReleasedBy(releaseContext, releasedDate)
     }
 
-    if (isExplicitlyReleasedBy(releasedDate = releasedDate, nowEpochMs = nowEpochMs)) {
-        return true
-    }
-    if (!showUnairedNextUp) {
-        return false
-    }
+    if (releaseContext.hasAired(releasedDate) == true) return true
+    if (!showUnairedNextUp) return false
 
-    val daysUntilRelease = daysUntilExplicitRelease(
-        todayIsoDate = todayIsoDate,
-        releasedDate = releasedDate,
-    ) ?: return false
+    val daysUntilRelease = releaseContext.daysUntil(releasedDate) ?: return false
     return daysUntilRelease in 0..UpcomingNextSeasonWindowDays
 }
 
-private fun isExplicitlyReleasedBy(
-    releasedDate: String?,
-    nowEpochMs: Long,
-): Boolean {
-    return isEpisodeReleaseAired(releasedDate, nowEpochMs) ?: false
-}
-
-internal fun daysUntilExplicitRelease(
-    todayIsoDate: String,
-    releasedDate: String?,
-): Int? {
-    return daysUntilEpisodeRelease(todayIsoDate, releasedDate)
-}
-
-internal fun isoCalendarDateOrNull(value: String?): String? = parseEpisodeReleaseLocalDate(value)
-
-internal fun isoEpochDay(date: String): Long = coreIsoEpochDay(date)
-
 fun releasedEpisodes(
     episodes: List<WatchingReleasedEpisode>,
-    todayIsoDate: String,
-    nowEpochMs: Long = EpisodeReleaseDatePlatform.nowEpochMs(),
+    releaseContext: EpisodeReleaseContext,
 ): List<WatchingReleasedEpisode> = episodes.filter { episode ->
     isReleasedBy(
-        todayIsoDate = todayIsoDate,
+        releaseContext = releaseContext,
         releasedDate = episode.releasedDate,
         available = episode.available,
-        nowEpochMs = nowEpochMs,
     )
 }
 
 fun releasedMainSeasonEpisodes(
     episodes: List<WatchingReleasedEpisode>,
-    todayIsoDate: String,
-    nowEpochMs: Long = EpisodeReleaseDatePlatform.nowEpochMs(),
+    releaseContext: EpisodeReleaseContext,
 ): List<WatchingReleasedEpisode> = releasedEpisodes(
     episodes = episodes,
-    todayIsoDate = todayIsoDate,
-    nowEpochMs = nowEpochMs,
+    releaseContext = releaseContext,
 ).filter { episode ->
     normalizeSeasonNumber(episode.seasonNumber) > 0
 }
 
 fun hasWatchedAllMainSeasonEpisodes(
     episodes: List<WatchingReleasedEpisode>,
-    todayIsoDate: String,
-    nowEpochMs: Long = EpisodeReleaseDatePlatform.nowEpochMs(),
+    releaseContext: EpisodeReleaseContext,
     isEpisodeWatched: (WatchingReleasedEpisode) -> Boolean,
 ): Boolean {
     val mainSeasonEpisodes = releasedMainSeasonEpisodes(
         episodes = episodes,
-        todayIsoDate = todayIsoDate,
-        nowEpochMs = nowEpochMs,
+        releaseContext = releaseContext,
     )
     return mainSeasonEpisodes.isNotEmpty() && mainSeasonEpisodes.all(isEpisodeWatched)
 }

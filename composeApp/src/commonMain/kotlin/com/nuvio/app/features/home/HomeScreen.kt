@@ -85,7 +85,8 @@ import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepositor
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesUiState
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.features.watchprogress.ContinueWatchingSortMode
-import com.nuvio.app.features.watchprogress.isMalformedNextUpSeedContentId
+import com.nuvio.app.core.time.episodeReleaseContext
+import com.nuvio.app.features.watching.domain.isMalformedNextUpSeedContentId
 import com.nuvio.app.features.watchprogress.isSeriesTypeForContinueWatching
 import com.nuvio.app.features.watchprogress.nextUpDismissKey
 import com.nuvio.app.features.watchprogress.parseReleaseDateToEpochMs
@@ -1838,6 +1839,7 @@ private fun applyStreamingStyleSort(
     candidates: List<HomeContinueWatchingCandidate>,
     todayIsoDate: String,
 ): List<ContinueWatchingItem> {
+    val releaseContext = episodeReleaseContext(todayIsoDate)
     val (released, unreleased) = candidates.partition { candidate ->
         val item = candidate.item
         if (!item.isNextUp) {
@@ -1847,7 +1849,7 @@ private fun applyStreamingStyleSort(
             if (itemReleased.isNullOrBlank() || todayIsoDate.isBlank()) {
                 true // no date info → treat as released
             } else {
-                isReleasedBy(todayIsoDate = todayIsoDate, releasedDate = itemReleased)
+                isReleasedBy(releaseContext, itemReleased)
             }
         }
     }
@@ -1926,6 +1928,7 @@ private fun saveContinueWatchingSnapshots(
     todayIsoDate: String,
     seedLastWatchedMap: Map<String, Long>,
 ) {
+    val releaseContext = episodeReleaseContext(todayIsoDate)
     val nextUpCache = nextUpItemsBySeries.mapNotNull { (contentId, pair) ->
         val item = pair.second
         CachedNextUpItem(
@@ -1943,7 +1946,7 @@ private fun saveContinueWatchingSnapshots(
             pauseDescription = item.pauseDescription,
             released = item.released,
             hasAired = item.released?.let { released ->
-                isReleasedBy(todayIsoDate = todayIsoDate, releasedDate = released)
+                isReleasedBy(releaseContext, released)
             } ?: true,
             lastWatched = seedLastWatchedMap[contentId] ?: pair.first,
             sortTimestamp = pair.first,

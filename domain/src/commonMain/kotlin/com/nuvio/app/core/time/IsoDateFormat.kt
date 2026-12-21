@@ -2,7 +2,7 @@ package com.nuvio.app.core.time
 
 private const val MillisPerDay = 86_400_000L
 
-internal fun isoDateFromEpochDay(epochDay: Long): String {
+fun isoDateFromEpochDay(epochDay: Long): String {
     val shifted = epochDay + 719_468L
     val era = (if (shifted >= 0L) shifted else shifted - 146_096L) / 146_097L
     val dayOfEra = shifted - era * 146_097L
@@ -15,7 +15,7 @@ internal fun isoDateFromEpochDay(epochDay: Long): String {
     return "${year.padded(4)}-${month.padded(2)}-${day.padded(2)}"
 }
 
-internal fun isoUtcTimestamp(epochMs: Long): String {
+fun isoUtcTimestamp(epochMs: Long): String {
     val day = epochMs.floorDiv(MillisPerDay)
     val millisOfDay = epochMs - day * MillisPerDay
     val hours = millisOfDay / 3_600_000L

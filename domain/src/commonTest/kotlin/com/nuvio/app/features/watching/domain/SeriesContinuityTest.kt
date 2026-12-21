@@ -38,14 +38,16 @@ class SeriesContinuityTest {
                 ),
             ),
             watchedRecords = emptyList(),
-            todayIsoDate = "2026-03-30",
+            releaseContext = testReleaseContext("2026-03-30"),
             defaultVideoId = "ep2",
             allowRewatch = true,
         )
 
         assertNotNull(action)
         assertEquals("show:1:1", action.videoId)
-        assertEquals("Play S1 E1", action.label)
+        assertEquals(WatchingSeriesActionKind.Play, action.kind)
+        assertEquals(1, action.seasonNumber)
+        assertEquals(1, action.episodeNumber)
         assertNull(action.resumePositionMs)
     }
 
@@ -58,7 +60,7 @@ class SeriesContinuityTest {
             watchedRecords = listOf(
                 WatchingWatchedRecord(content = show, seasonNumber = 1, episodeNumber = 3, markedAtEpochMs = 100L),
             ),
-            todayIsoDate = "2026-03-30",
+            releaseContext = testReleaseContext("2026-03-30"),
         )
 
         assertNull(action)
@@ -73,7 +75,7 @@ class SeriesContinuityTest {
             watchedRecords = listOf(
                 WatchingWatchedRecord(content = show, seasonNumber = 1, episodeNumber = 3, markedAtEpochMs = 100L),
             ),
-            todayIsoDate = "2026-03-30",
+            releaseContext = testReleaseContext("2026-03-30"),
             allowRewatch = true,
         )
 
@@ -227,14 +229,15 @@ class SeriesContinuityTest {
                     markedAtEpochMs = 200L,
                 ),
             ),
-            todayIsoDate = "2026-03-30",
+            releaseContext = testReleaseContext("2026-03-30"),
             allowRewatch = true,
         )
 
         assertNotNull(action)
-        assertEquals("Next Up • S1 E3", action.label)
-        assertEquals("show:1:3", action.videoId)
+        assertEquals(WatchingSeriesActionKind.UpNext, action.kind)
+        assertEquals(1, action.seasonNumber)
         assertEquals(3, action.episodeNumber)
+        assertEquals("show:1:3", action.videoId)
     }
 
     @Test
@@ -260,12 +263,14 @@ class SeriesContinuityTest {
                     markedAtEpochMs = 200L,
                 ),
             ),
-            todayIsoDate = "2026-03-30",
+            releaseContext = testReleaseContext("2026-03-30"),
             allowRewatch = true,
         )
 
         assertNotNull(action)
-        assertEquals("Resume S1 E2", action.label)
+        assertEquals(WatchingSeriesActionKind.Resume, action.kind)
+        assertEquals(1, action.seasonNumber)
+        assertEquals(2, action.episodeNumber)
         assertEquals("show:1:2", action.videoId)
         assertEquals(1_500L, action.resumePositionMs)
     }
@@ -283,11 +288,13 @@ class SeriesContinuityTest {
             episodes = episodesWithSpecials,
             progressRecords = emptyList(),
             watchedRecords = emptyList(),
-            todayIsoDate = "2026-03-30",
+            releaseContext = testReleaseContext("2026-03-30"),
         )
 
         assertNotNull(action)
-        assertEquals("Play S1 E1", action.label)
+        assertEquals(WatchingSeriesActionKind.Play, action.kind)
+        assertEquals(1, action.seasonNumber)
+        assertEquals(1, action.episodeNumber)
         assertEquals("show:1:1", action.videoId)
     }
 
@@ -306,7 +313,7 @@ class SeriesContinuityTest {
             episodes = episodesWithSpecials,
             seasonNumber = 1,
             episodeNumber = 3,
-            todayIsoDate = "2026-02-01",
+            releaseContext = testReleaseContext("2026-02-01"),
         )
 
         assertNotNull(nextEpisode)
@@ -327,7 +334,7 @@ class SeriesContinuityTest {
             episodes = episodesWithPhantom,
             seasonNumber = 1,
             episodeNumber = 1,
-            todayIsoDate = "2026-07-05",
+            releaseContext = testReleaseContext("2026-07-05"),
             showUnairedNextUp = true,
         )
 
@@ -346,7 +353,7 @@ class SeriesContinuityTest {
             episodes = episodes,
             seasonNumber = 1,
             episodeNumber = 1,
-            todayIsoDate = "2026-07-05",
+            releaseContext = testReleaseContext("2026-07-05"),
             showUnairedNextUp = true,
         )
 
@@ -366,7 +373,7 @@ class SeriesContinuityTest {
             episodes = episodes,
             seasonNumber = 1,
             episodeNumber = 1,
-            todayIsoDate = "2026-07-12",
+            releaseContext = testReleaseContext("2026-07-12"),
             showUnairedNextUp = true,
         )
 
@@ -385,11 +392,13 @@ class SeriesContinuityTest {
             episodes = specialsOnly,
             progressRecords = emptyList(),
             watchedRecords = emptyList(),
-            todayIsoDate = "2026-03-30",
+            releaseContext = testReleaseContext("2026-03-30"),
         )
 
         assertNotNull(action)
-        assertEquals("Play S0 E1", action.label)
+        assertEquals(WatchingSeriesActionKind.Play, action.kind)
+        assertEquals(0, action.seasonNumber)
+        assertEquals(1, action.episodeNumber)
     }
 
     @Test
@@ -415,11 +424,13 @@ class SeriesContinuityTest {
                 WatchingProgressRecord(content = show, videoId = "show:1:1", seasonNumber = 1, episodeNumber = 1, lastUpdatedEpochMs = 900L, isCompleted = true),
             ),
             watchedRecords = emptyList(),
-            todayIsoDate = "2026-03-30",
+            releaseContext = testReleaseContext("2026-03-30"),
         )
 
         assertNotNull(action)
-        assertEquals("Next Up • S2 E2", action.label)
+        assertEquals(WatchingSeriesActionKind.UpNext, action.kind)
+        assertEquals(2, action.seasonNumber)
+        assertEquals(2, action.episodeNumber)
         assertEquals("show:2:2", action.videoId)
     }
 }

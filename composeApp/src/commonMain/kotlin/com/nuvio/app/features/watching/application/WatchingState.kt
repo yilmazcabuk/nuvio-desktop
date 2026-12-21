@@ -3,17 +3,14 @@ package com.nuvio.app.features.watching.application
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.watched.WatchedItem
-import com.nuvio.app.features.watched.normalizeWatchedMarkedAtEpochMs
 import com.nuvio.app.features.watched.watchedItemKeys
+import com.nuvio.app.features.watching.adapters.toDomainProgressRecord
+import com.nuvio.app.features.watching.adapters.toDomainWatchedRecord
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.continueWatchingEntries
-import com.nuvio.app.features.watchprogress.shouldUseAsCompletedSeedForContinueWatching
 import com.nuvio.app.features.watching.domain.WatchingCompletedEpisode
 import com.nuvio.app.features.watching.domain.WatchingContentRef
-import com.nuvio.app.features.watching.domain.WatchingProgressRecord
-import com.nuvio.app.features.watching.domain.WatchingWatchedRecord
 import com.nuvio.app.features.watching.domain.isSeriesLikeWatchingContentType
-import com.nuvio.app.features.watching.domain.latestCompletedSeriesEpisode
 
 object WatchingState {
     fun isPosterWatched(
@@ -70,33 +67,11 @@ object WatchingState {
         progressEntries: List<WatchProgressEntry>,
         watchedItems: List<WatchedItem>,
         preferFurthestEpisode: Boolean = true,
-    ): Map<WatchingContentRef, WatchingCompletedEpisode> {
-        val contentRefs = buildSet {
-            progressEntries.forEach { entry ->
-                add(WatchingContentRef(type = entry.parentMetaType, id = entry.parentMetaId))
-            }
-            watchedItems.forEach { item ->
-                add(WatchingContentRef(type = item.type, id = item.id))
-            }
-        }
-        val progressRecordsByContent = progressEntries
-            .asSequence()
-            .filter { entry -> entry.shouldUseAsCompletedSeedForContinueWatching() }
-            .map(WatchProgressEntry::toDomainProgressRecord)
-            .groupBy(WatchingProgressRecord::content)
-        val watchedRecordsByContent = watchedItems
-            .asSequence()
-            .map(WatchedItem::toDomainWatchedRecord)
-            .groupBy(WatchingWatchedRecord::content)
-        return contentRefs.mapNotNull { content ->
-            latestCompletedSeriesEpisode(
-                content = content,
-                progressRecords = progressRecordsByContent[content].orEmpty(),
-                watchedRecords = watchedRecordsByContent[content].orEmpty(),
-                preferFurthestEpisode = preferFurthestEpisode,
-            )?.let { completed -> content to completed }
-        }.toMap()
-    }
+    ): Map<WatchingContentRef, WatchingCompletedEpisode> = resolveSeriesCompletions(
+        progressRecords = progressEntries.map { it.normalizedCompletion().toDomainProgressRecord() },
+        watchedRecords = watchedItems.map(WatchedItem::toDomainWatchedRecord),
+        preferFurthestEpisode = preferFurthestEpisode,
+    )
 
     fun visibleContinueWatchingEntries(
         progressEntries: List<WatchProgressEntry>,
@@ -104,26 +79,3 @@ object WatchingState {
         latestCompletedBySeries: Map<WatchingContentRef, WatchingCompletedEpisode>,
     ): List<WatchProgressEntry> = progressEntries.continueWatchingEntries()
 }
-
-private fun WatchProgressEntry.toDomainProgressRecord(): WatchingProgressRecord =
-    normalizedCompletion().let { entry ->
-        WatchingProgressRecord(
-            content = WatchingContentRef(type = entry.parentMetaType, id = entry.parentMetaId),
-            videoId = entry.videoId,
-            seasonNumber = entry.seasonNumber,
-            episodeNumber = entry.episodeNumber,
-            lastUpdatedEpochMs = entry.lastUpdatedEpochMs,
-            lastPositionMs = entry.lastPositionMs,
-            isCompleted = entry.isCompleted,
-            episodeTitle = entry.episodeTitle,
-            episodeThumbnail = entry.episodeThumbnail,
-        )
-    }
-
-private fun WatchedItem.toDomainWatchedRecord(): WatchingWatchedRecord =
-    WatchingWatchedRecord(
-        content = WatchingContentRef(type = type, id = id),
-        seasonNumber = season,
-        episodeNumber = episode,
-        markedAtEpochMs = normalizeWatchedMarkedAtEpochMs(markedAtEpochMs),
-    )
