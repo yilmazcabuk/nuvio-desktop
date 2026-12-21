@@ -83,7 +83,7 @@ import com.nuvio.app.features.details.EpisodeRatingsVisibility
 import com.nuvio.app.features.details.MetaEpisodeCardStyle
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.SeasonViewMode
-import com.nuvio.app.features.details.SeasonViewModeStorage
+import com.nuvio.app.features.details.seasonViewPreference
 import com.nuvio.app.features.details.formatRuntimeFromMinutes
 import com.nuvio.app.features.details.groupedEpisodesForDisplay
 import com.nuvio.app.features.details.normalizeSeasonNumber
@@ -381,7 +381,7 @@ private fun SeriesSeasonSelector(
     if (seasons.size <= 1) return
 
     var seasonViewMode by remember {
-        mutableStateOf(SeasonViewModeStorage.load() ?: SeasonViewMode.Posters)
+        mutableStateOf(seasonViewPreference.current())
     }
     val hasSeasonPosters = seasons.any { season ->
         resolveSeasonPoster(
@@ -416,9 +416,7 @@ private fun SeriesSeasonSelector(
                     mode = seasonViewMode,
                     sizing = sizing,
                     onClick = {
-                        val next = seasonViewMode.toggled()
-                        seasonViewMode = next
-                        SeasonViewModeStorage.save(next)
+                        seasonViewMode = seasonViewPreference.toggle(seasonViewMode)
                     },
                 )
             }

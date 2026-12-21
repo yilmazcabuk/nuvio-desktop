@@ -1,6 +1,7 @@
 package com.nuvio.app.features.details
 
 import com.nuvio.app.features.library.LibraryClock
+import com.nuvio.app.features.tmdb.TmdbService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -12,11 +13,20 @@ object ImdbEpisodeRatingsRepository {
         fetchEpisodeRatings = { toEpisodeRatings(SeriesGraphApi.getSeasonRatings(it)) },
     )
 
+    private val loadSeriesRatings = LoadSeriesRatings(TmdbService::ensureTmdbId, ratings)
+
     internal suspend fun getEpisodeRatings(
-        imdbId: String?,
-        tmdbId: Int?,
-        addonEpisodes: List<AddonEpisodeAirDate>,
-    ): Map<Pair<Int, Int>, Double> = ratings(imdbId, tmdbId, addonEpisodes)
+        meta: MetaDetails,
+        routeId: String,
+        routeType: String,
+    ): Map<Pair<Int, Int>, Double> = loadSeriesRatings(
+        id = meta.id,
+        type = meta.type,
+        imdbId = meta.imdbId,
+        routeId = routeId,
+        routeType = routeType,
+        episodes = meta.videos.map { AddonEpisodeAirDate(it.season, it.episode, it.released) },
+    )
 
     fun clearCache() = ratings.clearCache()
 

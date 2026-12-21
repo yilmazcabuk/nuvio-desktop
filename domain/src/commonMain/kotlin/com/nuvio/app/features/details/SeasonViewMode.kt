@@ -23,8 +23,3 @@ enum class SeasonViewMode {
         }
     }
 }
-
-internal expect object SeasonViewModeStorage {
-    fun load(): SeasonViewMode?
-    fun save(mode: SeasonViewMode)
-}

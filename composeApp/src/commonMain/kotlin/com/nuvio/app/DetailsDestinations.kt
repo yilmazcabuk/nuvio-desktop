@@ -10,9 +10,10 @@ import androidx.compose.ui.Modifier
 import com.nuvio.app.features.details.MetaDetailsScreen
 import com.nuvio.app.features.details.PersonDetailScreen
 import com.nuvio.app.features.details.TmdbEntityBrowseScreen
+import com.nuvio.app.features.details.detailImdbLookup
+import com.nuvio.app.features.details.resolveDetailPreview
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.tmdb.TmdbEntityKind
-import com.nuvio.app.features.tmdb.TmdbService
 import com.nuvio.app.navigation.DetailRoute
 import com.nuvio.app.navigation.EntityBrowseRoute
 import com.nuvio.app.navigation.NuvioNavigator
@@ -51,19 +52,10 @@ internal fun rememberOpenMeta(navController: NuvioNavigator): (MetaPreview) -> U
 
 internal suspend fun NuvioNavigator.openMeta(
     preview: MetaPreview,
-    tmdbToImdb: suspend (tmdbId: Int, mediaType: String) -> String? = { tmdbId, mediaType ->
-        TmdbService.tmdbToImdb(tmdbId = tmdbId, mediaType = mediaType)
-    },
+    tmdbToImdb: suspend (tmdbId: Int, mediaType: String) -> String? = detailImdbLookup,
 ) {
     if (isShowingDetailFor(preview)) return
-    val resolvedId = if (preview.id.startsWith("tmdb:")) {
-        preview.id.removePrefix("tmdb:").toIntOrNull()
-            ?.let { tmdbToImdb(it, preview.type) }
-            ?: preview.id
-    } else {
-        preview.id
-    }
-    openPreview(preview.copy(id = resolvedId))
+    openPreview(resolveDetailPreview(preview, tmdbToImdb))
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)

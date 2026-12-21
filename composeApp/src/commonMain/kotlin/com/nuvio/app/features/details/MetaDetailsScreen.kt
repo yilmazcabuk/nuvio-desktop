@@ -165,7 +165,6 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.streams.rememberPlaybackAvailability
 import com.nuvio.app.features.streams.StreamAutoPlayPolicy
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
-import com.nuvio.app.features.tmdb.TmdbService
 import com.nuvio.app.features.tmdb.originalTmdbImageUrl
 import com.nuvio.app.features.trakt.TraktAuthRepository
 import com.nuvio.app.features.trakt.TraktCommentReview
@@ -428,27 +427,11 @@ fun MetaDetailsScreen(
         }
         val metaForRatings = displayedMeta
         if (!deferredMetaWorkAllowed) return@LaunchedEffect
-        if (metaForRatings == null || !metaForRatings.isSeriesLikeForEpisodeRatings()) {
-            episodeImdbRatings = emptyMap()
-            return@LaunchedEffect
+        episodeImdbRatings = if (metaForRatings == null) {
+            emptyMap()
+        } else {
+            ImdbEpisodeRatingsRepository.getEpisodeRatings(metaForRatings, id, type)
         }
-
-        val imdbId = extractImdbId(metaForRatings.id) ?: extractImdbId(id) ?: metaForRatings.imdbId
-        val tmdbId = extractTmdbId(metaForRatings.id)
-            ?: extractTmdbId(id)
-            ?: TmdbService.ensureTmdbId(metaForRatings.id, metaForRatings.type, fallbackImdbId = metaForRatings.imdbId)?.toIntOrNull()
-            ?: TmdbService.ensureTmdbId(id, type, fallbackImdbId = metaForRatings.imdbId)?.toIntOrNull()
-
-        if (imdbId == null && tmdbId == null) {
-            episodeImdbRatings = emptyMap()
-            return@LaunchedEffect
-        }
-
-        episodeImdbRatings = ImdbEpisodeRatingsRepository.getEpisodeRatings(
-            imdbId = imdbId,
-            tmdbId = tmdbId,
-            addonEpisodes = metaForRatings.videos.map { AddonEpisodeAirDate(it.season, it.episode, it.released) },
-        )
     }
 
     LaunchedEffect(type, id, displayedMeta, uiState.isLoading, autoLoadAttempted) {
@@ -2232,11 +2215,6 @@ fun MetaDetailsScreen(
     }
 }
 
-private fun MetaDetails.isSeriesLikeForEpisodeRatings(): Boolean {
-    val hasNumberedEpisodes = videos.any { it.season != null && it.episode != null }
-    return hasNumberedEpisodes && type.isEpisodicType(includeAnime = false)
-}
-
 @Composable
 private fun selectedSeasonLabel(season: Int): String =
     if (season == 0) {
@@ -2278,24 +2256,6 @@ private fun areEpisodesWatchedForActions(
         watchedKeys = watchedKeys,
         progressByVideoId = progressByVideoId,
     )
-}
-
-private fun extractImdbId(value: String?): String? =
-    value
-        ?.trim()
-        ?.split(':', '/', '?', '&')
-        ?.firstOrNull { part -> part.startsWith("tt", ignoreCase = true) }
-        ?.takeIf { it.length > 2 }
-
-private fun extractTmdbId(value: String?): Int? {
-    val trimmed = value?.trim().orEmpty()
-    if (trimmed.isBlank()) return null
-    return trimmed
-        .takeIf { it.startsWith("tmdb:", ignoreCase = true) }
-        ?.substringAfter(':')
-        ?.substringBefore(':')
-        ?.substringBefore('/')
-        ?.toIntOrNull()
 }
 
 private fun MetaDetails.toMetaPreview(): MetaPreview =

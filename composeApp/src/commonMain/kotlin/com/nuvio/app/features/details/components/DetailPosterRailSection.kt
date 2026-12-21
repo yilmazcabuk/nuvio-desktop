@@ -32,7 +32,9 @@ import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.home.components.HomePosterCard
 import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.watching.application.WatchingState
-import com.nuvio.app.features.tmdb.TmdbMetadataService
+import com.nuvio.app.features.details.DetailBackdropRequest
+import com.nuvio.app.features.details.detailBackdropRequest
+import com.nuvio.app.features.details.loadDetailBackdrop
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 
 @Composable
@@ -77,9 +79,13 @@ fun DetailPosterRailSection(
         ) { item ->
             val landscape = posterCardStyle.catalogLandscapeModeEnabled || item.posterShape == PosterShape.Landscape
             val localizedBackdrop = rememberDetailBackdrop(
-                item = item,
-                language = tmdbSettings.language,
-                enabled = landscape && (item.id.startsWith("tmdb:") || tmdbSettings.enabled && tmdbSettings.useArtwork),
+                detailBackdropRequest(
+                    id = item.id,
+                    type = item.type,
+                    language = tmdbSettings.language,
+                    landscape = landscape,
+                    artworkEnabled = tmdbSettings.enabled && tmdbSettings.useArtwork,
+                ),
             )
             if (localizedBackdrop.isLoading) {
                 SkeletonPoster(
@@ -127,16 +133,13 @@ fun DetailPosterRailSection(
 
 private val DetailRailHoverInset = 20.dp
 @Composable
-private fun rememberDetailBackdrop(item: MetaPreview, language: String, enabled: Boolean): DetailBackdrop {
-    var backdrop by remember(item.id, item.type, language, enabled) {
-        mutableStateOf(DetailBackdrop(isLoading = enabled))
+private fun rememberDetailBackdrop(request: DetailBackdropRequest?): DetailBackdrop {
+    var backdrop by remember(request) {
+        mutableStateOf(DetailBackdrop(isLoading = request != null))
     }
-    LaunchedEffect(item.id, item.type, language, enabled) {
-        if (enabled) {
-            backdrop = DetailBackdrop(
-                url = TmdbMetadataService.fetchLocalizedBackdrop(item.id, item.type, language),
-                isLoading = false,
-            )
+    LaunchedEffect(request) {
+        if (request != null) {
+            backdrop = DetailBackdrop(url = loadDetailBackdrop(request), isLoading = false)
         }
     }
     return backdrop

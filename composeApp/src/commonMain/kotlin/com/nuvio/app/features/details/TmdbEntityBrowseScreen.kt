@@ -68,8 +68,6 @@ import com.nuvio.app.features.tmdb.TmdbEntityBrowseData
 import com.nuvio.app.features.tmdb.TmdbEntityKind
 import com.nuvio.app.features.tmdb.TmdbEntityMediaType
 import com.nuvio.app.features.tmdb.TmdbEntityRailType
-import com.nuvio.app.features.tmdb.TmdbMetadataService
-import com.nuvio.app.core.poster.withCustomPosterUrls
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.navigation.LocalUseNativeNavigation
 
@@ -102,20 +100,12 @@ fun TmdbEntityBrowseScreen(
     val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
     val loadFailedMessage = stringResource(Res.string.details_browse_load_failed, entityName)
 
-    LaunchedEffect(entityKind, entityId) {
+    var retry by remember(entityKind, entityId, sourceType, entityName) { mutableStateOf(0) }
+    LaunchedEffect(entityKind, entityId, sourceType, entityName, retry) {
         uiState = EntityBrowseUiState.Loading
-        val data = TmdbMetadataService.fetchEntityBrowse(
-            entityKind = entityKind,
-            entityId = entityId,
-            sourceType = sourceType,
-            fallbackName = entityName,
-        )
+        val data = detailPages.entity(entityKind, entityId, sourceType, entityName)
         uiState = if (data != null) {
-            val pattern = com.nuvio.app.core.poster.CustomPosterUrlRepository.let { repo ->
-                repo.ensureLoaded()
-                repo.patternForScreen(com.nuvio.app.core.poster.CustomPosterScreen.DETAILS)
-            }
-            EntityBrowseUiState.Success(data.withCustomPosterUrls(pattern))
+            EntityBrowseUiState.Success(data)
         } else {
             EntityBrowseUiState.Error(loadFailedMessage)
         }
@@ -130,7 +120,7 @@ fun TmdbEntityBrowseScreen(
                 is EntityBrowseUiState.Loading -> EntityBrowseSkeleton()
                 is EntityBrowseUiState.Error -> EntityBrowseError(
                     message = state.message,
-                    onRetry = { uiState = EntityBrowseUiState.Loading },
+                    onRetry = { retry++ },
                 )
                 is EntityBrowseUiState.Success -> EntityBrowseContent(
                     data = state.data,
