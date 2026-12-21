@@ -1,6 +1,7 @@
 package com.nuvio.app.features.library.sync
 
 import com.nuvio.app.features.library.LibraryItem
+import com.nuvio.app.features.library.application.LibrarySyncPort
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -10,36 +11,8 @@ data class LibrarySyncKey(
     @SerialName("content_type") val contentType: String,
 )
 
-data class LibraryDeltaEvent(
-    val eventId: Long,
-    val operation: String,
-    val item: LibraryItem,
-)
-
-interface LibrarySyncAdapter {
-    suspend fun pullSnapshot(
-        profileId: Int,
-        pageSize: Int,
-    ): List<LibraryItem>
-
-    suspend fun getDeltaCursor(profileId: Int): Long
-
-    suspend fun pullDelta(
-        profileId: Int,
-        sinceEventId: Long,
-        limit: Int,
-    ): List<LibraryDeltaEvent>
-
-    suspend fun pushItems(
-        profileId: Int,
-        items: Collection<LibraryItem>,
-    )
-
-    suspend fun deleteItems(
-        profileId: Int,
-        keys: Collection<LibrarySyncKey>,
-    )
-}
+typealias LibraryDeltaEvent = com.nuvio.app.features.library.domain.LibraryDeltaEvent<LibraryItem>
+typealias LibrarySyncAdapter = LibrarySyncPort<LibraryItem, LibrarySyncKey>
 
 fun LibraryItem.toLibrarySyncKey(): LibrarySyncKey =
     LibrarySyncKey(

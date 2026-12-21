@@ -1,10 +1,10 @@
-package com.nuvio.app.features.library.sync
+package com.nuvio.app.features.library.application
 
 internal const val librarySnapshotPageSize = 500
 internal const val libraryDeltaPageSize = 500
-internal const val libraryMutationBatchSize = 500
+const val libraryMutationBatchSize = 500
 
-internal suspend fun <T> collectOffsetPages(
+suspend fun <T> collectOffsetPages(
     pageSize: Int,
     fetchPage: suspend (limit: Int, offset: Int) -> List<T>,
 ): List<T> {
@@ -40,7 +40,7 @@ internal suspend fun <T> consumeCursorPages(
     }
 }
 
-internal suspend fun <T> forEachMutationBatch(
+suspend fun <T> forEachMutationBatch(
     values: Collection<T>,
     batchSize: Int,
     sendBatch: suspend (List<T>) -> Unit,

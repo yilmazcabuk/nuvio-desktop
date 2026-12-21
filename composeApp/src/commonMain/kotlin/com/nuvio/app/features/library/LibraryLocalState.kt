@@ -1,5 +1,8 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.features.library.domain.libraryItemKey
+import com.nuvio.app.features.library.domain.reconcileLibraryDelta
+import com.nuvio.app.features.library.domain.reconcileLibrarySnapshot
 import com.nuvio.app.features.library.sync.LibraryDeltaEvent
 import com.nuvio.app.features.library.sync.LibrarySyncKey
 import com.nuvio.app.features.library.sync.toLibrarySyncKey
@@ -210,15 +213,13 @@ internal class LibraryLocalState {
         val reconciliation = reconcileLibrarySnapshot(
             serverItems = serverItems,
             localItemsByKey = itemsById,
-            pendingUpsertKeysByKey = pendingUpsertKeysByKey,
-            pendingDeleteKeysByKey = pendingDeleteKeysByKey,
+            pendingUpsertKeys = pendingUpsertKeysByKey.keys,
+            pendingDeleteKeys = pendingDeleteKeysByKey.keys,
         )
         if (itemsById != reconciliation.itemsByKey) {
             contentRevision += 1L
         }
         itemsById = reconciliation.itemsByKey
-        pendingUpsertKeysByKey = reconciliation.pendingUpsertKeysByKey
-        pendingDeleteKeysByKey = reconciliation.pendingDeleteKeysByKey
         deltaCursorEventId = cursorEventId.coerceAtLeast(0L)
         deltaInitialized = true
         hasLoaded = true
@@ -239,8 +240,8 @@ internal class LibraryLocalState {
         val reconciliation = reconcileLibraryDelta(
             events = events,
             currentItemsByKey = itemsById,
-            pendingUpsertKeysByKey = pendingUpsertKeysByKey,
-            pendingDeleteKeysByKey = pendingDeleteKeysByKey,
+            pendingUpsertKeys = pendingUpsertKeysByKey.keys,
+            pendingDeleteKeys = pendingDeleteKeysByKey.keys,
             currentCursorEventId = deltaCursorEventId,
         )
         if (reconciliation.changed) {
@@ -401,6 +402,3 @@ private fun MutableMap<String, LibrarySyncKey>.filterToExistingItems(
     apply {
         keys.retainAll(itemsById.keys)
     }
-
-internal fun libraryItemKey(id: String, type: String): String =
-    "${type.trim().lowercase()}:${id.trim()}"

@@ -23,6 +23,21 @@ class LibraryDeltaStateTest {
     }
 
     @Test
+    fun snapshotKeepsMutationsQueuedWhileTheDownloadWasInFlight() {
+        val state = loadedState(listOf(libraryItem("removed")))
+        val beforePull = state.snapshot()
+        state.remove(id = "removed", type = "movie")
+        state.upsert(libraryItem("added"))
+
+        val result = assertNotNull(state.applyServerItems(beforePull, listOf(libraryItem("removed")), 5L))
+
+        assertTrue(result.preservedLocalItems)
+        assertEquals(listOf("added"), result.snapshot.items.map(LibraryItem::id))
+        assertEquals(listOf(LibrarySyncKey("added", "movie")), result.snapshot.pendingUpsertKeys)
+        assertEquals(listOf(LibrarySyncKey("removed", "movie")), result.snapshot.pendingDeleteKeys)
+    }
+
+    @Test
     fun `successful push clears only the current mutation snapshot`() {
         val state = loadedState(emptyList())
         val pushedSnapshot = state.upsert(libraryItem("first"))

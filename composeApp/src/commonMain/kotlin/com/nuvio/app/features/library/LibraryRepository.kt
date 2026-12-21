@@ -7,11 +7,10 @@ import com.nuvio.app.core.tracking.ensureTrackingProvidersRegistered
 import com.nuvio.app.features.addons.ADDON_LIBRARY_RESOURCE
 import com.nuvio.app.features.addons.AddonEventDispatcher
 import com.nuvio.app.features.addons.AddonLibraryAction
+import com.nuvio.app.features.library.application.pullLibraryChanges
+import com.nuvio.app.features.library.domain.libraryItemKey
 import com.nuvio.app.features.library.sync.LibrarySyncAdapter
 import com.nuvio.app.features.library.sync.SupabaseLibrarySyncAdapter
-import com.nuvio.app.features.library.sync.consumeCursorPages
-import com.nuvio.app.features.library.sync.libraryDeltaPageSize
-import com.nuvio.app.features.library.sync.librarySnapshotPageSize
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.features.servers.ServerItemRef
@@ -224,66 +223,36 @@ object LibraryRepository {
             val pullSnapshot = localState.markPullStarted(serializedToken) ?: return@withLock
 
             try {
-                if (!pullSnapshot.deltaInitialized) {
-                    val cursorBeforeSnapshot = syncAdapter.getDeltaCursor(profileId)
-                    val serverItems = syncAdapter.pullSnapshot(
-                        profileId = profileId,
-                        pageSize = librarySnapshotPageSize,
-                    )
-                    val applyResult = localState.applyServerItems(
-                        pullSnapshot = pullSnapshot,
-                        serverItems = serverItems,
-                        cursorEventId = cursorBeforeSnapshot,
-                    ) ?: return@withLock
-                    persist(applyResult.snapshot)
-                    publish()
-                    if (applyResult.preservedLocalItems) {
-                        log.i {
-                            "Merged pending local library changes during snapshot bootstrap " +
-                                "profile=$profileId items=${applyResult.snapshot.items.size}"
+                syncAdapter.pullLibraryChanges(
+                    profileId = profileId,
+                    initialCursor = pullSnapshot.deltaCursorEventId.takeIf { pullSnapshot.deltaInitialized },
+                    isActive = { isActiveOperation(serializedToken) },
+                    applySnapshot = { items, cursor ->
+                        localState.applyServerItems(pullSnapshot, items, cursor)?.let { result ->
+                            persist(result.snapshot)
+                            publish()
+                            if (result.preservedLocalItems) {
+                                log.i {
+                                    "Merged pending local library changes during snapshot bootstrap " +
+                                        "profile=$profileId items=${result.snapshot.items.size}"
+                                }
+                            }
+                            result.snapshot.deltaCursorEventId
                         }
-                    }
-                }
-                pullLibraryDelta(serializedToken, profileId)
+                    },
+                    applyDelta = { events ->
+                        localState.applyDeltaEvents(serializedToken, events)?.also { snapshot ->
+                            persist(snapshot)
+                            publish()
+                        }?.deltaCursorEventId
+                    },
+                )
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
                 log.e(error) { "Failed to pull library from server" }
             }
         }
-    }
-
-    private suspend fun pullLibraryDelta(
-        token: LibraryProfileToken,
-        profileId: Int,
-    ) {
-        val initialSnapshot = localState.snapshot()
-        if (initialSnapshot.token != token) return
-        consumeCursorPages(
-            initialCursor = initialSnapshot.deltaCursorEventId,
-            pageSize = libraryDeltaPageSize,
-            fetchPage = { cursor, limit ->
-                if (isActiveOperation(token)) {
-                    syncAdapter.pullDelta(
-                        profileId = profileId,
-                        sinceEventId = cursor,
-                        limit = limit,
-                    )
-                } else {
-                    emptyList()
-                }
-            },
-            applyPage = { events, _ ->
-                if (!isActiveOperation(token)) {
-                    null
-                } else {
-                    localState.applyDeltaEvents(token, events)?.also { snapshot ->
-                        persist(snapshot)
-                        publish()
-                    }?.deltaCursorEventId
-                }
-            },
-        )
     }
 
     private fun activeOperationToken(profileId: Int): LibraryProfileToken? {

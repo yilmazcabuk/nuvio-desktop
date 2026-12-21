@@ -1,13 +1,13 @@
-package com.nuvio.app.features.library.sync
+package com.nuvio.app.features.library.application
 
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class LibrarySyncPagingTest {
 
     @Test
-    fun `snapshot paging collects more than two full pages`() = runBlocking {
+    fun `snapshot paging collects more than two full pages`() = runTest {
         val source = (1..1_201).toList()
         val offsets = mutableListOf<Int>()
 
@@ -21,7 +21,7 @@ class LibrarySyncPagingTest {
     }
 
     @Test
-    fun `snapshot paging terminates after an exact page multiple`() = runBlocking {
+    fun `snapshot paging terminates after an exact page multiple`() = runTest {
         val source = (1..1_000).toList()
         val offsets = mutableListOf<Int>()
 
@@ -35,7 +35,7 @@ class LibrarySyncPagingTest {
     }
 
     @Test
-    fun `delta paging consumes every page and advances the cursor`() = runBlocking {
+    fun `delta paging consumes every page and advances the cursor`() = runTest {
         val events = (1L..1_201L).toList()
         val requestedCursors = mutableListOf<Long>()
 
@@ -54,7 +54,7 @@ class LibrarySyncPagingTest {
     }
 
     @Test
-    fun `delta paging terminates after an exact page multiple`() = runBlocking {
+    fun `delta paging terminates after an exact page multiple`() = runTest {
         val events = (1L..1_000L).toList()
         val requestedCursors = mutableListOf<Long>()
 
@@ -73,7 +73,7 @@ class LibrarySyncPagingTest {
     }
 
     @Test
-    fun `mutation batching preserves long upsert and delete sets`() = runBlocking {
+    fun `mutation batching preserves long upsert and delete sets`() = runTest {
         val upserts = (1..1_201).toList()
         val deletes = (1..1_001).toList()
         val upsertBatches = mutableListOf<List<Int>>()

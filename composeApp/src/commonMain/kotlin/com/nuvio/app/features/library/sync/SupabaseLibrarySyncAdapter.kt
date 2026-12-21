@@ -7,6 +7,9 @@ import com.nuvio.app.core.sync.NuvioSyncResource
 import com.nuvio.app.core.sync.putSyncOriginClientId
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.library.LibraryItem
+import com.nuvio.app.features.library.application.collectOffsetPages
+import com.nuvio.app.features.library.application.forEachMutationBatch
+import com.nuvio.app.features.library.application.libraryMutationBatchSize
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
 import kotlinx.serialization.SerialName

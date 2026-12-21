@@ -3,13 +3,14 @@ package com.nuvio.app.features.library
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
+import com.nuvio.app.features.library.domain.LibraryRecord
 import com.nuvio.app.features.tracking.TrackingAttributedItem
 import kotlinx.serialization.Serializable
 
 @Serializable
 data class LibraryItem(
-    val id: String,
-    val type: String,
+    override val id: String,
+    override val type: String,
     val name: String,
     val poster: String? = null,
     val banner: String? = null,
@@ -35,7 +36,7 @@ data class LibraryItem(
     override val trackingProviderItemId: String? = null,
     override val trackingSourceUrl: String? = null,
     val savedAtEpochMs: Long,
-) : TrackingAttributedItem {
+) : TrackingAttributedItem, LibraryRecord {
     override val trackingContentId: String
         get() = id
 }
