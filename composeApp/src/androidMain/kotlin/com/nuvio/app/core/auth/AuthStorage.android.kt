@@ -2,6 +2,7 @@ package com.nuvio.app.core.auth
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.nuvio.app.features.servers.ServerStorage
 
 actual object AuthStorage {
     private const val PREFS_NAME = "nuvio_auth"
@@ -30,4 +31,10 @@ actual object AuthStorage {
     actual fun saveFlag(key: String, value: Boolean) {
         preferences?.edit()?.putBoolean(key, value)?.apply()
     }
+
+    actual fun loadNuvioSession(backendUrl: String): String? =
+        ServerStorage.read("nuvio-session:$backendUrl")
+
+    actual fun saveNuvioSession(backendUrl: String, value: String?) =
+        ServerStorage.write("nuvio-session:$backendUrl", value)
 }

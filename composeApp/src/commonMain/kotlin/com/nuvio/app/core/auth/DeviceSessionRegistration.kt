@@ -2,6 +2,7 @@ package com.nuvio.app.core.auth
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.build.AppVersionConfig
+import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.core.sync.SyncClientIdentity
 import io.github.jan.supabase.postgrest.postgrest
@@ -34,6 +35,8 @@ object DeviceSessionRegistration {
     suspend fun registerIfAuthenticated(force: Boolean = false): Boolean {
         val authState = AuthRepository.state.value as? AuthState.Authenticated ?: return false
         if (authState.isAnonymous) return false
+        // Native authentication registers this device when it creates the session.
+        if (ServerConfigurationRepository.active.value.isNuvioApi) return true
 
         return registrationMutex.withLock {
             if (!force && lastRegistration?.elapsedNow()?.let { it < REGISTRATION_INTERVAL } == true) {

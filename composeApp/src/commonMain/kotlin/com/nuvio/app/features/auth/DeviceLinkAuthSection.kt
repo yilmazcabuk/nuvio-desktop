@@ -100,20 +100,19 @@ internal fun DeviceLinkAuthSection(
 
                 Spacer(modifier = Modifier.height(12.dp * scale))
 
-                AuthPrimaryButton(
-                    text = stringResource(Res.string.compose_auth_link_open),
-                    isLoading = state.isCompleting,
-                    enabled = enabled && !state.isCompleting,
-                    height = height,
-                    scale = scale,
-                    onClick = {
-                        openFailed = runCatching {
-                            uriHandler.openUri(state.verificationUrl)
-                        }.isFailure
-                    },
-                )
-
-                Spacer(modifier = Modifier.height(10.dp * scale))
+                state.verificationUrl?.let { url ->
+                    AuthPrimaryButton(
+                        text = stringResource(Res.string.compose_auth_link_open),
+                        isLoading = state.isCompleting,
+                        enabled = enabled && !state.isCompleting,
+                        height = height,
+                        scale = scale,
+                        onClick = {
+                            openFailed = runCatching { uriHandler.openUri(url) }.isFailure
+                        },
+                    )
+                    Spacer(modifier = Modifier.height(10.dp * scale))
+                }
 
                 Text(
                     text = if (state.isCompleting) {

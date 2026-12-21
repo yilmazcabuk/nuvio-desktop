@@ -6,4 +6,6 @@ internal expect object AuthStorage {
     fun clearAnonymousUserId()
     fun loadFlag(key: String): Boolean
     fun saveFlag(key: String, value: Boolean)
+    fun loadNuvioSession(backendUrl: String): String?
+    fun saveNuvioSession(backendUrl: String, value: String?)
 }

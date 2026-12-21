@@ -1,6 +1,8 @@
 package com.nuvio.app.core.auth
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.network.NuvioApi
+import com.nuvio.app.core.network.NuvioApiException
 import com.nuvio.app.core.network.ServerConfiguration
 import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.network.SupabaseProvider
@@ -11,6 +13,7 @@ import io.github.jan.supabase.functions.functions
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.encodeURLParameter
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
@@ -37,7 +40,7 @@ sealed interface DeviceLinkAuthState {
     data object Starting : DeviceLinkAuthState
     data class Waiting(
         val code: String,
-        val verificationUrl: String,
+        val verificationUrl: String?,
         val isCompleting: Boolean = false,
     ) : DeviceLinkAuthState
     data class Failed(val reason: DeviceLinkAuthFailure) : DeviceLinkAuthState
@@ -68,18 +71,18 @@ object DeviceLinkAuthRepository {
         activeJob = scope.launch {
             _state.value = DeviceLinkAuthState.Starting
             val configuration = ServerConfigurationRepository.active.value
-            val nonce = Uuid.random().toString()
             try {
+                check(configuration.capabilities.tvLogin)
                 val session = startSession(
                     configuration = configuration,
-                    nonce = nonce,
+                    nonce = Uuid.random().toString(),
                     deviceName = currentDeviceClientMetadata().deviceName,
                 )
                 _state.value = DeviceLinkAuthState.Waiting(
-                    code = formatDeviceLinkCode(session.userCode),
+                    code = session.userCode,
                     verificationUrl = session.verificationUriComplete,
                 )
-                pollAndComplete(session, nonce)
+                pollAndComplete(configuration, session)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: DeviceLinkAuthException) {
@@ -103,6 +106,23 @@ object DeviceLinkAuthRepository {
         nonce: String,
         deviceName: String,
     ): DeviceLinkStartResponse {
+        if (configuration.isNuvioApi) {
+            val body = NuvioApi.request(
+                "POST", "/v1/auth/tv-login/start", buildJsonObject { put("device_name", deviceName) },
+                authenticated = false, server = configuration,
+            )
+            val challenge = runCatching { json.decodeFromString<NuvioDeviceChallenge>(body) }
+                .getOrNull()?.takeIf { it.code.isNotBlank() && it.deviceNonce.isNotBlank() }
+                ?: throw DeviceLinkAuthException(DeviceLinkAuthFailure.Start)
+            // The native server supplies the nonce and a complete XXXX-XXXX code, but no web link.
+            return DeviceLinkStartResponse(
+                deviceCode = challenge.code,
+                userCode = challenge.code,
+                verificationUriComplete = null,
+                pollIntervalSeconds = challenge.pollIntervalSeconds,
+                nonce = challenge.deviceNonce,
+            )
+        }
         val params = buildJsonObject {
             put("p_device_nonce", nonce)
             put("p_redirect_base_url", configuration.deviceLinkUrl())
@@ -116,12 +136,13 @@ object DeviceLinkAuthRepository {
             ?.takeIf {
                 it.deviceCode.isNotBlank() &&
                     it.userCode.isNotBlank() &&
-                    it.verificationUriComplete.isNotBlank()
+                    !it.verificationUriComplete.isNullOrBlank()
             }
+            ?.let { it.copy(userCode = formatDeviceLinkCode(it.userCode), nonce = nonce) }
             ?: throw DeviceLinkAuthException(DeviceLinkAuthFailure.Start)
     }
 
-    private suspend fun pollAndComplete(session: DeviceLinkStartResponse, nonce: String) {
+    private suspend fun pollAndComplete(server: ServerConfiguration, session: DeviceLinkStartResponse) {
         var pollAttempts = 0
         var consecutiveFailures = 0
         val intervalMillis = session.pollIntervalSeconds.coerceIn(2, 10) * 1_000L
@@ -129,19 +150,15 @@ object DeviceLinkAuthRepository {
         while (currentCoroutineContext().isActive && pollAttempts < maxPollAttempts) {
             delay(intervalMillis)
             pollAttempts += 1
+            if (ServerConfigurationRepository.active.value != server) return
             val poll = try {
-                val params = buildJsonObject {
-                    put("p_code", session.deviceCode)
-                    put("p_device_nonce", nonce)
-                }
-                SupabaseProvider.client.postgrest
-                    .rpc("poll_tv_login_session", params)
-                    .decodeList<DeviceLinkPollResponse>()
-                    .firstOrNull()
-                    ?: throw DeviceLinkAuthException(DeviceLinkAuthFailure.Complete)
+                pollSession(server, session)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
+                if (error is NuvioApiException && error.status == 404) {
+                    throw DeviceLinkAuthException(DeviceLinkAuthFailure.Expired)
+                }
                 consecutiveFailures += 1
                 if (consecutiveFailures >= maxConsecutivePollFailures) throw error
                 continue
@@ -152,11 +169,11 @@ object DeviceLinkAuthRepository {
                 "pending" -> Unit
                 "approved" -> {
                     _state.value = DeviceLinkAuthState.Waiting(
-                        code = formatDeviceLinkCode(session.userCode),
+                        code = session.userCode,
                         verificationUrl = session.verificationUriComplete,
                         isCompleting = true,
                     )
-                    completeSession(session.deviceCode, nonce)
+                    completeSession(server, session)
                     return
                 }
                 else -> throw DeviceLinkAuthException(DeviceLinkAuthFailure.Expired)
@@ -166,11 +183,35 @@ object DeviceLinkAuthRepository {
         throw DeviceLinkAuthException(DeviceLinkAuthFailure.Expired)
     }
 
-    private suspend fun completeSession(deviceCode: String, nonce: String) {
+    private suspend fun pollSession(server: ServerConfiguration, session: DeviceLinkStartResponse): DeviceLinkPollResponse {
+        if (server.isNuvioApi) {
+            val query = "code=${session.deviceCode.encodeURLParameter()}&device_nonce=${session.nonce.encodeURLParameter()}"
+            val body = NuvioApi.request(
+                "GET", "/v1/auth/tv-login/poll?$query", authenticated = false, server = server,
+            )
+            return json.decodeFromString<DeviceLinkPollResponse>(body)
+        }
+        val params = buildJsonObject {
+            put("p_code", session.deviceCode)
+            put("p_device_nonce", session.nonce)
+        }
+        return SupabaseProvider.client.postgrest
+            .rpc("poll_tv_login_session", params)
+            .decodeList<DeviceLinkPollResponse>()
+            .firstOrNull()
+            ?: throw DeviceLinkAuthException(DeviceLinkAuthFailure.Complete)
+    }
+
+    private suspend fun completeSession(server: ServerConfiguration, session: DeviceLinkStartResponse) {
         try {
             val payload = buildJsonObject {
-                put("code", deviceCode)
-                put("device_nonce", nonce)
+                put("code", session.deviceCode)
+                put("device_nonce", session.nonce)
+                if (server.isNuvioApi) put("device", nuvioDeviceMetadata())
+            }
+            if (server.isNuvioApi) {
+                AuthRepository.authenticateNuvio(server, "tv-login/exchange", payload)
+                return
             }
             val response = SupabaseProvider.client.functions.invoke("tv-logins-exchange", payload)
             val result = json.decodeFromString<DeviceLinkExchangeResponse>(response.bodyAsText())
@@ -205,8 +246,16 @@ internal fun formatDeviceLinkCode(value: String): String {
 private data class DeviceLinkStartResponse(
     @SerialName("device_code") val deviceCode: String,
     @SerialName("user_code") val userCode: String,
-    @SerialName("verification_uri_complete") val verificationUriComplete: String,
+    @SerialName("verification_uri_complete") val verificationUriComplete: String?,
     @SerialName("poll_interval_seconds") val pollIntervalSeconds: Int = 3,
+    @kotlinx.serialization.Transient val nonce: String = "",
+)
+
+@Serializable
+private class NuvioDeviceChallenge(
+    val code: String,
+    @SerialName("device_nonce") val deviceNonce: String,
+    @SerialName("poll_interval_seconds") val pollIntervalSeconds: Int,
 )
 
 @Serializable

@@ -131,6 +131,23 @@ object NetworkStatusRepository {
     }
 
     private suspend fun probeCondition(): NetworkCondition {
+        val server = ServerConfigurationRepository.active.value
+        if (server.isNuvioApi) {
+            val healthy = withTimeoutOrNull(REQUEST_TIMEOUT_MS) {
+                try {
+                    NuvioApi.request("GET", "/v1/health", authenticated = false, server = server)
+                    true
+                } catch (_: NuvioApiException) {
+                    false
+                }
+            }
+            // A self-hosted server can be available without public internet access.
+            return when {
+                healthy == true -> NetworkCondition.Online
+                !server.isPublicHost || probePublicInternet() -> NetworkCondition.ServersUnreachable
+                else -> NetworkCondition.NoInternet
+            }
+        }
         val internetReachable = probePublicInternet()
         if (!internetReachable) {
             return NetworkCondition.NoInternet
@@ -139,7 +156,7 @@ object NetworkStatusRepository {
         val supabaseReachable = SupabaseEndpointConfig.restEndpointUrls().any { url ->
             probeReachable(
                 url = url,
-                headers = mapOf("apikey" to ServerConfigurationRepository.active.value.publishableKey),
+                headers = mapOf("apikey" to server.publishableKey),
             )
         }
         if (!supabaseReachable) {

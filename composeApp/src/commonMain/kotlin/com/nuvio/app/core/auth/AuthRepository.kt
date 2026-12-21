@@ -1,6 +1,10 @@
 package com.nuvio.app.core.auth
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.network.NuvioApi
+import com.nuvio.app.core.network.NuvioApiException
+import com.nuvio.app.core.network.ServerConfiguration
+import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.core.storage.LocalAccountDataCleaner
 import io.github.jan.supabase.auth.auth
@@ -22,6 +26,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
@@ -42,6 +49,7 @@ object AuthRepository {
     private var sessionStatusJob: Job? = null
     private var validatedRemoteUserId: String? = null
     private val refreshMutex = Mutex()
+    private val activeServer get() = ServerConfigurationRepository.active.value
 
     fun initialize() {
         if (initialized) return
@@ -56,9 +64,19 @@ object AuthRepository {
             )
         }
 
+        val server = activeServer
         sessionStatusJob = scope.launch {
             if (AuthStorage.loadFlag(KEY_SIGNED_OUT_NOTICE)) {
                 _error.value = getString(Res.string.auth_notice_signed_out)
+            }
+            if (server.isNuvioApi) {
+                if (savedAnonId == null) {
+                    val user = NuvioSession.restore(server)
+                    if (activeServer == server && _state.value == AuthState.Loading) {
+                        _state.value = user ?: AuthState.Unauthenticated
+                    }
+                }
+                return@launch
             }
             SupabaseProvider.client.auth.sessionStatus.collect { status ->
                 if (AuthStorage.loadAnonymousUserId() != null) return@collect
@@ -127,6 +145,9 @@ object AuthRepository {
 
     suspend fun signUpWithEmail(email: String, password: String): Result<Unit> = runCatching {
         _error.value = null
+        val server = activeServer
+        check(server.capabilities.signupEnabled)
+        if (server.isNuvioApi) return@runCatching authenticateWithEmail(server, "signup", email, password)
         SupabaseProvider.client.auth.signUpWith(Email) {
             this.email = email
             this.password = password
@@ -140,6 +161,8 @@ object AuthRepository {
 
     suspend fun signInWithEmail(email: String, password: String): Result<Unit> = runCatching {
         _error.value = null
+        val server = activeServer
+        if (server.isNuvioApi) return@runCatching authenticateWithEmail(server, "login", email, password)
         SupabaseProvider.client.auth.signInWith(Email) {
             this.email = email
             this.password = password
@@ -150,6 +173,29 @@ object AuthRepository {
             ?: getString(Res.string.auth_sign_in_failed)
     }
 
+    private suspend fun authenticateWithEmail(
+        server: ServerConfiguration,
+        endpoint: String,
+        email: String,
+        password: String,
+    ) = authenticateNuvio(server, endpoint, buildJsonObject {
+        put("email", email.trim())
+        put("password", password)
+        put("device", nuvioDeviceMetadata())
+    })
+
+    internal suspend fun authenticateNuvio(server: ServerConfiguration, endpoint: String, body: JsonObject) {
+        val user = NuvioSession.authenticate(server, endpoint, body)
+        if (server != activeServer) return
+        AuthStorage.clearAnonymousUserId()
+        AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, false)
+        _state.value = user
+    }
+
+    internal suspend fun onNuvioSessionExpired(server: ServerConfiguration) {
+        if (server == activeServer) resetAfterLostSession()
+    }
+
     suspend fun signOut(): Result<Unit> {
         _error.value = null
         val anonymousRead = runCatching { AuthStorage.loadAnonymousUserId() }
@@ -158,13 +204,16 @@ object AuthRepository {
         AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, false)
         AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, false)
         validatedRemoteUserId = null
+        val server = activeServer
         val remoteSignOut = if (wasAnonymous) {
             Result.success(Unit)
+        } else if (server.isNuvioApi) {
+            runCatching { NuvioSession.clear(server, revoke = true) }
         } else {
             runCatching { SupabaseProvider.client.auth.signOut() }
         }
 
-        val fallbackSessionClear = if (remoteSignOut.isFailure) {
+        val fallbackSessionClear = if (remoteSignOut.isFailure && !server.isNuvioApi) {
             runCatching { SupabaseProvider.client.auth.clearSession() }
                 .onFailure { error -> log.w(error) { "Failed to clear Supabase session after sign-out failure" } }
         } else {
@@ -194,10 +243,15 @@ object AuthRepository {
 
     suspend fun prepareForServerSwitch(): Result<Unit> {
         _error.value = null
+        DeviceLinkAuthRepository.cancel()
         val anonymousClear = runCatching { AuthStorage.clearAnonymousUserId() }
         AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, false)
         validatedRemoteUserId = null
-        val sessionClear = runCatching { SupabaseProvider.client.auth.clearSession() }
+        val server = activeServer
+        val sessionClear = runCatching {
+            if (server.isNuvioApi) NuvioSession.clear(server)
+            else SupabaseProvider.client.auth.clearSession()
+        }
         _state.value = AuthState.Unauthenticated
         val failure = anonymousClear.exceptionOrNull() ?: sessionClear.exceptionOrNull()
         val cancellation = sessionClear.exceptionOrNull() as? CancellationException
@@ -215,6 +269,8 @@ object AuthRepository {
     }
 
     suspend fun signOutIfSessionInvalid(error: Throwable, source: String): Boolean {
+        // Native refresh-token rejection is handled once under NuvioSession's rotation lock.
+        if (activeServer.isNuvioApi) return _state.value == AuthState.Unauthenticated
         val invalid = if (error.isJwtExpiredError()) refreshRejected() else error.isDeletedAccountError()
         if (!invalid) return false
 
@@ -261,9 +317,15 @@ object AuthRepository {
 
     suspend fun deleteAccount(): Result<Unit> = runCatching {
         _error.value = null
-        SupabaseProvider.client.functions.invoke("delete-account")
-        AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, false)
-        SupabaseProvider.client.auth.signOut()
+        val server = activeServer
+        if (server.isNuvioApi) {
+            NuvioApi.request("DELETE", "/v1/auth/me", server = server)
+            NuvioSession.clear(server)
+        } else {
+            SupabaseProvider.client.functions.invoke("delete-account")
+            AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, false)
+            SupabaseProvider.client.auth.signOut()
+        }
         validatedRemoteUserId = null
         try {
             LocalAccountDataCleaner.wipe()
@@ -280,10 +342,11 @@ object AuthRepository {
     }
 
     private fun Throwable.safeAuthErrorDescription(): String? =
-        findCause<AuthRestException>()
-            ?.errorDescription
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
+        findCause<NuvioApiException>()?.message?.trim()?.takeIf { it.isNotEmpty() }
+            ?: findCause<AuthRestException>()
+                ?.errorDescription
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
             ?: findCause<RestException>()
                 ?.description
                 ?.trim()

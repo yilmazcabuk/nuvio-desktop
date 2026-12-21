@@ -193,10 +193,11 @@ fun AuthScreen(
     val serverConnectionState by ServerConnectionController.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
-    var isSignUp by rememberSaveable { mutableStateOf(false) }
-    var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
-    var passwordVisible by rememberSaveable { mutableStateOf(false) }
+    val server = serverConnectionState.activeServer
+    var isSignUp by rememberSaveable(server) { mutableStateOf(false) }
+    var email by rememberSaveable(server) { mutableStateOf("") }
+    var password by remember(server) { mutableStateOf("") }
+    var passwordVisible by remember(server) { mutableStateOf(false) }
     var isLoading by rememberSaveable { mutableStateOf(false) }
     var emailFieldBounds by remember { mutableStateOf<Rect?>(null) }
     var passwordFieldBounds by remember { mutableStateOf<Rect?>(null) }
@@ -230,9 +231,10 @@ fun AuthScreen(
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
-    LaunchedEffect(serverConnectionState.activeServer.backendUrl) {
+    LaunchedEffect(server) {
         DeviceLinkAuthRepository.cancel()
-        if (!serverConnectionState.activeServer.isCustom) {
+        if (!server.capabilities.signupEnabled) isSignUp = false
+        if (!server.isCustom) {
             showOfficialServerDialog = false
         }
     }
@@ -303,7 +305,7 @@ fun AuthScreen(
                         },
                         onPasswordVisibilityToggle = { passwordVisible = !passwordVisible },
                         onSubmit = ::submitAuth,
-                        onToggleAuthMode = ::toggleAuthMode,
+                        onToggleAuthMode = if (server.capabilities.signupEnabled) ::toggleAuthMode else null,
                         onContinueWithoutAccount = {
                             focusManager.clearFocus(force = true)
                             DeviceLinkAuthRepository.cancel()
@@ -335,7 +337,7 @@ fun AuthScreen(
                         },
                         onPasswordVisibilityToggle = { passwordVisible = !passwordVisible },
                         onSubmit = ::submitAuth,
-                        onToggleAuthMode = ::toggleAuthMode,
+                        onToggleAuthMode = if (server.capabilities.signupEnabled) ::toggleAuthMode else null,
                         onContinueWithoutAccount = {
                             focusManager.clearFocus(force = true)
                             DeviceLinkAuthRepository.cancel()
@@ -350,7 +352,7 @@ fun AuthScreen(
             }
         }
 
-        if (AppFeaturePolicy.customServerConnectionsEnabled) {
+        if (AppFeaturePolicy.customServerConnectionsEnabled && !isLoading) {
             ServerConnectionMenu(
                 activeServer = serverConnectionState.activeServer,
                 onUseOfficial = {
@@ -389,7 +391,10 @@ fun AuthScreen(
                 server = server,
                 isSwitching = serverConnectionState.isSwitching,
                 switchFailure = serverConnectionState.switchFailure,
-                onConfirm = ServerConnectionController::connectDiscovered,
+                onConfirm = {
+                    showServerSheet = false
+                    ServerConnectionController.connectDiscovered()
+                },
                 onDismiss = {
                     showServerSheet = false
                     ServerConnectionController.resetDiscovery()
@@ -426,7 +431,7 @@ private fun AuthMobileLayout(
     onPasswordChange: (String) -> Unit,
     onPasswordVisibilityToggle: () -> Unit,
     onSubmit: () -> Unit,
-    onToggleAuthMode: () -> Unit,
+    onToggleAuthMode: (() -> Unit)?,
     onContinueWithoutAccount: () -> Unit,
     onStartDeviceLink: () -> Unit,
     onCancelDeviceLink: () -> Unit,
@@ -518,7 +523,7 @@ private fun AuthLargeLayout(
     onPasswordChange: (String) -> Unit,
     onPasswordVisibilityToggle: () -> Unit,
     onSubmit: () -> Unit,
-    onToggleAuthMode: () -> Unit,
+    onToggleAuthMode: (() -> Unit)?,
     onContinueWithoutAccount: () -> Unit,
     onStartDeviceLink: () -> Unit,
     onCancelDeviceLink: () -> Unit,
@@ -706,7 +711,7 @@ private fun AuthForm(
     onPasswordChange: (String) -> Unit,
     onPasswordVisibilityToggle: () -> Unit,
     onSubmit: () -> Unit,
-    onToggleAuthMode: () -> Unit,
+    onToggleAuthMode: (() -> Unit)?,
     onContinueWithoutAccount: () -> Unit,
     onStartDeviceLink: () -> Unit,
     onCancelDeviceLink: () -> Unit,
@@ -789,13 +794,14 @@ private fun AuthForm(
             onClick = onSubmit,
         )
 
-        Spacer(modifier = Modifier.height(metrics.toggleTop))
-
-        AuthModeToggle(
-            isSignUp = isSignUp,
-            scale = scale,
-            onToggleAuthMode = onToggleAuthMode,
-        )
+        if (onToggleAuthMode != null) {
+            Spacer(modifier = Modifier.height(metrics.toggleTop))
+            AuthModeToggle(
+                isSignUp = isSignUp,
+                scale = scale,
+                onToggleAuthMode = onToggleAuthMode,
+            )
+        }
 
         Spacer(modifier = Modifier.height(metrics.dividerTop))
 

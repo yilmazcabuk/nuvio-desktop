@@ -1,5 +1,6 @@
 package com.nuvio.app.core.auth
 
+import com.nuvio.app.features.servers.ServerStorage
 import platform.Foundation.NSUserDefaults
 
 actual object AuthStorage {
@@ -22,4 +23,10 @@ actual object AuthStorage {
     actual fun saveFlag(key: String, value: Boolean) {
         NSUserDefaults.standardUserDefaults.setBool(value, forKey = key)
     }
+
+    actual fun loadNuvioSession(backendUrl: String): String? =
+        ServerStorage.read("nuvio-session:$backendUrl")
+
+    actual fun saveNuvioSession(backendUrl: String, value: String?) =
+        ServerStorage.write("nuvio-session:$backendUrl", value)
 }
