@@ -328,21 +328,7 @@ internal class BuiltInUsenetService(
         /** Above a UHD disc's peak: such a bitrate comes from a runtime that is not this release's. */
         private const val MAX_LISTED_MBPS = 150.0
 
-        /**
-         * One upload's episodes share a binge group, so the next episode plays from the same upload
-         * when binge groups are preferred: its title without the episode's number and name. A
-         * season pack is its own group. A movie's release is its own group too, so reusing the
-         * binge group opens the same release again.
-         */
-        fun bingeGroup(title: String?, series: Boolean = true): String? {
-            val name = title?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
-            if (!series) return "$BINGE_PREFIX|$name"
-            val upload = NewznabProtocol.episodeTemplate(name)?.first
-                ?: name.takeIf { NewznabProtocol.packSeasons(it).isNotEmpty() } ?: return null
-            return "$BINGE_PREFIX|$upload"
-        }
-
-        private const val BINGE_PREFIX = "Built-in Usenet"
+        fun bingeGroup(title: String?, series: Boolean = true): String? = NewznabProtocol.bingeGroup(title, series)
 
         /**
          * A release played before, to open again without a search. Reuse Last Link keeps the
@@ -400,28 +386,19 @@ internal class BuiltInUsenetService(
         fun arrangeOutcomes(groups: List<AddonStreamGroup>, groupId: String, unplayable: (StreamItem) -> Boolean,
             available: (StreamItem) -> Boolean = { false }, availableFirst: Boolean = false,
             sibling: (StreamItem) -> SiblingOutcome? = { null }): List<AddonStreamGroup> =
-            groups.map { group ->
-                if (group.addonId != groupId) return@map group
-                val marked = group.streams.map { stream ->
-                    if (!stream.isUsenet) return@map stream to 1
-                    val failed = unplayable(stream)
-                    val good = !failed && available(stream)
-                    val other = if (failed || good) null else sibling(stream)
-                    val others = stream.badges.filterNot {
-                        it.name == USENET_BADGE_UNAVAILABLE || it.name == USENET_BADGE_AVAILABLE ||
-                            USENET_SIBLING_BADGE.matches(it.name)
-                    }
-                    val badges = when {
-                        failed -> listOf(UNAVAILABLE_BADGE) + others
-                        good -> listOf(AVAILABLE_BADGE) + others
-                        other != null -> listOf(siblingBadge(other)) + others
-                        else -> others
-                    }
-                    (if (badges == stream.badges) stream else stream.copy(badges = badges)) to
-                        usenetOutcomeRank(failed || other?.blank == true, good, availableFirst)
+            arrangeUsenetHistory(groups, groupId, unplayable, available, availableFirst, sibling) { stream, outcome ->
+                val others = stream.badges.filterNot {
+                    it.name == USENET_BADGE_UNAVAILABLE || it.name == USENET_BADGE_AVAILABLE ||
+                        USENET_SIBLING_BADGE.matches(it.name)
                 }
-                val streams = marked.sortedBy { it.second }.map { it.first }
-                if (streams == group.streams) group else group.copy(streams = streams)
+                val other = outcome.sibling
+                val badges = when {
+                    outcome.failed -> listOf(UNAVAILABLE_BADGE) + others
+                    outcome.played -> listOf(AVAILABLE_BADGE) + others
+                    other != null -> listOf(siblingBadge(other)) + others
+                    else -> others
+                }
+                if (badges == stream.badges) stream else stream.copy(badges = badges)
             }
     }
 }
