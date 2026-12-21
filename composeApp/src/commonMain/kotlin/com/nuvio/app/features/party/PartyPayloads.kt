@@ -205,3 +205,16 @@ internal data class PartyChatHistory(
     val messages: List<PartyChatPayload> = emptyList(),
     val error: String? = null,
 )
+
+internal fun PartyChatPayload.toMessage() = PartyChatMessage(
+    key = "id:$id",
+    id = id,
+    memberId = memberId,
+    name = name,
+    avatarUrl = avatarUrl,
+    avatarColor = avatarColor,
+    body = body,
+    sentAt = sentAt,
+    mine = mine,
+    clientId = clientId,
+)
