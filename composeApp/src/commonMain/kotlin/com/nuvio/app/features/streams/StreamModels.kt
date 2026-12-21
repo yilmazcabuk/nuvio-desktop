@@ -14,9 +14,9 @@ data class StreamSubtitle(
 )
 
 data class StreamItem(
-    val name: String? = null,
+    override val name: String? = null,
     val title: String? = null,
-    val description: String? = null,
+    override val description: String? = null,
     val url: String? = null,
     val infoHash: String? = null,
     val fileIdx: Int? = null,
@@ -24,13 +24,13 @@ data class StreamItem(
     val ytId: String? = null,
     val sources: List<String> = emptyList(),
     val sourceName: String? = null,
-    val addonName: String,
+    override val addonName: String,
     val addonId: String,
     val addonLogo: String? = null,
     val streamType: String? = null,
     val behaviorHints: StreamBehaviorHints = StreamBehaviorHints(),
-    val clientResolve: StreamClientResolve? = null,
-    val debridCacheStatus: StreamDebridCacheStatus? = null,
+    override val clientResolve: StreamClientResolve? = null,
+    override val debridCacheStatus: StreamDebridCacheStatus? = null,
     val externalSubtitles: List<StreamSubtitle> = emptyList(),
     val badges: List<StreamBadge> = emptyList(),
     val serverTarget: ServerPlaybackTarget? = null,
@@ -50,8 +50,11 @@ data class StreamItem(
      */
     val usenetSeason: Int? = null,
     val usenetEpisode: Int? = null,
-) {
-    val streamLabel: String
+) : AutoPlayCandidate {
+    override val isServerStream: Boolean get() = serverTarget != null
+    override val bingeGroup: String? get() = behaviorHints.bingeGroup
+
+    override val streamLabel: String
         get() = name?.takeIf { it.isNotBlank() } ?: "Stream"
 
     val streamSubtitle: String?
@@ -65,22 +68,22 @@ data class StreamItem(
      * `magnet:` and `torrent://` URLs are filtered out. `externalUrl` is not
      * a media URL in the Stremio SDK contract and must be opened externally.
      */
-    val playableDirectUrl: String?
+    override val playableDirectUrl: String?
         get() = directPlaybackUrl?.takeIf { !it.isMagnetLink() && !it.isTorrentSchemeUrl() }
 
-    val externalOpenUrl: String?
+    override val externalOpenUrl: String?
         get() = externalUrl
             ?.trim()
             ?.takeIf { it.isNotEmpty() && !it.isMagnetLink() && !it.isTorrentSchemeUrl() }
 
     /** An NZB the Usenet engine opens before playback; its [url] is the engine's once prepared. */
-    val isUsenet: Boolean
+    override val isUsenet: Boolean
         get() = !nzbUrl.isNullOrBlank() && url.isNullOrBlank()
 
     val needsUsenetPreparation: Boolean
         get() = isUsenet
 
-    val shouldOpenExternally: Boolean
+    override val shouldOpenExternally: Boolean
         get() = !isUsenet &&
             url.isNullOrBlank() &&
             infoHash.isNullOrBlank() &&
@@ -111,10 +114,10 @@ data class StreamItem(
         get() = listOfNotNull(url, externalUrl)
             .firstOrNull { it.isTorrentSchemeUrl() }
 
-    val isDirectDebridStream: Boolean
+    override val isDirectDebridStream: Boolean
         get() = clientResolve?.isDirectDebridCandidate == true
 
-    val isInstalledAddonStream: Boolean
+    override val isInstalledAddonStream: Boolean
         get() = addonId.startsWith("addon:")
 
     val isTorrentStream: Boolean
@@ -126,13 +129,13 @@ data class StreamItem(
             externalUrl.isTorrentSchemeUrl()
         )
 
-    val isCachedDebridTorrentStream: Boolean
+    override val isCachedDebridTorrentStream: Boolean
         get() = isTorrentStream && debridCacheStatus?.state == StreamDebridCacheState.CACHED
 
-    val needsLocalDebridResolve: Boolean
+    override val needsLocalDebridResolve: Boolean
         get() = isTorrentStream && playableDirectUrl == null
 
-    val p2pInfoHash: String?
+    override val p2pInfoHash: String?
         get() = infoHash.normalizedInfoHash()
             ?: clientResolve?.infoHash.normalizedInfoHash()
             ?: torrentMagnetUri.extractBtihInfoHash()
@@ -150,7 +153,7 @@ data class StreamItem(
             .distinct()
             .toList()
 
-    val isAddonDebridCandidate: Boolean
+    override val isAddonDebridCandidate: Boolean
         get() = isInstalledAddonStream && (needsLocalDebridResolve || isDirectDebridStream)
 
     val hasPlayableSource: Boolean
@@ -245,93 +248,13 @@ data class StreamProxyHeaders(
     val response: Map<String, String>? = null,
 )
 
-enum class StreamDebridCacheState {
-    CHECKING,
-    CACHED,
-    NOT_CACHED,
-    UNKNOWN,
-}
-
-data class StreamDebridCacheStatus(
-    val providerId: String,
-    val providerName: String,
-    val state: StreamDebridCacheState,
-    val cachedName: String? = null,
-    val cachedSize: Long? = null,
-)
-
-data class StreamClientResolve(
-    val type: String? = null,
-    val infoHash: String? = null,
-    val fileIdx: Int? = null,
-    val magnetUri: String? = null,
-    val sources: List<String> = emptyList(),
-    val torrentName: String? = null,
-    val filename: String? = null,
-    val mediaType: String? = null,
-    val mediaId: String? = null,
-    val mediaOnlyId: String? = null,
-    val title: String? = null,
-    val season: Int? = null,
-    val episode: Int? = null,
-    val service: String? = null,
-    val serviceIndex: Int? = null,
-    val serviceExtension: String? = null,
-    val isCached: Boolean? = null,
-    val stream: StreamClientResolveStream? = null,
-) {
-    val isDirectDebridCandidate: Boolean
-        get() = type.equals("debrid", ignoreCase = true) &&
-            !service.isNullOrBlank() &&
-            isCached == true
-}
-
-data class StreamClientResolveStream(
-    val raw: StreamClientResolveRaw? = null,
-)
-
-data class StreamClientResolveRaw(
-    val torrentName: String? = null,
-    val filename: String? = null,
-    val size: Long? = null,
-    val folderSize: Long? = null,
-    val tracker: String? = null,
-    val indexer: String? = null,
-    val network: String? = null,
-    val parsed: StreamClientResolveParsed? = null,
-)
-
-data class StreamClientResolveParsed(
-    val rawTitle: String? = null,
-    val parsedTitle: String? = null,
-    val year: Int? = null,
-    val resolution: String? = null,
-    val seasons: List<Int> = emptyList(),
-    val episodes: List<Int> = emptyList(),
-    val quality: String? = null,
-    val hdr: List<String> = emptyList(),
-    val codec: String? = null,
-    val audio: List<String> = emptyList(),
-    val channels: List<String> = emptyList(),
-    val languages: List<String> = emptyList(),
-    val group: String? = null,
-    val network: String? = null,
-    val edition: String? = null,
-    val duration: Long? = null,
-    val bitDepth: String? = null,
-    val extended: Boolean? = null,
-    val theatrical: Boolean? = null,
-    val remastered: Boolean? = null,
-    val unrated: Boolean? = null,
-)
-
 data class AddonStreamGroup(
-    val addonName: String,
-    val addonId: String,
-    val streams: List<StreamItem>,
+    override val addonName: String,
+    override val addonId: String,
+    override val streams: List<StreamItem>,
     val isLoading: Boolean = false,
     val error: String? = null,
-)
+) : AutoPlayGroup
 
 enum class StreamsEmptyStateReason {
     NoAddonsInstalled,

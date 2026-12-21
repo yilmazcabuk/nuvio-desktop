@@ -40,7 +40,7 @@ private val credentialKeyFragments = listOf(
     "expiry",
 )
 
-internal fun String.hasLikelyExpiringPlaybackCredentials(): Boolean {
+fun String.hasLikelyExpiringPlaybackCredentials(): Boolean {
     val query = substringAfter('?', missingDelimiterValue = "")
         .substringBefore('#')
         .takeIf { it.isNotBlank() }
@@ -68,4 +68,4 @@ internal fun String.hasLikelyExpiringPlaybackCredentials(): Boolean {
         }
 }
 
-internal fun String.redactedForLogs(): String = substringBefore('?').substringBefore('#')
+fun String.redactedForLogs(): String = substringBefore('?').substringBefore('#')
