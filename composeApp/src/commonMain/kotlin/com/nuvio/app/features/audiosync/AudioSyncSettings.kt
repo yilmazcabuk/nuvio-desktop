@@ -4,18 +4,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** How much of the film is read ahead of playback for dialogue samples, on any network. */
-internal enum class AudioSamplingMode {
-    /** Listen during playback only. */
-    OFF,
-
-    /** Fewer spots over one connection, with a small data cap. The most a metered network gets. */
-    LOW,
-
-    /** More spots over several connections, for the fastest sync. */
-    HIGH,
-}
-
 /**
  * Settings of the audio subtitle sync fallback (see AutoSync). Persistence is injected by the
  * platform, so Nuvio's own player settings are left untouched.
