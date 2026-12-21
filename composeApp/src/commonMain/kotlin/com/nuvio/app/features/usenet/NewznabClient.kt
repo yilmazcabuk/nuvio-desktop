@@ -15,8 +15,6 @@ import kotlin.time.TimeSource
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.StateFlow
@@ -30,9 +28,6 @@ import kotlinx.io.readByteArray
  * or disk cache.
  */
 internal expect fun createUsenetHttpClient(socketTimeoutMillis: Long = 20_000, requestTimeoutMillis: Long = 25_000): HttpClient
-
-/** Requests to an indexer are paused until [until] because it reported a limit. */
-internal class IndexerCooldownException(val until: Long) : IllegalStateException("Indexer limit reached")
 
 /** The indexer answered with an HTTP error status and no Newznab error that says more. */
 internal class IndexerHttpException(val code: Int) : IllegalStateException("Indexer HTTP $code")
@@ -51,7 +46,7 @@ internal class NewznabClient(
     private val stats: UsenetSourceStats? = null,
     /** The User-Agent of the next request; settings can change it at any time. */
     private val agent: () -> String = { NUVIO_USER_AGENT },
-) {
+) : UsenetReleaseSearch<UsenetIndexer> {
 
     private val client = createUsenetHttpClient()
     private val states = NewznabIndexerStates(storage, ::now)
@@ -59,8 +54,11 @@ internal class NewznabClient(
     /** Least recently used first. */
     private val seasons = LinkedHashMap<String, Pair<Long, List<UsenetRelease>>>()
 
+    override fun byId(indexer: UsenetIndexer, request: UsenetSearchRequest, caps: NewznabCapabilities): Boolean? =
+        NewznabProtocol.searchUrl(indexer, request, caps)?.let(NewznabProtocol::isIdSearch)
+
     /** Caps cost an API hit on most indexers and rarely change; [live] skips the cache and any cooldown. */
-    suspend fun capabilities(indexer: UsenetIndexer, live: Boolean = false): NewznabCapabilities {
+    override suspend fun capabilities(indexer: UsenetIndexer, live: Boolean): NewznabCapabilities {
         val cached = states.get(indexer)?.takeIf { it.caps != null }
         if (!live && cached != null && now() - cached.capsFetchedAt < CAPS_TTL_MS) return cached.caps!!
         val caps = try {
@@ -81,25 +79,16 @@ internal class NewznabClient(
      * season packs, and the episode's numbered releases that an indexer filed without the episode.
      * It runs alongside the episode's, which its pages would otherwise hold up.
      */
-    suspend fun search(indexer: UsenetIndexer, request: UsenetSearchRequest, caps: NewznabCapabilities,
-        results: Int = UsenetSourceConfiguration.DEFAULT_INDEXER_RESULTS): List<UsenetRelease> = coroutineScope {
-        val season = async {
-            try {
-                Result.success(seasonReleases(indexer, request, caps, results).orEmpty()
-                    .filter { NewznabProtocol.matches(it, request, idSearch = true, requireNumbering = true) })
-            } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { Result.failure(e) }
-        }
-        val url = NewznabProtocol.searchUrl(indexer, request, caps) ?: return@coroutineScope season.await().getOrThrow()
-        val episode = try {
-            pages(indexer, url, request, caps, results)
-                .filter { NewznabProtocol.matches(it, request, NewznabProtocol.isIdSearch(url)) }
-        } catch (e: CancellationException) { throw e }
-        // When the season answered, a failed or paused episode search still shows its releases.
-        catch (e: Exception) { return@coroutineScope season.await().getOrNull()?.takeIf { it.isNotEmpty() } ?: throw e }
-        // A failed season search leaves only the packs out.
-        (episode + season.await().getOrDefault(emptyList())).distinctBy { it.nzbUrl }
-    }
+    override suspend fun search(indexer: UsenetIndexer, request: UsenetSearchRequest, caps: NewznabCapabilities,
+        results: Int): List<UsenetRelease> = searchEpisodeAndSeason(
+        request, NewznabProtocol,
+        season = { seasonReleases(indexer, request, caps, results).orEmpty() },
+        episode = {
+            NewznabProtocol.searchUrl(indexer, request, caps)?.let { url ->
+                IndexerMatches(pages(indexer, url, request, caps, results), NewznabProtocol.isIdSearch(url))
+            }
+        },
+    )
 
     /**
      * Checks the endpoint and the API key with live requests. Caps alone prove nothing about

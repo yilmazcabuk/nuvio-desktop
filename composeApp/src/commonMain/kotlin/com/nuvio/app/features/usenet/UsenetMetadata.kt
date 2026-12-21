@@ -11,65 +11,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** What a title search needs from TMDB: names, year and the series' TVDB id. */
-internal data class UsenetTitleMetadata(
-    val imdbId: String? = null,
-    val tmdbId: String? = null,
-    val tvdbId: String? = null,
-    val title: String? = null,
-    /** Set when it differs from [title]. */
-    val originalTitle: String? = null,
-    /** A movie's alternative titles and translations; null unless both lists came. */
-    val otherTitles: List<String>? = null,
-    val year: Int? = null,
-    /** The year a series last aired; release names give its years. */
-    val lastYear: Int? = null,
-    /** A series' origin countries (US, GB), which some release names give, as in The.Office.US. */
-    val countries: Set<String> = emptySet(),
-    /** A series' vote count, which another series of its name is weighed against. */
-    val votes: Int? = null,
-    /** The series TMDB finds by a series' title, itself among them; null when TMDB did not answer. */
-    val sameTitleSeries: List<UsenetTitledSeries>? = null,
-)
-
-/** A series TMDB found by a title: its id, names, first air year, origin countries and vote count. */
-internal data class UsenetTitledSeries(
-    val tmdbId: String,
-    val name: String? = null,
-    val originalName: String? = null,
-    val year: Int? = null,
-    val countries: Set<String> = emptySet(),
-    val votes: Int = 0,
-)
-
-/**
- * A series' TMDB id and details, read once per search: its metadata and its seasons' episode
- * counts both come from them. The details are empty when TMDB did not give them.
- */
-internal data class UsenetSeriesDetails(
-    val tmdbId: String,
-    val name: String? = null,
-    val originalName: String? = null,
-    val firstAirDate: String? = null,
-    val lastAirDate: String? = null,
-    val countries: Set<String> = emptySet(),
-    val votes: Int? = null,
-    val seasons: List<UsenetSeasonSummary> = emptyList(),
-) {
-    /** Each season's episode count, for a season pack's size per episode; null when unknown. */
-    val episodeCounts: Map<Int, Int>?
-        get() = seasons.mapNotNull { season -> season.episodes?.takeIf { it > 0 }?.let { season.number to it } }
-            .toMap().takeIf { it.isNotEmpty() }
-
-    /** The year [season] first aired; null when unknown. */
-    fun seasonYear(season: Int?): Int? = seasons.firstOrNull { it.number == season }?.airDate?.take(4)?.toIntOrNull()
-}
-
-internal data class UsenetSeasonSummary(val number: Int, val episodes: Int? = null, val airDate: String? = null)
-
-/** An episode as TMDB gives it: its air day (yyyy-MM-dd) and its name; each null when unknown. */
-internal data class UsenetEpisodeSummary(val airDate: String? = null, val name: String? = null)
-
 /** TMDB lookups of the built-in Usenet search. Failures read as unknown, never as errors. */
 internal object UsenetMetadata {
     private val json = Json { ignoreUnknownKeys = true }

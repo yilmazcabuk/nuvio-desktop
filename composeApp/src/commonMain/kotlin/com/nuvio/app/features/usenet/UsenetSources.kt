@@ -71,10 +71,10 @@ data class UsenetIndexer(
 
 @Serializable
 data class UsenetSourceConfiguration(
-    val enabled: Boolean = false,
+    override val enabled: Boolean = false,
     /** Set once the notice shown before the first switch-on in this profile was accepted. */
     val firstUseAccepted: Boolean = false,
-    val providers: List<UsenetProvider> = emptyList(),
+    override val providers: List<UsenetProvider> = emptyList(),
     override val indexers: List<UsenetIndexer> = emptyList(),
     override val sort: UsenetSort = UsenetSort.QUALITY,
     /** Missing in existing settings: retain their exact ordering until a profile is chosen. */
@@ -84,52 +84,31 @@ data class UsenetSourceConfiguration(
     override val maxSizeGb: Int = 0,
     override val maxAgeDays: Int = 0,
     /** [UNLIMITED_RESULTS] lists every result. */
-    val maxResults: Int = 50,
+    override val maxResults: Int = 50,
     /**
      * Default fetch allowance for indexers without an override. [AUTO_INDEXER_RESULTS] follows
      * [maxResults]; a number caps the pages read, each an API hit on most indexers.
      */
-    val indexerResultsLimit: Int = DEFAULT_INDEXER_RESULTS,
+    override val indexerResultsLimit: Int = DEFAULT_INDEXER_RESULTS,
     override val excludeLowQuality: Boolean = true,
     /** On: whole Blu-ray and DVD releases are hidden. Off by default: a Blu-ray plays from its feature clip. */
     override val excludeFullDisc: Boolean = false,
     /** On: lower indexer priorities are only searched when higher ones find nothing. */
-    val indexerFallback: Boolean = false,
+    override val indexerFallback: Boolean = false,
     /** On: a release found by several indexers is shown once, from the highest priority. */
-    val hideDuplicates: Boolean = false,
+    override val hideDuplicates: Boolean = false,
     /** On: each result shows its release name above its size, age and indexer. */
     val showReleaseNames: Boolean = true,
     /** On: releases that played recently are listed first, whatever the sort; fallback reaches them first too. */
-    val availableFirst: Boolean = false,
+    override val availableFirst: Boolean = false,
     /** On: results show as each indexer answers. Off: the list shows once all answered, or after a short wait. */
-    val progressiveResults: Boolean = false,
+    override val progressiveResults: Boolean = false,
     /**
      * The addons listed above built-in Usenet, by URL; null keeps it after every addon. Kept here,
      * on this device, and never in the synced addon order. See [BuiltInUsenetOrder].
      */
     val addonsAbove: List<String>? = null,
-) : UsenetReleaseFilters {
-    val ready: Boolean get() = enabled && providers.any { it.enabled } && indexers.any { it.enabled }
-
-    /** Has a provider and an indexer, so it can be switched on. */
-    val configured: Boolean get() = providers.isNotEmpty() && indexers.isNotEmpty()
-
-    /** How many results are listed. */
-    override val resultLimit: Int get() = if (maxResults == UNLIMITED_RESULTS) Int.MAX_VALUE else maxResults
-
-    /**
-     * Resolves the global fallback. Auto requests at least 200, increasing with the display limit;
-     * with an unlimited display it requests [MAX_INDEXER_RESULTS].
-     */
-    val indexerResults: Int get() = when {
-        indexerResultsLimit in 1..MAX_INDEXER_RESULTS -> indexerResultsLimit
-        maxResults == UNLIMITED_RESULTS -> MAX_INDEXER_RESULTS
-        else -> maxOf(DEFAULT_INDEXER_RESULTS, maxResults)
-    }
-
-    /** Zero means unlimited fetching, independently of how many results are listed. */
-    fun indexerResults(indexer: UsenetIndexer): Int = indexer.fetchResultsLimit ?: indexerResults
-
+) : UsenetSearchSettings<UsenetIndexer> {
     /** The enabled providers, as the engine is given them. */
     fun servers(): List<String> = providers.filter { it.enabled }.map { it.serverUrl() }
 
@@ -139,7 +118,7 @@ data class UsenetSourceConfiguration(
     companion object {
         const val UNLIMITED_RESULTS = 0
         const val MAX_LISTED_RESULTS = MAX_SEARCH_RESULTS
-        const val DEFAULT_INDEXER_RESULTS = 200
+        const val DEFAULT_INDEXER_RESULTS = DEFAULT_FETCH_RESULTS
         const val MAX_INDEXER_RESULTS = MAX_FETCH_RESULTS
         const val AUTO_INDEXER_RESULTS = 0
 
