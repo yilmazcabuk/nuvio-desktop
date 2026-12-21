@@ -21,7 +21,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -291,14 +290,10 @@ object StreamsRepository {
                 .associate { it.addonId to it.scrapers.size }
                 .toMutableMap()
             val pluginFirstErrorByAddonId = mutableMapOf<String, String>()
-                pluginProviderGroups.sumOf { it.scrapers.size } +
-                serverSources.size
 
             val installedAddonNames = installedAddonOrder.toSet()
             val installedAddonIds = streamAddons.map { it.addonId }.toSet()
             val autoPlayAddonIds = installedAddonIds + listOfNotNull(usenetSource?.addonId)
-            var autoSelectTriggered = false
-            var timeoutElapsed = false
             fun evaluateAutoPlay(bingeGroupOnly: Boolean = false): StreamAutoPlayEvaluation =
                 StreamAutoPlaySelector.evaluateAutoPlayStream(
                     streams = _uiState.value.groups.flatMap { it.streams },
@@ -316,8 +311,6 @@ object StreamsRepository {
                 )
 
             fun settleAutoPlay(evaluation: StreamAutoPlayEvaluation) {
-                if (autoSelectTriggered) return
-                autoSelectTriggered = true
                 _uiState.update { current ->
                     if (evaluation.stream == null) {
                         current.copy(
@@ -335,63 +328,25 @@ object StreamsRepository {
                 }
             }
 
-            fun updateAutoPlayAfterStreamsChanged() {
-                if (!isDirectAutoPlayFlow || autoSelectTriggered) return
-
-                // Try binge group + filename first (most precise), then infoHash
-                if (persistedBingeGroup != null && !timeoutElapsed) {
-                    val allStreams = _uiState.value.groups.flatMap { it.streams }
-                    // Filename match
-                    if (persistedFilename != null) {
-                        val nextFilename = run {
-                            val extracted = FilenameEpisodeMatcher.extractSeasonEpisode(persistedFilename)
-                            if (extracted != null) {
-                                FilenameEpisodeMatcher.buildNextFilename(
-                                    persistedFilename, extracted.first, extracted.second, season, episode ?: 0
-                                ) ?: persistedFilename
-                            } else persistedFilename
-                        }
-                        val bingeAndFilename = allStreams.firstOrNull { stream ->
-                            stream.behaviorHints.bingeGroup == persistedBingeGroup &&
-                                FilenameEpisodeMatcher.matches(stream.behaviorHints.filename, nextFilename)
-                        }
-                        if (bingeAndFilename != null) {
-                            settleAutoPlay(StreamAutoPlayEvaluation(bingeAndFilename, allStreams))
-                            return
-                        }
-                    }
-                    // InfoHash match (fallback when filename didn't match or was null)
-                    if (persistedInfoHash != null) {
-                        val bingeAndInfoHash = allStreams.firstOrNull { stream ->
-                            stream.behaviorHints.bingeGroup == persistedBingeGroup &&
-                                stream.infoHash?.equals(persistedInfoHash, ignoreCase = true) == true
-                        }
-                        if (bingeAndInfoHash != null) {
-                            settleAutoPlay(StreamAutoPlayEvaluation(bingeAndInfoHash, allStreams))
-                            return
-                        }
-                    }
-                }
-
-                val earlyEvaluation = when {
-                    timeoutElapsed -> evaluateAutoPlay()
-                    persistedBingeGroup != null -> evaluateAutoPlay(bingeGroupOnly = true)
-                    else -> null
-                }
-                if (earlyEvaluation?.stream != null) {
-                    settleAutoPlay(earlyEvaluation)
-                    return
-                }
-
-                if (
+            val continuation = StreamContinuation(
+                persistedBingeGroup, persistedFilename, persistedInfoHash, season, episode,
+            )
+            val selection = SelectStreamWhenReady(
+                enabled = isDirectAutoPlayFlow,
+                preferContinuation = continuation.enabled,
+                streams = { _uiState.value.groups.flatMap { it.streams } },
+                continuation = { streams ->
+                    continuation.match(streams, { it.behaviorHints.filename }, StreamItem::infoHash)
+                },
+                sourcesLoaded = {
                     _uiState.value.groups.areAutoPlaySourcesLoaded(
                         source = playerSettings.streamAutoPlaySource,
                         installedAddonIds = autoPlayAddonIds,
                     )
-                ) {
-                    settleAutoPlay(evaluateAutoPlay())
-                }
-            }
+                },
+                evaluate = ::evaluateAutoPlay,
+                onDecision = ::settleAutoPlay,
+            )
 
             fun presentStreamGroup(group: AddonStreamGroup): AddonStreamGroup {
                 // Results held from earlier predate releases tried since: label and arrange them again.
@@ -421,51 +376,10 @@ object StreamsRepository {
                         emptyStateReason = updated.toEmptyStateReason(anyLoading),
                     )
                 }
-                updateAutoPlayAfterStreamsChanged()
+                selection.streamsChanged()
             }
 
-            updateAutoPlayAfterStreamsChanged()
-
-            val timeoutJob = if (isDirectAutoPlayFlow) {
-                val timeoutSeconds = playerSettings.streamAutoPlayTimeoutSeconds
-                val isUnlimitedTimeout = timeoutSeconds == Int.MAX_VALUE
-                // Timeout semantics:
-                // - 0 (instant): timeoutElapsed immediately, full select on each response
-                // - 1-30 (bounded): wait the configured delay, then full select
-                // - unlimited (Int.MAX_VALUE): timeoutElapsed immediately, full select on each response,
-                //   with 60s hard fallback to stream picker
-                if (timeoutSeconds <= 0 || isUnlimitedTimeout) {
-                    timeoutElapsed = true
-                    // For unlimited: launch a hard 60s fallback to dismiss overlay
-                    if (isUnlimitedTimeout) {
-                        launch {
-                            delay(60_000L)
-                            if (!autoSelectTriggered) {
-                                settleAutoPlay(evaluateAutoPlay())
-                            }
-                        }
-                    } else {
-                        null
-                    }
-                } else {
-                    // Bounded timeout (1-30s)
-                    launch {
-                        delay(timeoutSeconds * 1_000L)
-                        timeoutElapsed = true
-                        if (!autoSelectTriggered) {
-                            val allStreams = _uiState.value.groups.flatMap { it.streams }
-                            if (allStreams.isNotEmpty()) {
-                                val evaluation = evaluateAutoPlay()
-                                if (evaluation.stream != null || !evaluation.hasPendingDebridCandidate) {
-                                    settleAutoPlay(evaluation)
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                null
-            }
+            val timeoutJob = selection.start(this, playerSettings.streamAutoPlayTimeoutSeconds)
 
             StreamSearchSessions.search(
                 profileId = ProfileRepository.activeProfileId,
@@ -521,7 +435,7 @@ object StreamsRepository {
                                 emptyStateReason = updated.toEmptyStateReason(anyLoading),
                             )
                         }
-                        updateAutoPlayAfterStreamsChanged()
+                        selection.streamsChanged()
                     }
 
                 }
@@ -550,13 +464,11 @@ object StreamsRepository {
                             ),
                         )
                     }
-                    updateAutoPlayAfterStreamsChanged()
+                    selection.streamsChanged()
                 }
             }
 
-            if (isDirectAutoPlayFlow && !autoSelectTriggered) {
-                settleAutoPlay(evaluateAutoPlay())
-            }
+            selection.finish()
             timeoutJob?.cancel()
         }
     }

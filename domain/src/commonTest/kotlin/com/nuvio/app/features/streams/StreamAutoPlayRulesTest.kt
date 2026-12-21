@@ -6,6 +6,20 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class StreamAutoPlayRulesTest {
+    @Test
+    fun continuationPrefersTheNextEpisodeFilenameThenFallsBackToTheOriginalHash() {
+        val continuation = StreamContinuation("series", "Example.S01E02.mkv", "ABC", season = 1, episode = 3)
+        val sameHash = Candidate("other.mkv", bingeGroup = "series")
+        val sameEpisode = Candidate("Example.S01E03.mkv", bingeGroup = "series")
+        val anotherGroup = Candidate("Example.S01E03.mkv", bingeGroup = "another")
+        fun select(vararg candidates: Candidate) =
+            continuation.match(candidates.toList(), Candidate::name) { if (it == sameHash) "abc" else null }
+
+        assertEquals(sameEpisode, select(anotherGroup, sameHash, sameEpisode))
+        assertEquals(sameHash, select(anotherGroup, sameHash))
+        assertEquals(null, select(anotherGroup))
+    }
+
     private val rules = StreamAutoPlayRules<Candidate>(p2pEnabled = false) { it.name != "Unavailable" }
 
     @Test

@@ -123,12 +123,7 @@ object StreamLinkCacheRepository {
             StreamLinkCacheStorage.removeEntry(hashedKey(contentKey))
             return null
         }
-        val age = epochMs() - entry.cachedAtMs
-        if (entry.cachedAtMs <= 0L || age > maxAgeMs) {
-            StreamLinkCacheStorage.removeEntry(hashedKey(contentKey))
-            return null
-        }
-        if (entry.url.isBlank() && entry.infoHash.isNullOrBlank() && entry.nzbUrl.isNullOrBlank()) {
+        if (!isReusableStreamLink(epochMs(), entry.cachedAtMs, maxAgeMs, entry.url, entry.infoHash, entry.nzbUrl)) {
             StreamLinkCacheStorage.removeEntry(hashedKey(contentKey))
             return null
         }
