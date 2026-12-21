@@ -17,7 +17,7 @@ fun MetaPreview.withCustomPosterUrl(pattern: String): MetaPreview {
 
     if (!supportsShape && posterShape != PosterShape.Poster) return this
 
-    val resolvedPoster = CustomPosterUrlResolver.resolve(
+    val resolvedPoster = PosterPatternCache.resolve(
         pattern = pattern,
         ids = ids,
         type = contentType,
@@ -32,7 +32,7 @@ fun MetaPreview.withCustomPosterUrl(pattern: String): MetaPreview {
     )
 
     val resolvedLandscape = if (supportsShape) {
-        CustomPosterUrlResolver.resolve(pattern, ids, contentType, shape = "landscape")
+        PosterPatternCache.resolve(pattern, ids, contentType, shape = "landscape")
     } else null
 
     if (resolvedPoster == null && resolvedLandscape == null) return this
@@ -80,14 +80,14 @@ fun com.nuvio.app.features.library.LibraryItem.withCustomPosterUrl(
     val contentType = if (type.equals("tv", ignoreCase = true) || type.equals("series", ignoreCase = true)) "series" else type
     val supportsShape = "{shape}" in pattern
 
-    val resolvedPoster = CustomPosterUrlResolver.resolve(
+    val resolvedPoster = PosterPatternCache.resolve(
         pattern = pattern,
         ids = ids,
         type = contentType,
         shape = "poster"
     )
     val resolvedLandscape = if (supportsShape) {
-        CustomPosterUrlResolver.resolve(pattern, ids, contentType, shape = "landscape")
+        PosterPatternCache.resolve(pattern, ids, contentType, shape = "landscape")
     } else null
 
     if (resolvedPoster == null && resolvedLandscape == null) return this
@@ -122,14 +122,14 @@ fun com.nuvio.app.features.watchprogress.ContinueWatchingItem.withCustomPosterUr
     val contentType = if (parentMetaType.equals("movie", ignoreCase = true)) "movie" else "series"
     val supportsShape = "{shape}" in pattern
 
-    val resolvedPoster = CustomPosterUrlResolver.resolve(
+    val resolvedPoster = PosterPatternCache.resolve(
         pattern = pattern,
         ids = ids,
         type = contentType,
         shape = "poster"
     )
     val resolvedLandscape = if (supportsShape) {
-        CustomPosterUrlResolver.resolve(pattern, ids, contentType, shape = "landscape")
+        PosterPatternCache.resolve(pattern, ids, contentType, shape = "landscape")
     } else null
 
     if (resolvedPoster == null && resolvedLandscape == null) return this

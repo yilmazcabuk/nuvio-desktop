@@ -1,8 +1,6 @@
 package com.nuvio.app.core.poster
 
 import com.nuvio.app.features.servers.ServerItemRef
-import kotlinx.atomicfu.locks.SynchronizedObject
-import kotlinx.atomicfu.locks.synchronized
 
 /**
  * Resolves custom poster URL patterns by replacing placeholders with actual content IDs.
@@ -69,15 +67,23 @@ object CustomPosterUrlResolver {
         ids: ContentIds,
         type: String,
         shape: String = "poster"
-    ): String? {
-        if (pattern.isBlank() || ServerItemRef.isServerId(ids.id)) return null
-        val prepared = preparedFor(pattern)
-        if (prepared.tokens.isEmpty()) return prepared.decoded
+    ): String? = prepare(pattern).resolve(ids, type, shape)
 
-        return if (prepared.rpdb) {
-            resolveRpdbWithFallback(prepared.decoded, prepared.tokens, ids, type, shape)
-        } else {
-            fill(prepared.decoded, prepared.tokens, ids, type, shape)
+    fun interface Pattern {
+        fun resolve(ids: ContentIds, type: String, shape: String): String?
+    }
+
+    fun prepare(pattern: String): Pattern {
+        val decoded = decodePatternPlaceholders(pattern)
+        val tokens = scanTokens(decoded)
+        val rpdb = isRpdbFamily(decoded)
+        return Pattern { ids, type, shape ->
+            when {
+                pattern.isBlank() || ServerItemRef.isServerId(ids.id) -> null
+                tokens.isEmpty() -> decoded
+                rpdb -> resolveRpdbWithFallback(decoded, tokens, ids, type, shape)
+                else -> fill(decoded, tokens, ids, type, shape)
+            }
         }
     }
 
@@ -132,28 +138,6 @@ object CustomPosterUrlResolver {
         val optional: Boolean,
         val keys: List<String>,
     )
-
-    private class Prepared(
-        val decoded: String,
-        val tokens: List<Token>,
-        val rpdb: Boolean,
-    )
-
-    private val cacheLock = SynchronizedObject()
-    private val preparedCache = HashMap<String, Prepared>()
-
-    private fun preparedFor(pattern: String): Prepared {
-        synchronized(cacheLock) {
-            preparedCache[pattern]?.let { return it }
-        }
-        val decoded = decodePatternPlaceholders(pattern)
-        val prepared = Prepared(decoded, scanTokens(decoded), isRpdbFamily(decoded))
-        synchronized(cacheLock) {
-            if (preparedCache.size > 32) preparedCache.clear()
-            preparedCache[pattern] = prepared
-        }
-        return prepared
-    }
 
     /**
      * One left-to-right pass. Tokens are parsed once per pattern, so list scrolling
