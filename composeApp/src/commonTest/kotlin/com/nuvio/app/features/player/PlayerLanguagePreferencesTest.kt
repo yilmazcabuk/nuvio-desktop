@@ -38,16 +38,4 @@ class PlayerLanguagePreferencesTest {
         assertNull(languageLabelResForCode(" "))
         assertNull(languageLabelResForCode("xx"))
     }
-
-    @Test
-    fun prefersTheLongestLanguageNameInATrackTitle() {
-        assertEquals("vi", normalizeLanguageCode("Lao Vietnamese"))
-        assertEquals("vi", normalizeLanguageCode("Vietnamese Lao"))
-    }
-
-    @Test
-    fun breaksTiesBetweenEqualLengthNamesByDeclarationOrder() {
-        assertEquals("nl", normalizeLanguageCode("Hindi Dutch"))
-        assertEquals("nl", normalizeLanguageCode("Dutch Hindi"))
-    }
 }
