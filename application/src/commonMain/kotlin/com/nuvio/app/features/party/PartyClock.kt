@@ -1,12 +1,11 @@
 package com.nuvio.app.features.party
 
-import kotlin.time.Clock
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
-internal class PartyClock(
-    private val timeSource: TimeSource = TimeSource.Monotonic,
-    private val wallClockMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+class PartyClock(
+    private val timeSource: TimeSource,
+    private val wallClockMs: () -> Long,
 ) {
     private var anchorServerMs: Long? = null
     private var anchorMark: TimeMark? = null

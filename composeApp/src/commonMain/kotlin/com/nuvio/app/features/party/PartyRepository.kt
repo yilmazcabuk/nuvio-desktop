@@ -47,7 +47,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeMark
+import kotlin.time.Clock
+import kotlin.time.TimeSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 object PartyRepository {
@@ -55,7 +56,10 @@ object PartyRepository {
     private val dispatcher = Dispatchers.Default.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val mutex = Mutex()
-    private val clock = PartyClock()
+    private val clock = PartyClock(TimeSource.Monotonic) { Clock.System.now().toEpochMilliseconds() }
+    private val coordinator = CoordinatePartyPlayback(clock) { paused, position, rate, waiting ->
+        publish(paused, position, rate, waiting)
+    }
 
     private val _state = MutableStateFlow(PartyUiState())
     val state: StateFlow<PartyUiState> = _state.asStateFlow()
@@ -83,9 +87,6 @@ object PartyRepository {
     private var persistJob: Job? = null
     private var presenceJob: Job? = null
     private var localPresence: PartyPresence? = null
-    private var waitStartedAt: TimeMark? = null
-    private var resumedAt: TimeMark? = null
-    private val ignoredWaiting = mutableSetOf<String>()
     private var rejoining = false
 
     init {
@@ -222,7 +223,7 @@ object PartyRepository {
             val next = PartyPresence(memberId = party.memberId, status = status, mediaKey = mediaKey, behindMs = behindMs)
             if (next == localPresence) return@launch
             localPresence = next
-            if (status == PartyMemberStatus.Ready) ignoredWaiting.remove(party.memberId)
+            if (status == PartyMemberStatus.Ready) coordinator.stopIgnoring(party.memberId)
             updateParty { it.copy(presence = it.presence + (party.memberId to next)) }
             presenceJob?.cancel()
             presenceJob = sessionScope?.launch {
@@ -272,9 +273,7 @@ object PartyRepository {
         sessionScope = session
         channel = partyChannel
         localPresence = null
-        ignoredWaiting.clear()
-        waitStartedAt = null
-        resumedAt = null
+        coordinator.reset()
         _playback.value = playback?.takeIf { it.mediaKey == null || it.mediaKey == party.media.key }
         _state.value = PartyUiState(party = party)
         session.launch {
@@ -339,7 +338,7 @@ object PartyRepository {
     private suspend fun onMessage(event: String, payload: JsonObject) {
         val party = _state.value.party ?: return
         when (event) {
-            "state" -> decode(payload, PartyPlayback.serializer())?.let(::accept)
+            "state" -> decode(payload, PartyPlaybackPayload.serializer())?.toPlayback()?.let(::accept)
             "state_request" -> {
                 if (payload.string("member_id") == party.memberId) return
                 runCatching { channel?.send("status", encodePresence(ownPresence(party))) }
@@ -366,7 +365,7 @@ object PartyRepository {
             }
             "media" -> {
                 val media = payload["media"]?.let { decode(it, PartyMedia.serializer()) } ?: return
-                val playback = payload["playback"]?.takeIf { it !is JsonNull }?.let { decode(it, PartyPlayback.serializer()) }
+                val playback = payload["playback"]?.takeIf { it !is JsonNull }?.let { decode(it, PartyPlaybackPayload.serializer())?.toPlayback() }
                 applyMedia(media, playback)
             }
             "stream" -> {
@@ -389,7 +388,7 @@ object PartyRepository {
             if (key == party.memberId || key in presence) return@forEach
             val decoded = decode(value, PartyPresence.serializer()) ?: PartyPresence(memberId = key)
             presence[key] = decoded.copy(memberId = key)
-            if (decoded.status == PartyMemberStatus.Ready) ignoredWaiting.remove(key)
+            if (decoded.status == PartyMemberStatus.Ready) coordinator.stopIgnoring(key)
         }
         updateParty { it.copy(presence = presence) }
         if (left.isNotEmpty()) sessionScope?.launch { requestState(party) }
@@ -402,7 +401,7 @@ object PartyRepository {
     private fun applyStatus(status: PartyPresence) {
         val party = _state.value.party ?: return
         if (status.memberId == party.memberId) return
-        if (status.status == PartyMemberStatus.Ready) ignoredWaiting.remove(status.memberId)
+        if (status.status == PartyMemberStatus.Ready) coordinator.stopIgnoring(status.memberId)
         updateParty { it.copy(presence = it.presence + (status.memberId to status)) }
     }
 
@@ -425,7 +424,7 @@ object PartyRepository {
                 hostMemberId = hostMemberId ?: current.hostMemberId,
             )
         }
-        ignoredWaiting.remove(memberId)
+        coordinator.stopIgnoring(memberId)
         if (name != null) _events.tryEmit(PartyEvent.MemberLeft(name))
     }
 
@@ -473,8 +472,7 @@ object PartyRepository {
         if (changed) {
             _playback.value = playback?.takeIf { it.mediaKey == null || it.mediaKey == media.key }
             if (_sharedStream.value?.mediaKey != media.key) _sharedStream.value = null
-            ignoredWaiting.clear()
-            waitStartedAt = null
+            coordinator.mediaChanged()
             _events.tryEmit(PartyEvent.MediaChanged(media))
         } else {
             playback?.let(::accept)
@@ -488,8 +486,7 @@ object PartyRepository {
         val current = _playback.value
         if (!PartySync.isNewer(candidate, current)) return
         if (current != null && current.paused && !candidate.paused) {
-            resumedAt = clock.mark()
-            if (current.waiting) ignoredWaiting += PartySync.waitingMemberIds(party, emptySet())
+            coordinator.resumed(party, current.waiting)
         }
         _playback.value = candidate
         if (candidate.memberId == party.memberId) return
@@ -510,10 +507,9 @@ object PartyRepository {
         val current = _playback.value
         val next = nextPlayback(party, paused, positionMs, rate, waiting, party.media.key, at)
         if (current != null && current.paused && !paused) {
-            resumedAt = clock.mark()
-            if (current.waiting && !waiting) ignoredWaiting += PartySync.waitingMemberIds(party, emptySet())
+            coordinator.resumed(party, current.waiting && !waiting)
         }
-        if (!waiting) waitStartedAt = null
+        if (!waiting) coordinator.clearWait()
         _playback.value = next
         runCatching { channel?.send("state", encodePlayback(next)) }
         schedulePersist()
@@ -576,28 +572,7 @@ object PartyRepository {
         while (currentScopeActive()) {
             delay(COORDINATOR_TICK)
             val party = _state.value.party ?: return
-            if (!party.connected) continue
-            if (PartySync.coordinatorId(party) != party.memberId) {
-                waitStartedAt = null
-                continue
-            }
-            val playback = _playback.value ?: continue
-            if (playback.mediaKey != null && playback.mediaKey != party.media.key) continue
-            val waiting = PartySync.waitingMemberIds(party, ignoredWaiting)
-            if (!playback.paused) {
-                val graceOver = resumedAt?.let { it.elapsedNow() > RESUME_GRACE } ?: true
-                if (waiting.isNotEmpty() && graceOver) {
-                    val position = PartySync.expectedPositionMs(playback, clock.nowMs())
-                    publish(paused = true, positionMs = position, rate = playback.rate, waiting = true)
-                    waitStartedAt = clock.mark()
-                }
-            } else if (playback.waiting) {
-                val started = waitStartedAt ?: clock.mark().also { waitStartedAt = it }
-                if (waiting.isEmpty() || started.elapsedNow() > WAIT_LIMIT) {
-                    ignoredWaiting += waiting
-                    publish(paused = false, positionMs = playback.positionMs, rate = playback.rate, waiting = false)
-                }
-            }
+            coordinator.tick(party, _playback.value)
         }
     }
 
@@ -673,7 +648,7 @@ object PartyRepository {
     }
 
     private fun encodePlayback(playback: PartyPlayback): JsonObject =
-        PartyApi.json.encodeToJsonElement(PartyPlayback.serializer(), playback).jsonObject
+        PartyApi.json.encodeToJsonElement(PartyPlaybackPayload.serializer(), playback.toPayload()).jsonObject
 
     private fun encodePresence(presence: PartyPresence): JsonObject =
         PartyApi.json.encodeToJsonElement(PartyPresence.serializer(), presence).jsonObject
@@ -706,22 +681,9 @@ object PartyRepository {
     private val HEARTBEAT_INTERVAL = 2.minutes
     private val PERSIST_DELAY = 1.5.seconds
     private val COORDINATOR_TICK = 0.5.seconds
-    private val RESUME_GRACE = 3.seconds
-    private val WAIT_LIMIT = 15.seconds
     private val CLOCK_SAMPLE_GAP = 0.4.seconds
     private const val CLOCK_SAMPLES = 4
 }
 
-fun normalizePartyCode(input: String): String =
-    input.uppercase().filter { it in PARTY_CODE_ALPHABET }
-
-fun isValidPartyCode(input: String): Boolean = normalizePartyCode(input).length == PARTY_CODE_LENGTH
-
-fun formatPartyCode(code: String): String =
-    normalizePartyCode(code).let { if (it.length == PARTY_CODE_LENGTH) "${it.take(3)} ${it.drop(3)}" else it }
-
 fun partyInviteLink(code: String): String =
     if (ServerConfigurationRepository.active.value.isCustom) "nuvio://party/$code" else "https://nuvio.tv/party/$code"
-
-const val PARTY_CODE_LENGTH = 6
-private const val PARTY_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"

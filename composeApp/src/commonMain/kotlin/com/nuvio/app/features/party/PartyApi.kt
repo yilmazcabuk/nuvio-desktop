@@ -38,7 +38,7 @@ internal object PartyApi {
         else callWithProfile("watch_party_create", identity.profileIndex, buildJsonObject {
             putIdentity(identity)
             put("p_media", json.encodeToJsonElement(media))
-            put("p_playback", playback?.let { json.encodeToJsonElement(it) } ?: JsonNull)
+            put("p_playback", playback?.let { json.encodeToJsonElement(it.toPayload()) } ?: JsonNull)
         })
 
     suspend fun join(code: String, identity: PartyIdentity): PartySnapshot =
@@ -75,7 +75,7 @@ internal object PartyApi {
             put("p_party_id", partyId)
             put("p_device_id", deviceId)
             media?.let { put("p_media", json.encodeToJsonElement(it)) }
-            playback?.let { put("p_playback", json.encodeToJsonElement(it)) }
+            playback?.let { put("p_playback", json.encodeToJsonElement(it.toPayload())) }
         })
 
     suspend fun leave(partyId: String, deviceId: String): PartySnapshot =

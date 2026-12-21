@@ -2,19 +2,64 @@ package com.nuvio.app.features.party
 
 import kotlin.math.abs
 
-internal sealed interface PartyCorrection {
+fun partyMediaKey(metaType: String, metaId: String, season: Int?, episode: Int?): String =
+    listOf(metaType.lowercase(), metaId, season?.toString().orEmpty(), episode?.toString().orEmpty())
+        .joinToString("|")
+
+data class PartyPlayback(
+    val seq: Long,
+    val memberId: String? = null,
+    val paused: Boolean,
+    val positionMs: Long,
+    val rate: Float = 1f,
+    val at: Long,
+    val mediaKey: String? = null,
+    val waiting: Boolean = false,
+)
+
+enum class PartyAction {
+    Paused,
+    Resumed,
+    Seeked,
+    Speed,
+}
+
+interface PartyParticipant {
+    val id: String
+}
+
+interface MemberPresence {
+    val memberId: String
+    val mediaKey: String?
+    val isWaiting: Boolean
+}
+
+interface PartyRoom {
+    val memberId: String
+    val hostMemberId: String?
+    val hostOnly: Boolean
+    val members: List<PartyParticipant>
+    val presence: Map<String, MemberPresence>
+    val mediaKey: String
+    val connected: Boolean
+
+    val isHost: Boolean get() = memberId == hostMemberId
+    val canControl: Boolean get() = !hostOnly || isHost
+}
+
+sealed interface PartyCorrection {
     data object InSync : PartyCorrection
     data class Seek(val positionMs: Long) : PartyCorrection
     data class Nudge(val rate: Float) : PartyCorrection
 }
 
-internal sealed interface OwnSeek {
+sealed interface OwnSeek {
     data class Behind(val positionMs: Long) : OwnSeek
     data object CatchUp : OwnSeek
     data object Blocked : OwnSeek
 }
 
-internal object PartySync {
+object PartySync {
     const val NUDGE_START_MS = 250L
     const val NUDGE_STOP_MS = 80L
     const val SEEK_THRESHOLD_MS = 1_500L
@@ -63,7 +108,7 @@ internal object PartySync {
         }
     }
 
-    fun coordinatorId(party: ActiveParty): String? {
+    fun coordinatorId(party: PartyRoom): String? {
         val online = party.presence.keys + party.memberId
         val host = party.hostMemberId
         if (host != null && host in online) return host
@@ -93,10 +138,22 @@ internal object PartySync {
     fun reportedGapMs(gapMs: Long): Long =
         ((gapMs.coerceAtLeast(0L) + BEHIND_STEP_MS / 2) / BEHIND_STEP_MS * BEHIND_STEP_MS).coerceAtLeast(BEHIND_STEP_MS)
 
-    fun waitingMemberIds(party: ActiveParty, ignored: Set<String>): List<String> =
+    fun waitingMemberIds(party: PartyRoom, ignored: Set<String>): List<String> =
         party.presence.values
-            .filter { it.mediaKey == party.media.key }
-            .filter { it.status == PartyMemberStatus.Loading || it.status == PartyMemberStatus.Buffering }
+            .filter { it.mediaKey == party.mediaKey }
+            .filter { it.isWaiting }
             .map { it.memberId }
             .filterNot { it in ignored }
 }
+
+
+fun normalizePartyCode(input: String): String =
+    input.uppercase().filter { it in PARTY_CODE_ALPHABET }
+
+fun isValidPartyCode(input: String): Boolean = normalizePartyCode(input).length == PARTY_CODE_LENGTH
+
+fun formatPartyCode(code: String): String =
+    normalizePartyCode(code).let { if (it.length == PARTY_CODE_LENGTH) "${it.take(3)} ${it.drop(3)}" else it }
+
+const val PARTY_CODE_LENGTH = 6
+private const val PARTY_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"

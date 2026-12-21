@@ -65,6 +65,59 @@ class NuvioPartyApiTest {
     }
 
     @Test
+    fun snapshotPlaybackRoundTripsThroughCreateAndUpdate() = runTest {
+        val identity = PartyIdentity("device", "Alice", null, null, 1)
+        val wirePlayback = buildJsonObject {
+            put("seq", 17)
+            put("member_id", "host")
+            put("paused", true)
+            put("position_ms", 42_500L)
+            put("rate", 1.25f)
+            put("at", 1_712_345_678_910L)
+            put("media_key", "series|tt9|2|3")
+            put("waiting", true)
+        }
+        val snapshot = """
+            {"party":{
+                "id":"room","code":"ABCDEF",
+                "media":{"type":"series","meta_type":"series","meta_id":"tt9","season":2,"episode":3},
+                "playback":$wirePlayback
+            }}
+        """.trimIndent()
+        val writes = mutableListOf<JsonObject>()
+        val api = NuvioPartyApi { method, path, body, authenticated ->
+            assertTrue(authenticated)
+            when ("$method $path") {
+                "POST /v1/party/join" -> snapshot
+                "POST /v1/party", "PUT /v1/party/room" -> {
+                    writes += requireNotNull(body).getValue("playback").jsonObject
+                    "{}"
+                }
+                else -> error("Unexpected party request $method $path")
+            }
+        }
+
+        val room = requireNotNull(api.join("ABCDEF", identity).party)
+        val playback = requireNotNull(room.playback)
+        assertEquals(
+            PartyPlayback(
+                seq = 17,
+                memberId = "host",
+                paused = true,
+                positionMs = 42_500L,
+                rate = 1.25f,
+                at = 1_712_345_678_910L,
+                mediaKey = room.media.key,
+                waiting = true,
+            ),
+            playback,
+        )
+        api.create(identity, room.media, playback)
+        api.update(room.id, identity.deviceId, null, playback)
+        assertEquals(listOf(wirePlayback, wirePlayback), writes)
+    }
+
+    @Test
     fun authenticatedRoutesKeepTheDeviceAndRoomSeparate() = runTest {
         val requests = mutableListOf<String>()
         val api = NuvioPartyApi { method, path, body, authenticated ->

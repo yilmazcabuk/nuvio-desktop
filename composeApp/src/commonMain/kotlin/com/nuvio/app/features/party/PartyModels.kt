@@ -82,12 +82,8 @@ internal fun isShareableStreamUrl(url: String): Boolean = SHAREABLE_URL.contains
 
 private val SHAREABLE_URL = Regex("^https?://(?!localhost|127\\.|0\\.0\\.0\\.0|\\[::1])[^\\s/]+", RegexOption.IGNORE_CASE)
 
-internal fun partyMediaKey(metaType: String, metaId: String, season: Int?, episode: Int?): String =
-    listOf(metaType.lowercase(), metaId, season?.toString().orEmpty(), episode?.toString().orEmpty())
-        .joinToString("|")
-
 @Serializable
-data class PartyPlayback(
+internal data class PartyPlaybackPayload(
     val seq: Long,
     @SerialName("member_id") val memberId: String? = null,
     val paused: Boolean,
@@ -96,15 +92,20 @@ data class PartyPlayback(
     val at: Long,
     @SerialName("media_key") val mediaKey: String? = null,
     val waiting: Boolean = false,
-)
+) {
+    fun toPlayback() = PartyPlayback(seq, memberId, paused, positionMs, rate, at, mediaKey, waiting)
+}
+
+internal fun PartyPlayback.toPayload() =
+    PartyPlaybackPayload(seq, memberId, paused, positionMs, rate, at, mediaKey, waiting)
 
 @Serializable
 data class PartyMember(
-    val id: String,
+    override val id: String,
     @SerialName("display_name") val displayName: String,
     @SerialName("avatar_url") val avatarUrl: String? = null,
     @SerialName("avatar_color") val avatarColor: String? = null,
-)
+) : PartyParticipant
 
 @Serializable
 data class PartyPreview(
@@ -129,11 +130,14 @@ enum class PartyMemberStatus {
 
 @Serializable
 data class PartyPresence(
-    @SerialName("member_id") val memberId: String,
+    @SerialName("member_id") override val memberId: String,
     val status: PartyMemberStatus = PartyMemberStatus.Browsing,
-    @SerialName("media_key") val mediaKey: String? = null,
+    @SerialName("media_key") override val mediaKey: String? = null,
     @SerialName("behind_ms") val behindMs: Long? = null,
-)
+) : MemberPresence {
+    override val isWaiting: Boolean
+        get() = status == PartyMemberStatus.Loading || status == PartyMemberStatus.Buffering
+}
 
 @Serializable
 internal data class PartyInfo(
@@ -142,9 +146,11 @@ internal data class PartyInfo(
     @SerialName("host_member_id") val hostMemberId: String? = null,
     @SerialName("host_only") val hostOnly: Boolean = false,
     val media: PartyMedia,
-    val playback: PartyPlayback? = null,
+    @SerialName("playback") private val playbackPayload: PartyPlaybackPayload? = null,
     @SerialName("max_members") val maxMembers: Int = 3,
-)
+) {
+    val playback: PartyPlayback? get() = playbackPayload?.toPlayback()
+}
 
 @Serializable
 internal data class PartySnapshot(
@@ -206,21 +212,17 @@ internal fun partyErrorOf(code: String?): PartyError? = when (code) {
 data class ActiveParty(
     val id: String,
     val code: String,
-    val memberId: String,
-    val hostMemberId: String?,
-    val members: List<PartyMember>,
-    val presence: Map<String, PartyPresence>,
+    override val memberId: String,
+    override val hostMemberId: String?,
+    override val members: List<PartyMember>,
+    override val presence: Map<String, PartyPresence>,
     val media: PartyMedia,
     val maxMembers: Int,
-    val connected: Boolean,
-    val hostOnly: Boolean = false,
+    override val connected: Boolean,
+    override val hostOnly: Boolean = false,
     val sharing: Boolean = false,
-) {
-    val isHost: Boolean
-        get() = memberId == hostMemberId
-
-    val canControl: Boolean
-        get() = !hostOnly || isHost
+) : PartyRoom {
+    override val mediaKey: String get() = media.key
 
     fun member(id: String?): PartyMember? = members.firstOrNull { it.id == id }
 }
@@ -237,13 +239,6 @@ sealed interface PartyEvent {
     data object Ended : PartyEvent
     data class MediaChanged(val media: PartyMedia) : PartyEvent
     data class ControlChanged(val hostOnly: Boolean) : PartyEvent
-}
-
-enum class PartyAction {
-    Paused,
-    Resumed,
-    Seeked,
-    Speed,
 }
 
 data class PartyNotice(

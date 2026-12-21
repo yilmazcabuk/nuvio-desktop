@@ -45,7 +45,7 @@ internal class NuvioPartyApi(
         send("POST", "") {
             put("identity", json.encodeToJsonElement(identity))
             put("media", json.encodeToJsonElement(media))
-            playback?.let { put("playback", json.encodeToJsonElement(it)) }
+            playback?.let { put("playback", json.encodeToJsonElement(it.toPayload())) }
         }
 
     suspend fun join(code: String, identity: PartyIdentity): PartySnapshot =
@@ -70,7 +70,7 @@ internal class NuvioPartyApi(
     suspend fun update(partyId: String, deviceId: String, media: PartyMedia?, playback: PartyPlayback?): PartySnapshot =
         send("PUT", partyPath(partyId), deviceId) {
             media?.let { put("media", json.encodeToJsonElement(it)) }
-            playback?.let { put("playback", json.encodeToJsonElement(it)) }
+            playback?.let { put("playback", json.encodeToJsonElement(it.toPayload())) }
         }
 
     suspend fun leave(partyId: String, deviceId: String): PartySnapshot =
