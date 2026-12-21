@@ -84,9 +84,7 @@ object WatchProgressRepository {
     private var activeSource: WatchProgressSource = WatchProgressSource.NUVIO_SYNC
     private val _activeSourceState = MutableStateFlow(activeSource)
     internal val activeSourceState: StateFlow<WatchProgressSource> = _activeSourceState.asStateFlow()
-    private val entriesLock = SynchronizedObject()
-    private var entriesByProgressKey: MutableMap<String, WatchProgressEntry> = mutableMapOf()
-    private var dirtyProgressKeys: MutableSet<String> = mutableSetOf()
+    private val local = LocalProgress(LocalTransitionLock())
     private var metadataResolutionJob: Job? = null
     private val metadataResolutionRetryCoordinator = MetadataResolutionRetryCoordinator(LocalTransitionLock())
     private val enrichment = ResolveProgressMetadata(
@@ -180,7 +178,7 @@ object WatchProgressRepository {
         profileGeneration += 1L
         updateActiveSource(WatchProgressSource.NUVIO_SYNC)
         providerMetadataOverlay.clear()
-        clearLocalEntries()
+        local.clearLocalEntries()
         enrichment.clear()
         lastSuccessfulPushEpochMs = 0L
         deltaCursorEventId = 0L
@@ -202,7 +200,7 @@ object WatchProgressRepository {
         hasLoaded = true
         hasLoadedNuvioRemoteProgress = false
         providerMetadataOverlay.clear()
-        clearLocalEntries()
+        local.clearLocalEntries()
         enrichment.clear()
 
         val pending = synchronized(persistLock) { pendingPersists[profileId] }
@@ -212,21 +210,21 @@ object WatchProgressRepository {
             lastSuccessfulPushEpochMs = pending.lastSuccessfulPushEpochMs
             deltaCursorEventId = pending.deltaCursorEventId
             deltaInitialized = pending.deltaInitialized
-            replaceLocalEntries(pending.entries)
-            replaceDirtyProgressKeys(pending.dirtyProgressKeys)
+            local.replaceLocalEntries(pending.entries)
+            local.replaceDirtyProgressKeys(pending.dirtyProgressKeys)
         } else if (storedPayload != null) {
             lastSuccessfulPushEpochMs = storedPayload.lastSuccessfulPushEpochMs
             deltaCursorEventId = storedPayload.deltaCursorEventId
             deltaInitialized = storedPayload.deltaInitialized
-            replaceLocalEntries(storedPayload.entries)
-            replaceDirtyProgressKeys(storedPayload.dirtyProgressKeys)
+            local.replaceLocalEntries(storedPayload.entries)
+            local.replaceDirtyProgressKeys(storedPayload.dirtyProgressKeys)
         } else {
             lastSuccessfulPushEpochMs = 0L
             deltaCursorEventId = 0L
             deltaInitialized = false
         }
         log.d {
-            "Loaded watch progress for profile $profileId: entries=${localEntryCount()} " +
+            "Loaded watch progress for profile $profileId: entries=${local.localEntryCount()} " +
                 "deltaInitialized=$deltaInitialized cursor=$deltaCursorEventId lastPush=$lastSuccessfulPushEpochMs"
         }
         publish()
@@ -428,11 +426,11 @@ object WatchProgressRepository {
             applyChanges = { events ->
                 val page = applyWatchProgressDeltaEvents(
                     events = events,
-                    localEntry = ::localEntry,
-                    isDirty = { key -> synchronized(entriesLock) { key in dirtyProgressKeys } },
-                    upsertLocalEntry = ::upsertLocalEntry,
-                    removeLocalEntry = ::removeLocalEntry,
-                    clearProgressDirty = ::clearProgressDirty,
+                    localEntry = local::localEntry,
+                    isDirty = local::isDirty,
+                    upsertLocalEntry = local::upsertLocalEntry,
+                    removeLocalEntry = local::removeLocalEntry,
+                    clearProgressDirty = local::clearProgressDirty,
                 )
                 log.d { "Watch progress changes profile=$profileId events=${events.size} result=$page" }
                 page.changed
@@ -465,19 +463,19 @@ object WatchProgressRepository {
             "Watch progress snapshot fetched ${serverEntries.size} entries for profile $profileId " +
                 "resetDeltaState=$resetDeltaState"
         }
-        val localBeforePull = localEntriesSnapshot()
+        val localBeforePull = local.localEntriesSnapshot()
         val reconciliation = reconcileLocalProgressKeysWithSnapshot(
             serverEntries = serverEntries,
             localEntries = localBeforePull,
         )
-        migrateDirtyProgressKeys(reconciliation.migratedKeys)
+        local.migrateDirtyProgressKeys(reconciliation.migratedKeys)
         val merged = mergeReconciledProgress(
             serverEntries = serverEntries,
             localEntries = reconciliation.entries,
-            dirtyProgressKeys = dirtyProgressKeysSnapshot(),
+            dirtyProgressKeys = local.dirtyProgressKeysSnapshot(),
         )
-        replaceLocalEntries(merged.entries)
-        synchronized(entriesLock) { dirtyProgressKeys.removeAll(merged.acknowledgedKeys) }
+        local.replaceLocalEntries(merged.entries)
+        local.acknowledgeKeys(merged.acknowledgedKeys)
         if (resetDeltaState) {
             deltaCursorEventId = 0L
             deltaInitialized = false
@@ -488,7 +486,7 @@ object WatchProgressRepository {
         persist()
         resolveRemoteMetadata()
         log.d {
-            "Watch progress snapshot applied for profile $profileId: entries=${localEntryCount()} " +
+            "Watch progress snapshot applied for profile $profileId: entries=${local.localEntryCount()} " +
                 "deltaInitialized=$deltaInitialized cursor=$deltaCursorEventId"
         }
     }
@@ -542,8 +540,8 @@ object WatchProgressRepository {
                     needsResolution = needsResolution,
                     isCurrent = { isActiveMetadataTarget(targetProfileId, targetGeneration, targetSource) },
                     overlay = providerMetadataOverlay,
-                    localEntry = ::localEntry,
-                    upsertLocalEntry = ::upsertLocalEntry,
+                    localEntry = local::localEntry,
+                    upsertLocalEntry = local::upsertLocalEntry,
                     publish = ::publish,
                     persist = ::persist,
                 )
@@ -567,32 +565,29 @@ object WatchProgressRepository {
         syncRemote: Boolean = true,
     ) {
         ensureLoaded()
-        upsert(session = session, snapshot = snapshot, persist = true, syncRemote = syncRemote)
+        playbackWrites.record(session, snapshot, syncRemote)
     }
 
     fun flushPlaybackProgress(
         session: WatchProgressPlaybackSession,
         snapshot: PlayerPlaybackSnapshot,
         syncRemote: Boolean = true,
-    ) {
-        ensureLoaded()
-        upsert(session = session, snapshot = snapshot, persist = true, syncRemote = syncRemote)
-    }
+    ) = upsertPlaybackProgress(session, snapshot, syncRemote)
+
+    private val editor: EditProgress = EditProgress(
+        local = local,
+        provider = ::activeProgressProvider,
+        currentEntries = ::currentEntries,
+        scope = syncScope,
+        removeProviderProgress = ::removeProviderProgress,
+        pushDeleteToServer = ::pushDeleteToServer,
+        publish = ::publish,
+        persist = ::persist,
+    )
 
     fun applyExternalProgress(entries: List<WatchProgressEntry>) {
         ensureLoaded()
-        var changed = false
-        entries.forEach { candidate ->
-            val entry = localEntriesSnapshot().resolveIdentityForUpsert(candidate)
-            val existing = localEntry(entry.resolvedProgressKey())
-            if (existing != null && existing.lastUpdatedEpochMs >= entry.lastUpdatedEpochMs) return@forEach
-            upsertLocalEntry(entry)
-            changed = true
-        }
-        if (changed) {
-            publish()
-            persist()
-        }
+        editor.applyExternalProgress(entries)
     }
 
     fun clearProgress(videoId: String, parentMetaId: String? = null) {
@@ -604,34 +599,7 @@ object WatchProgressRepository {
         parentMetaId: String? = null,
     ) {
         ensureLoaded()
-        if (videoIds.isEmpty()) return
-
-        activeProgressProvider()?.let { provider ->
-            val entriesToRemove = currentEntries().filter { entry ->
-                entry.videoId in videoIds &&
-                    (parentMetaId == null || entry.parentMetaId == parentMetaId)
-            }
-            val locallyRemovedEntries = removeStoredLocalEntries(entriesToRemove)
-            provider.applyOptimisticRemoval(entriesToRemove)
-            if (locallyRemovedEntries.isNotEmpty()) persist()
-            publish()
-            if (entriesToRemove.isNotEmpty()) {
-                syncScope.launch {
-                    removeProviderProgress(provider, entriesToRemove, "clear playback progress")
-                }
-            }
-            return
-        }
-
-        val removedEntries = removeLocalEntriesForVideoIds(
-            videoIds = videoIds,
-            parentMetaId = parentMetaId,
-        )
-        if (removedEntries.isNotEmpty()) {
-            publish()
-            persist()
-            pushDeleteToServer(removedEntries)
-        }
+        editor.clearProgress(videoIds, parentMetaId)
     }
 
     fun removeProgress(
@@ -640,37 +608,7 @@ object WatchProgressRepository {
         episodeNumber: Int? = null,
     ) {
         ensureLoaded()
-        val normalizedContentId = contentId.trim()
-        if (normalizedContentId.isBlank()) return
-
-        val entriesToRemove = currentEntries().filter { entry ->
-            if (entry.parentMetaId != normalizedContentId) {
-                false
-            } else if (seasonNumber != null && episodeNumber != null) {
-                entry.seasonNumber == seasonNumber && entry.episodeNumber == episodeNumber
-            } else {
-                true
-            }
-        }
-        if (entriesToRemove.isEmpty()) return
-
-        activeProgressProvider()?.let { provider ->
-            val locallyRemovedEntries = removeStoredLocalEntries(entriesToRemove)
-            provider.applyOptimisticRemoval(entriesToRemove)
-            if (locallyRemovedEntries.isNotEmpty()) persist()
-            publish()
-            syncScope.launch {
-                removeProviderProgress(provider, entriesToRemove, "remove playback progress")
-            }
-            return
-        }
-
-        entriesToRemove.forEach { entry ->
-            removeLocalEntry(entry.resolvedProgressKey())
-        }
-        publish()
-        persist()
-        pushDeleteToServer(entriesToRemove)
+        editor.removeProgress(contentId, seasonNumber, episodeNumber)
     }
 
     fun progressForVideo(
@@ -717,124 +655,28 @@ object WatchProgressRepository {
         }
     }
 
-    private fun upsert(
-        session: WatchProgressPlaybackSession,
-        snapshot: PlayerPlaybackSnapshot,
-        persist: Boolean,
-        syncRemote: Boolean,
-    ) {
-        val targetProfileId = session.profileId
-        val positionMs = snapshot.positionMs.coerceAtLeast(0L)
-        val durationMs = snapshot.durationMs.coerceAtLeast(0L)
-        val isCompleted = isWatchProgressComplete(
-            positionMs = positionMs,
-            durationMs = durationMs,
-            isEnded = snapshot.isEnded,
-        )
-        if (!isCompleted && !shouldStoreWatchProgress(positionMs = positionMs, durationMs = durationMs)) {
-            return
-        }
-
-        val progressProvider = activeProgressProvider()
-        val effectiveParentMetaId = progressProvider?.normalizeParentContentId(
-            parentContentId = session.parentMetaId,
-            videoId = session.videoId,
-        ) ?: session.parentMetaId
-
-        val candidateEntry = WatchProgressEntry(
-            contentType = session.contentType,
-            parentMetaId = effectiveParentMetaId,
-            parentMetaType = session.parentMetaType,
-            videoId = session.videoId,
-            title = session.title,
-            logo = session.logo,
-            poster = session.poster,
-            background = session.background,
-            seasonNumber = session.seasonNumber,
-            episodeNumber = session.episodeNumber,
-            episodeTitle = session.episodeTitle,
-            episodeThumbnail = session.episodeThumbnail,
-            lastPositionMs = if (isCompleted && durationMs > 0L) durationMs else positionMs,
-            durationMs = durationMs,
-            lastUpdatedEpochMs = WatchProgressClock.nowEpochMs(),
-            providerName = session.providerName,
-            providerAddonId = session.providerAddonId,
-            lastStreamTitle = session.lastStreamTitle,
-            lastStreamSubtitle = session.lastStreamSubtitle,
-            pauseDescription = session.pauseDescription,
-            lastSourceUrl = session.lastSourceUrl,
-            isCompleted = isCompleted,
-        ).normalizedCompletion()
-
-        if (targetProfileId != currentProfileId || ProfileRepository.activeProfileId != targetProfileId) {
-            val resolvedEntry = resolveStoredProfileProgressIdentity(
-                profileId = targetProfileId,
-                entry = candidateEntry,
-            )
-            if (
-                syncRemote &&
-                !remoteWriteDeduplicator.shouldSend(
-                    profileId = targetProfileId,
-                    entry = resolvedEntry,
-                    nowEpochMs = candidateEntry.lastUpdatedEpochMs,
-                )
-            ) {
-                return
-            }
-            val entry = if (persist) {
-                upsertStoredProfileProgress(profileId = targetProfileId, entry = resolvedEntry)
-            } else {
-                resolvedEntry
-            }
-            if (syncRemote) {
-                pushScrobbleToServer(entry = entry, profileId = targetProfileId)
-            }
-            return
-        }
-
-        val entry = localEntriesSnapshot().resolveIdentityForUpsert(candidateEntry)
-        if (
-            syncRemote &&
-            !remoteWriteDeduplicator.shouldSend(
-                profileId = targetProfileId,
-                entry = entry,
-                nowEpochMs = candidateEntry.lastUpdatedEpochMs,
-            )
-        ) {
-            return
-        }
-
-        if (entry.parentMetaType.equals("series", ignoreCase = true)) {
-            ContinueWatchingPreferencesRepository.removeDismissedNextUpKeysForContent(entry.parentMetaId)
-        }
-
-        if (syncRemote && progressProvider == null && entry.isCompleted && entry.durationMs <= 0L) {
-            // No duration to sync (MX Player completion): record it like "Mark as watched".
-            clearProgress(videoId = entry.videoId, parentMetaId = entry.parentMetaId)
-            WatchingActions.onProgressEntryUpdated(entry)
-            return
-        }
-
-        upsertLocalEntry(entry)
-        markProgressDirty(entry)
-        progressProvider?.applyOptimisticProgress(entry)
-        publish()
-        if (persist) persist()
-        if (enrichment.shouldResolve(entry)) {
-            resolveRemoteMetadata()
-        }
-        if (syncRemote) {
-            pushScrobbleToServer(entry = entry, profileId = targetProfileId)
-        }
-        if (
-            shouldCascadeCompletedProgressToWatchedHistory(
-                entry = entry,
-                providerOwnsCompletedHistory = progressProvider?.ownsCompletedHistoryProjection == true,
-            )
-        ) {
-            WatchingActions.onProgressEntryUpdated(entry, syncRemote = syncRemote)
-        }
-    }
+    private val playbackWrites: RecordPlaybackProgress = RecordPlaybackProgress(
+        provider = ::activeProgressProvider,
+        nowMs = WatchProgressClock::nowEpochMs,
+        isActive = { it == currentProfileId && it == ProfileRepository.activeProfileId },
+        currentEntries = local::localEntriesSnapshot,
+        storedIdentity = ::resolveStoredProfileProgressIdentity,
+        saveStored = ::upsertStoredProfileProgress,
+        remoteWrites = remoteWriteDeduplicator,
+        restoreNextUp = { ContinueWatchingPreferencesRepository.removeDismissedNextUpKeysForContent(it) },
+        clear = { videoId, parent -> clearProgress(videoId, parent) },
+        updateLocal = { entry ->
+            local.upsertLocalEntry(entry)
+            local.markProgressDirty(entry)
+        },
+        publishAndPersist = {
+            publish()
+            persist()
+        },
+        enrichIfNeeded = { if (enrichment.shouldResolve(it)) resolveRemoteMetadata() },
+        push = ::pushScrobbleToServer,
+        recordHistory = { entry, sync -> WatchingActions.onProgressEntryUpdated(entry, sync) },
+    )
 
     private fun upsertStoredProfileProgress(
         profileId: Int,
@@ -922,11 +764,11 @@ object WatchProgressRepository {
     private fun persist() {
         val profileId = currentProfileId
         val snapshot = PendingWatchProgressPayload(
-            entries = localEntriesSnapshot(),
+            entries = local.localEntriesSnapshot(),
             lastSuccessfulPushEpochMs = lastSuccessfulPushEpochMs,
             deltaCursorEventId = deltaCursorEventId,
             deltaInitialized = deltaInitialized,
-            dirtyProgressKeys = dirtyProgressKeysSnapshot(),
+            dirtyProgressKeys = local.dirtyProgressKeysSnapshot(),
         )
         val pending = synchronized(persistLock) {
             persistSequence += 1
@@ -963,7 +805,7 @@ object WatchProgressRepository {
             return
         }
         if (operationGeneration != profileGeneration) return
-        val dirtyChanged = acknowledgeCurrentProfilePush(entries)
+        val dirtyChanged = local.acknowledgeCurrentProfilePush(entries)
         val latestPushed = entries
             .asSequence()
             .map { entry -> entry.lastUpdatedEpochMs }
@@ -975,22 +817,6 @@ object WatchProgressRepository {
         }
         if (dirtyChanged || watermarkChanged) persist()
     }
-
-    private fun acknowledgeCurrentProfilePush(entries: Collection<WatchProgressEntry>): Boolean =
-        synchronized(entriesLock) {
-            var changed = false
-            entries.forEach { pushed ->
-                val key = pushed.resolvedProgressKey()
-                val current = entriesByProgressKey[key]
-                if (
-                    (current == null || current.lastUpdatedEpochMs <= pushed.lastUpdatedEpochMs) &&
-                    dirtyProgressKeys.remove(key)
-                ) {
-                    changed = true
-                }
-            }
-            changed
-        }
 
     private fun acknowledgeStoredProfilePush(
         profileId: Int,
@@ -1034,23 +860,6 @@ object WatchProgressRepository {
         _activeSourceState.value = source
     }
 
-    private fun removeStoredLocalEntries(entries: Collection<WatchProgressEntry>): List<WatchProgressEntry> =
-        synchronized(entriesLock) {
-            val targetKeys = entries.mapTo(mutableSetOf()) { entry -> entry.resolvedProgressKey() }
-            val keysToRemove = entriesByProgressKey
-                .filterValues { localEntry ->
-                    localEntry.resolvedProgressKey() in targetKeys || entries.any { target ->
-                        localEntry.parentMetaId == target.parentMetaId &&
-                            localEntry.seasonNumber == target.seasonNumber &&
-                            localEntry.episodeNumber == target.episodeNumber
-                    }
-                }
-                .keys
-                .toList()
-            dirtyProgressKeys.removeAll(keysToRemove.toSet())
-            keysToRemove.mapNotNull(entriesByProgressKey::remove)
-        }
-
     private fun currentEntries(): List<WatchProgressEntry> {
         val providerEntries = activeProgressProvider()
             ?.snapshot()
@@ -1058,7 +867,7 @@ object WatchProgressRepository {
             .orEmpty()
         val projectedEntries = projectWatchProgressSourceEntries(
             source = activeSource,
-            nuvioEntries = localEntriesSnapshot(),
+            nuvioEntries = local.localEntriesSnapshot(),
             providerEntries = providerEntries,
         )
         return if (activeSource.providerId == null) {
@@ -1067,106 +876,6 @@ object WatchProgressRepository {
             providerMetadataOverlay.project(source = activeSource, entries = projectedEntries)
         }
     }
-
-    private fun localEntriesSnapshot(): List<WatchProgressEntry> =
-        synchronized(entriesLock) {
-            entriesByProgressKey.values.toList()
-        }
-
-    private fun localEntry(progressKey: String): WatchProgressEntry? =
-        synchronized(entriesLock) {
-            entriesByProgressKey[progressKey]
-        }
-
-    private fun localEntryCount(): Int =
-        synchronized(entriesLock) {
-            entriesByProgressKey.size
-        }
-
-    private fun clearLocalEntries() {
-        synchronized(entriesLock) {
-            entriesByProgressKey.clear()
-            dirtyProgressKeys.clear()
-        }
-    }
-
-    private fun dirtyProgressKeysSnapshot(): Set<String> =
-        synchronized(entriesLock) {
-            dirtyProgressKeys.toSet()
-        }
-
-    private fun replaceDirtyProgressKeys(keys: Collection<String>) {
-        synchronized(entriesLock) {
-            dirtyProgressKeys = keys
-                .filterTo(mutableSetOf()) { key -> key in entriesByProgressKey }
-        }
-    }
-
-    private fun markProgressDirty(entry: WatchProgressEntry) {
-        synchronized(entriesLock) {
-            dirtyProgressKeys += entry.resolvedProgressKey()
-        }
-    }
-
-    private fun clearProgressDirty(progressKey: String) {
-        synchronized(entriesLock) {
-            dirtyProgressKeys -= progressKey
-        }
-    }
-
-    private fun migrateDirtyProgressKeys(migrations: Map<String, String>) {
-        if (migrations.isEmpty()) return
-        synchronized(entriesLock) {
-            migrations.forEach { (oldKey, newKey) ->
-                if (dirtyProgressKeys.remove(oldKey)) {
-                    dirtyProgressKeys += newKey
-                }
-            }
-        }
-    }
-
-    private fun replaceLocalEntries(entries: Collection<WatchProgressEntry>) {
-        synchronized(entriesLock) {
-            entriesByProgressKey = entries.newestByProgressKey().toMutableMap()
-        }
-    }
-
-    private fun replaceLocalEntries(entries: Map<String, WatchProgressEntry>) {
-        synchronized(entriesLock) {
-            entriesByProgressKey = entries.values.newestByProgressKey().toMutableMap()
-        }
-    }
-
-    private fun upsertLocalEntry(entry: WatchProgressEntry) {
-        synchronized(entriesLock) {
-            val resolvedEntry = entry.withResolvedProgressKey()
-            entriesByProgressKey[resolvedEntry.resolvedProgressKey()] = resolvedEntry
-        }
-    }
-
-    private fun removeLocalEntry(progressKey: String): WatchProgressEntry? =
-        synchronized(entriesLock) {
-            dirtyProgressKeys -= progressKey
-            entriesByProgressKey.remove(progressKey)
-        }
-
-    private fun removeLocalEntriesForVideoIds(
-        videoIds: Collection<String>,
-        parentMetaId: String?,
-    ): List<WatchProgressEntry> =
-        synchronized(entriesLock) {
-            if (videoIds.isEmpty()) return@synchronized emptyList()
-            val ids = videoIds.toSet()
-            val keysToRemove = entriesByProgressKey
-                .filterValues { entry ->
-                    entry.videoId in ids &&
-                        (parentMetaId == null || entry.parentMetaId == parentMetaId)
-                }
-                .keys
-                .toList()
-            dirtyProgressKeys.removeAll(keysToRemove.toSet())
-            keysToRemove.mapNotNull(entriesByProgressKey::remove)
-        }
 
     fun isDroppedShow(contentId: String): Boolean {
         return activeProgressProvider()?.isHiddenFromProgress(contentId) == true

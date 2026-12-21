@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.watchprogress.PlaybackSessionSerializer
 import com.nuvio.app.features.watchprogress.WatchProgressPlaybackSession
 import io.ktor.http.Url
 import io.ktor.http.encodeURLParameter
@@ -15,6 +16,7 @@ import kotlin.uuid.Uuid
 internal data class InfusePlaybackSession(
     val id: String,
     val sourceUrl: String,
+    @Serializable(with = PlaybackSessionSerializer::class)
     val playbackSession: WatchProgressPlaybackSession?,
     val durationMs: Long?,
     val returnedPositionMs: Long? = null,
