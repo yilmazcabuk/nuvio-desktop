@@ -35,21 +35,6 @@ import nuvio.composeapp.generated.resources.collections_trakt_request_failed
 import org.jetbrains.compose.resources.getString
 import kotlin.math.roundToInt
 
-data class TraktPublicListImportMetadata(
-    val title: String? = null,
-    val coverImageUrl: String? = null,
-    val traktListId: Long? = null,
-)
-
-data class TraktPublicListSearchResult(
-    val traktListId: Long,
-    val title: String,
-    val subtitle: String,
-    val coverImageUrl: String? = null,
-    val sortBy: String? = null,
-    val sortHow: String? = null,
-)
-
 object TraktPublicListSourceResolver {
     const val PAGE_LIMIT = 50
 

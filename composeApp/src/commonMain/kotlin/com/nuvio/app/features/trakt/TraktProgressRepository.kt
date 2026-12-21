@@ -13,7 +13,6 @@ import com.nuvio.app.features.watchprogress.WatchProgressSourceTraktHistory
 import com.nuvio.app.features.watchprogress.WatchProgressSourceTraktPlayback
 import com.nuvio.app.features.watchprogress.WatchProgressSourceTraktShowProgress
 import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
-import com.nuvio.app.features.watchprogress.shouldReplaceProgressSnapshotEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -42,7 +41,6 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
-import kotlin.math.abs
 
 private const val BASE_URL = "https://api.trakt.tv"
 private const val TRAKT_COMPLETION_PERCENT_THRESHOLD = 90f
@@ -54,8 +52,8 @@ private const val METADATA_HYDRATION_LIMIT = 110
 private const val REFRESH_BASE_INTERVAL_MS = 60L * 1000L
 private const val EPISODE_PROGRESS_CACHE_TTL_MS = 30L * 60L * 1000L
 private const val EPISODE_PROGRESS_FETCH_THROTTLE_MS = 60L * 1000L
-private const val OPTIMISTIC_PROGRESS_TTL_MS = 3L * 60L * 1000L
-private const val MILLIS_PER_DAY = 24L * 60L * 60L * 1000L
+
+
 private const val AMBIGUOUS_ID_MARKER = "__ambiguous__"
 
 data class TraktProgressUiState(
@@ -71,11 +69,6 @@ private data class TraktMetadataHydrationResult(
 )
 
 object TraktProgressRepository {
-    private data class OptimisticProgressEntry(
-        val progress: WatchProgressEntry,
-        val expiresAtMs: Long,
-    )
-
     private val log = Logger.withTag("TraktProgress")
     private val json = Json { ignoreUnknownKeys = true }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -85,7 +78,7 @@ object TraktProgressRepository {
     val uiState: StateFlow<TraktProgressUiState> = _uiState.asStateFlow()
 
     private val hiddenProgressShowIds = MutableStateFlow<Set<String>>(emptySet())
-    private val optimisticProgress = MutableStateFlow<Map<String, OptimisticProgressEntry>>(emptyMap())
+    private val optimistic = TraktPendingProgress(TraktPlatformClock::nowEpochMs)
 
     private var hasLoaded = false
     private var refreshRequestId: Long = 0L
@@ -156,7 +149,7 @@ object TraktProgressRepository {
         invalidateInFlightRefreshes()
         hasLoaded = false
         remoteEntriesSnapshot = emptyList()
-        optimisticProgress.value = emptyMap()
+        optimistic.clear()
         hiddenProgressShowIds.value = emptySet()
         resetActivitySnapshot()
         resetShowProgressCaches()
@@ -168,7 +161,7 @@ object TraktProgressRepository {
         invalidateInFlightRefreshes()
         hasLoaded = false
         remoteEntriesSnapshot = emptyList()
-        optimisticProgress.value = emptyMap()
+        optimistic.clear()
         hiddenProgressShowIds.value = emptySet()
         resetActivitySnapshot()
         resetShowProgressCaches()
@@ -242,7 +235,7 @@ object TraktProgressRepository {
         try {
             val entries = fetchEpisodeProgressEntries(headers = headers, contentId = normalizedContentId)
             remoteEntriesSnapshot = mergeNewestByVideoId(remoteEntriesSnapshot + entries)
-            reconcileOptimisticProgress(remoteEntriesSnapshot)
+            optimistic.reconcile(remoteEntriesSnapshot)
             publishProgressState(entries = remoteEntriesSnapshot)
             episodeProgressMutex.withLock {
                 episodeProgressFetchedAtMsByContentId[cacheKey] = TraktPlatformClock.nowEpochMs()
@@ -331,7 +324,7 @@ object TraktProgressRepository {
         val headers = TraktAuthRepository.authorizedHeaders()
         if (headers == null) {
             remoteEntriesSnapshot = emptyList()
-            optimisticProgress.value = emptyMap()
+            optimistic.clear()
             _uiState.value = TraktProgressUiState()
             return
         }
@@ -402,7 +395,7 @@ object TraktProgressRepository {
         if (!isLatestRefreshRequest(requestId)) return
 
         remoteEntriesSnapshot = mergeNewestByVideoId(playbackEntries + completedEntries)
-        reconcileOptimisticProgress(remoteEntriesSnapshot)
+        optimistic.reconcile(remoteEntriesSnapshot)
 
         publishProgressState(
             entries = remoteEntriesSnapshot,
@@ -441,7 +434,7 @@ object TraktProgressRepository {
         errorMessage: String? = _uiState.value.errorMessage,
         hasLoadedRemoteProgress: Boolean = _uiState.value.hasLoadedRemoteProgress,
     ) {
-        val publishedEntries = mergeWithActiveOptimistic(entries)
+        val publishedEntries = optimistic.project(entries)
         _uiState.value = TraktProgressUiState(
             entries = publishedEntries,
             isLoading = isLoading,
@@ -450,86 +443,10 @@ object TraktProgressRepository {
         )
     }
 
-    private fun mergeWithActiveOptimistic(entries: List<WatchProgressEntry>): List<WatchProgressEntry> {
-        val optimisticEntries = activeOptimisticEntries()
-        if (optimisticEntries.isEmpty()) {
-            return entries.sortedByDescending { it.lastUpdatedEpochMs }
-        }
-        return mergeNewestByVideoId(entries + optimisticEntries)
-    }
-
-    private fun activeOptimisticEntries(
-        now: Long = TraktPlatformClock.nowEpochMs(),
-    ): List<WatchProgressEntry> {
-        val current = optimisticProgress.value
-        if (current.isEmpty()) return emptyList()
-        val active = current.filterValues { entry -> entry.expiresAtMs > now }
-        if (active.size != current.size) {
-            optimisticProgress.value = active
-        }
-        return active.values.map { it.progress }
-    }
-
-    private fun putOptimisticProgress(entry: WatchProgressEntry) {
-        val now = TraktPlatformClock.nowEpochMs()
-        optimisticProgress.update { current ->
-            val active = current
-                .filterValues { optimistic -> optimistic.expiresAtMs > now }
-                .toMutableMap()
-            val existing = active[entry.videoId]?.progress
-            if (existing == null || shouldReplaceProgressSnapshotEntry(existing = existing, candidate = entry)) {
-                active[entry.videoId] = OptimisticProgressEntry(
-                    progress = entry,
-                    expiresAtMs = now + OPTIMISTIC_PROGRESS_TTL_MS,
-                )
-            }
-            active
-        }
-    }
-
-    private fun removeOptimisticProgress(
-        shouldRemove: (WatchProgressEntry) -> Boolean,
-    ) {
-        optimisticProgress.update { current ->
-            current.filterValues { optimistic -> !shouldRemove(optimistic.progress) }
-        }
-    }
-
-    private fun reconcileOptimisticProgress(remoteEntries: List<WatchProgressEntry>) {
-        if (remoteEntries.isEmpty() || optimisticProgress.value.isEmpty()) return
-        val remoteByVideoId = remoteEntries.associateBy { it.videoId }
-        val now = TraktPlatformClock.nowEpochMs()
-        optimisticProgress.update { current ->
-            current.filter { (videoId, optimistic) ->
-                if (optimistic.expiresAtMs <= now) return@filter false
-                val remoteEntry = remoteByVideoId[videoId] ?: return@filter true
-                !remoteConfirmsOptimisticEntry(
-                    remote = remoteEntry,
-                    optimistic = optimistic.progress,
-                )
-            }
-        }
-    }
-
-    private fun remoteConfirmsOptimisticEntry(
-        remote: WatchProgressEntry,
-        optimistic: WatchProgressEntry,
-    ): Boolean {
-        val normalizedRemote = remote.normalizedCompletion()
-        val normalizedOptimistic = optimistic.normalizedCompletion()
-        val remoteNewEnough = normalizedRemote.lastUpdatedEpochMs >= normalizedOptimistic.lastUpdatedEpochMs - 60_000L
-        if (normalizedOptimistic.isEffectivelyCompleted) {
-            return normalizedRemote.isEffectivelyCompleted && remoteNewEnough
-        }
-
-        val closeEnough = abs(normalizedRemote.progressFraction - normalizedOptimistic.progressFraction) <= 0.03f
-        return closeEnough && remoteNewEnough
-    }
-
     fun applyOptimisticProgress(entry: WatchProgressEntry) {
         if (!TraktAuthRepository.isAuthenticated.value) return
         val normalizedEntry = entry.normalizedCompletion()
-        putOptimisticProgress(normalizedEntry)
+        optimistic.put(normalizedEntry)
         val season = normalizedEntry.seasonNumber
         val episode = normalizedEntry.episodeNumber
         if (normalizedEntry.isCompleted && season != null && episode != null) {
@@ -545,7 +462,7 @@ object TraktProgressRepository {
     fun applyOptimisticRemoval(videoId: String) {
         if (!TraktAuthRepository.isAuthenticated.value) return
         if (videoId.isBlank()) return
-        removeOptimisticProgress { it.videoId == videoId }
+        optimistic.remove { it.videoId == videoId }
         remoteEntriesSnapshot = remoteEntriesSnapshot.filterNot { it.videoId == videoId }
         publishProgressState()
     }
@@ -566,7 +483,7 @@ object TraktProgressRepository {
                 episodeNumber = episodeNumber,
             )
         }
-        removeOptimisticProgress(shouldRemove)
+        optimistic.remove(shouldRemove)
         remoteEntriesSnapshot = remoteEntriesSnapshot.filterNot(shouldRemove)
         if (seasonNumber != null && episodeNumber != null) {
             optimisticallyRemoveWatchedEpisode(
@@ -1049,53 +966,6 @@ object TraktProgressRepository {
         }
     }
 
-    private fun mergeNewestByVideoId(entries: List<WatchProgressEntry>): List<WatchProgressEntry> {
-        val mergedByVideoId = linkedMapOf<String, WatchProgressEntry>()
-        entries.forEach { rawEntry ->
-            val entry = rawEntry.normalizedCompletion()
-            val existing = mergedByVideoId[entry.videoId]
-            if (existing == null || shouldReplaceProgressSnapshotEntry(existing = existing, candidate = entry)) {
-                mergedByVideoId[entry.videoId] = entry
-            }
-        }
-
-        return mergedByVideoId.values
-            .toList()
-            .sortedByDescending { it.lastUpdatedEpochMs }
-    }
-
-    private fun mergeEntriesPreferRichMetadata(
-        current: List<WatchProgressEntry>,
-        hydrated: List<WatchProgressEntry>,
-    ): List<WatchProgressEntry> {
-        val merged = current.associateBy { it.videoId }.toMutableMap()
-        hydrated.forEach { candidate ->
-            val existing = merged[candidate.videoId]
-            if (existing == null || shouldReplaceEntry(existing = existing, candidate = candidate)) {
-                merged[candidate.videoId] = candidate
-            }
-        }
-        return merged.values.toList()
-    }
-
-    private fun shouldReplaceEntry(existing: WatchProgressEntry, candidate: WatchProgressEntry): Boolean {
-        if (candidate.lastUpdatedEpochMs != existing.lastUpdatedEpochMs) {
-            return candidate.lastUpdatedEpochMs > existing.lastUpdatedEpochMs
-        }
-        return metadataScore(candidate) > metadataScore(existing)
-    }
-
-    private fun metadataScore(entry: WatchProgressEntry): Int {
-        var score = 0
-        if (!entry.logo.isNullOrBlank()) score += 1
-        if (!entry.poster.isNullOrBlank()) score += 1
-        if (!entry.background.isNullOrBlank()) score += 1
-        if (!entry.episodeTitle.isNullOrBlank()) score += 1
-        if (!entry.episodeThumbnail.isNullOrBlank()) score += 1
-        if (!entry.pauseDescription.isNullOrBlank()) score += 1
-        return score
-    }
-
     private fun nextRefreshRequestId(): Long {
         refreshRequestId += 1L
         return refreshRequestId
@@ -1169,21 +1039,7 @@ object TraktProgressRepository {
                 }
             }
 
-            optimisticProgress.update { current ->
-                val updated = current.mapValues { (videoId, optimistic) ->
-                    val hydratedEntry = hydratedByVideoId[videoId] ?: return@mapValues optimistic
-                    val normalizedHydrated = hydratedEntry.normalizedCompletion()
-                    if (shouldReplaceEntry(existing = optimistic.progress, candidate = normalizedHydrated)) {
-                        optimistic.copy(progress = normalizedHydrated)
-                    } else {
-                        optimistic
-                    }
-                }
-                if (updated != current) {
-                    changed = true
-                }
-                updated
-            }
+            if (optimistic.hydrate(hydratedByVideoId)) changed = true
 
             if (changed) {
                 publishProgressState(
@@ -1446,23 +1302,10 @@ object TraktProgressRepository {
         )
     }
 
-    private fun normalizeTraktProgressPercent(rawProgress: Float?): Float? {
-        val value = rawProgress ?: return null
-        if (!value.isFinite()) return null
-        val normalized = when {
-            value <= 1f -> value * 100f
-            else -> value
-        }
-        return normalized.coerceIn(0f, 100f)
-    }
-
-    private fun recentWatchCutoffMs(): Long? {
-        val daysCap = normalizeTraktContinueWatchingDaysCap(
-            TraktSettingsRepository.uiState.value.continueWatchingDaysCap,
-        )
-        if (daysCap == TRAKT_CONTINUE_WATCHING_DAYS_CAP_ALL) return null
-        return TraktPlatformClock.nowEpochMs() - (daysCap.toLong() * MILLIS_PER_DAY)
-    }
+    private fun recentWatchCutoffMs(): Long? = traktWatchCutoff(
+        TraktSettingsRepository.uiState.value.continueWatchingDaysCap,
+        TraktPlatformClock.nowEpochMs(),
+    )
 
     private fun isAllHistoryWindow(): Boolean =
         normalizeTraktContinueWatchingDaysCap(
@@ -1542,25 +1385,6 @@ private fun RawHttpResponse.headerInt(name: String): Int? =
         ?.substringBefore(',')
         ?.trim()
         ?.toIntOrNull()
-
-internal fun hasCompleteTraktEpisodeContext(
-    seasonNumber: Int?,
-    episodeNumber: Int?,
-): Boolean = (seasonNumber == null) == (episodeNumber == null)
-
-internal fun WatchProgressEntry.matchesTraktRemovalContext(
-    contentId: String,
-    seasonNumber: Int? = null,
-    episodeNumber: Int? = null,
-): Boolean {
-    val normalizedContentId = contentId.trim()
-    if (normalizedContentId.isBlank()) return false
-    if (!hasCompleteTraktEpisodeContext(seasonNumber, episodeNumber)) return false
-    if (parentMetaId != normalizedContentId) return false
-    return seasonNumber == null || (
-        this.seasonNumber == seasonNumber && this.episodeNumber == episodeNumber
-    )
-}
 
 @Serializable
 private data class TraktPlaybackItem(

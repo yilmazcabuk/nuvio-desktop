@@ -164,12 +164,16 @@ class MdbListSyncRepository(
 
     private fun shouldRefresh(intent: TrackingRefreshIntent): Boolean {
         val current = mutableState.value.takeIf { matchesCurrent(it.scope) } ?: return true
-        val now = now()
-        if (current.retryAtEpochMs?.let { it > now } == true) return false
-        if (intent != TrackingRefreshIntent.AUTOMATIC) return true
-        if (current.error != null) return current.attemptedAtEpochMs?.let { now - it !in 0 until ERROR_RETRY_MS } ?: true
-        if (current.snapshot?.invalidatedBuckets?.isNotEmpty() == true) return true
-        return current.snapshot?.checkedAtEpochMs?.let { now - it !in 0 until AUTOMATIC_INTERVAL_MS } ?: true
+        return shouldRefreshMdbList(
+            target = MdbListRefreshTarget.PROGRESS,
+            intent = intent,
+            now = now(),
+            retryAt = current.retryAtEpochMs,
+            failed = current.error != null,
+            attemptedAt = current.attemptedAtEpochMs,
+            invalidated = current.snapshot?.invalidatedBuckets?.isNotEmpty() == true,
+            checkedAt = current.snapshot?.checkedAtEpochMs,
+        )
     }
 
     private fun checkScope(scope: MdbListAuthScope, requireAuthorization: Boolean = true) {
@@ -188,7 +192,7 @@ class MdbListSyncRepository(
     }
 
     companion object {
-        const val AUTOMATIC_INTERVAL_MS = 15L * 60 * 1_000
-        const val ERROR_RETRY_MS = 60_000L
+        const val AUTOMATIC_INTERVAL_MS = MDBLIST_AUTOMATIC_INTERVAL_MS
+        const val ERROR_RETRY_MS = MDBLIST_ERROR_RETRY_MS
     }
 }

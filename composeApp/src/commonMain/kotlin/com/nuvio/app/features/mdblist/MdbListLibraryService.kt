@@ -176,12 +176,17 @@ class MdbListLibraryService(
     private fun shouldRefresh(scope: MdbListAuthScope, intent: TrackingRefreshIntent): Boolean {
         if (runCatching { sync.currentScope() }.getOrNull() != scope) return false
         val state = loadState.value.takeIf { it.scope == scope }
-        val time = now()
-        if ((state?.error as? MdbListApiException)?.retryAtEpochMs?.let { it > time } == true) return false
-        if (intent != TrackingRefreshIntent.AUTOMATIC) return true
-        if (state?.error != null && time - state.attemptedAt in 0 until MdbListSyncRepository.ERROR_RETRY_MS) return false
-        val library = sync.currentSnapshot()?.library ?: return true
-        return library.invalidated || library.checkedAtEpochMs?.let { time - it !in 0 until MdbListSyncRepository.AUTOMATIC_INTERVAL_MS } != false
+        val library = sync.currentSnapshot()?.library
+        return shouldRefreshMdbList(
+            target = MdbListRefreshTarget.LIBRARY,
+            intent = intent,
+            now = now(),
+            retryAt = (state?.error as? MdbListApiException)?.retryAtEpochMs,
+            failed = state?.error != null,
+            attemptedAt = state?.attemptedAt,
+            invalidated = library?.invalidated == true,
+            checkedAt = library?.checkedAtEpochMs,
+        )
     }
 
     private data class LibraryLoadState(
