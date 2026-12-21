@@ -2,7 +2,7 @@ package com.nuvio.app.features.settings
 
 import com.nuvio.app.features.membership.CosmeticEntitlement
 
-internal enum class AppIconOption(
+enum class AppIconOption(
     val key: String,
     val platformName: String?,
     val entitlement: CosmeticEntitlement? = null,

@@ -68,8 +68,8 @@ internal data class SettingsSearchEntry(
     val category: String,
     val icon: ImageVector,
     val target: SettingsSearchTarget,
-) {
-    val searchableText: String = listOf(title, description, page, section, category)
+) : SearchableSetting {
+    override val searchableText: String = listOf(title, description, page, section, category)
         .joinToString(separator = " ")
         .lowercase()
 
@@ -1304,23 +1304,6 @@ private fun SettingsSearchEmptyState(isTablet: Boolean) {
                 )
             }
         }
-    }
-}
-
-private fun settingsSearchResults(
-    query: String,
-    entries: List<SettingsSearchEntry>,
-): List<SettingsSearchEntry> {
-    val terms = query
-        .trim()
-        .lowercase()
-        .split(Regex("\\s+"))
-        .filter { it.isNotBlank() }
-
-    if (terms.isEmpty()) return emptyList()
-
-    return entries.filter { entry ->
-        terms.all { term -> entry.searchableText.contains(term) }
     }
 }
 
