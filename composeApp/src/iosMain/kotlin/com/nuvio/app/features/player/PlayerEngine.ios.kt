@@ -34,8 +34,6 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_play
 import nuvio.composeapp.generated.resources.player_error_mpv_unavailable
@@ -535,21 +533,4 @@ private fun Int.toHexByte(): String {
         append(digits[value / 16])
         append(digits[value % 16])
     }
-}
-
-private fun encodeExternalSubtitlesForBridge(subtitles: List<com.nuvio.app.features.streams.StreamSubtitle>): String? {
-    if (subtitles.isEmpty()) return null
-    return runCatching {
-        Json.encodeToString(subtitles)
-    }.getOrNull()
-}
-
-private fun encodePlaybackHeadersForBridge(headers: Map<String, String>): String? {
-    val sanitized = sanitizePlaybackHeaders(headers)
-    if (sanitized.isEmpty()) {
-        return null
-    }
-    return runCatching {
-        Json.encodeToString(sanitized)
-    }.getOrNull()
 }
