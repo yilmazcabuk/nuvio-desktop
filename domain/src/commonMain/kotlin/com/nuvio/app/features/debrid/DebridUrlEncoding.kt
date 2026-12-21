@@ -1,12 +1,12 @@
 package com.nuvio.app.features.debrid
 
-internal fun encodePathSegment(value: String): String =
+fun encodePathSegment(value: String): String =
     percentEncode(value, spaceAsPlus = false)
 
-internal fun encodeFormValue(value: String): String =
+fun encodeFormValue(value: String): String =
     percentEncode(value, spaceAsPlus = true)
 
-internal fun queryString(vararg pairs: Pair<String, String?>): String =
+fun queryString(vararg pairs: Pair<String, String?>): String =
     pairs
         .mapNotNull { (key, value) ->
             value?.let { "${encodePathSegment(key)}=${encodePathSegment(it)}" }
@@ -35,4 +35,3 @@ private fun percentEncode(value: String, spaceAsPlus: Boolean): String = buildSt
         }
     }
 }
-

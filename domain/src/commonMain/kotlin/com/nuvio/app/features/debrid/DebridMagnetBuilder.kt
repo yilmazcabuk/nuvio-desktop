@@ -2,7 +2,7 @@ package com.nuvio.app.features.debrid
 
 import com.nuvio.app.features.streams.StreamItem
 
-internal object DebridMagnetBuilder {
+object DebridMagnetBuilder {
     fun fromStream(stream: StreamItem): String? {
         stream.torrentMagnetUri?.takeIf { it.isNotBlank() }?.let { return it }
         val hash = stream.p2pInfoHash ?: return null
