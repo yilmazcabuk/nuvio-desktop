@@ -8,19 +8,22 @@ import coil3.size.Size
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class DesktopArtworkRequestTest {
     @Test
     fun displayedCardsReuseThePrefetchedVariant() = runBlocking {
         for (animated in listOf(false, true)) {
-            val display = ImageRequest.Builder(PlatformContext.INSTANCE)
-                .applyDesktopImageOptions(NuvioDesktopImageScaling.Card, animated)
-                .build()
-            val prefetch = ImageRequest.Builder(PlatformContext.INSTANCE)
+            val url = "https://example.com/card.gif"
+            val display = assertNotNull(
+                url.withDesktopImageOptions(PlatformContext.INSTANCE, NuvioDesktopImageScaling.Card, animated),
+            )
+            val prefetch = ImageRequest.Builder(PlatformContext.INSTANCE).data(url)
                 .applyDesktopCardPrefetchOptions(animated)
                 .build()
             for (request in listOf(display, prefetch)) {
+                assertEquals(url, request.data)
                 assertEquals(Size(640, 640), request.sizeResolver.size())
                 assertEquals(Scale.FIT, request.scale)
                 assertEquals(Precision.INEXACT, request.precision)
@@ -32,10 +35,14 @@ class DesktopArtworkRequestTest {
 
     @Test
     fun disablingDesktopScalingPreservesRequestedDimensions() = runBlocking {
-        val request = ImageRequest.Builder(PlatformContext.INSTANCE)
+        val original = ImageRequest.Builder(PlatformContext.INSTANCE)
+            .data("https://example.com/cover.jpg")
             .size(192, 96)
-            .applyDesktopImageOptions(NuvioDesktopImageScaling.Disabled, animated = false)
             .build()
+        val request = assertNotNull(
+            original.withDesktopImageOptions(PlatformContext.INSTANCE, NuvioDesktopImageScaling.Disabled, animated = false),
+        )
+        assertEquals(original.data, request.data)
         assertEquals(Size(192, 96), request.sizeResolver.size())
         assertNull(request.extras[NuvioAnimatedImageKey])
     }

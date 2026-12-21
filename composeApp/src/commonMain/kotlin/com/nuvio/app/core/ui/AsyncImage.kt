@@ -163,11 +163,11 @@ internal fun NuvioAsyncImage(
  * Prepares the request. Animated playback is opt-in; the memory-cache key records it so an animated and a
  * still copy of one URL never share an entry.
  */
-private fun Any?.withDesktopImageOptions(
+internal fun Any?.withDesktopImageOptions(
     context: PlatformContext,
     desktopImageScaling: NuvioDesktopImageScaling,
     animated: Boolean,
-): Any? {
+): ImageRequest? {
     if (this == null) return null
 
     val builder = if (this is ImageRequest) {
@@ -175,5 +175,5 @@ private fun Any?.withDesktopImageOptions(
     } else {
         ImageRequest.Builder(context).data(this)
     }
-    return builder.applyDesktopImageOptions(desktopImageScaling, animated)
+    return builder.applyDesktopImageOptions(desktopImageScaling, animated).build()
 }
