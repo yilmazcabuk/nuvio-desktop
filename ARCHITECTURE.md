@@ -75,6 +75,16 @@ Use the Gradle wrapper from the repository root. On Windows use `.\gradlew.bat` 
 
 The first command exercises the inner modules with fakes and deterministic inputs. The second includes their tests and the desktop UI and adapter tests. To filter a test by name, select the Gradle module containing its source. See the [local API instructions](README.md#connect-to-a-self-hosted-server) for the opt-in live test.
 
+When moving code into shared source sets, compile the common metadata to catch JVM-only APIs that both Android and desktop can resolve. With the Android SDK installed, also exercise the Full host tests and compile the Play Store variant separately.
+
+```sh
+./gradlew :composeApp:compileCommonMainKotlinMetadata
+./gradlew :composeApp:testAndroidHostTest "-Pnuvio.android.distribution=full"
+./gradlew :composeApp:compileAndroidMain "-Pnuvio.android.distribution=playstore"
+```
+
+The metadata check covers shared Kotlin declarations. Native iOS implementations still need a build on macOS.
+
 Compiling the app runs `:checkArchitecture`. It scans production Kotlin sources across platforms. The inner modules have an import allowlist and checks for framework references, global clocks, default randomness and concrete dispatchers. Inject a time source when elapsed time matters. A test can supply a virtual clock.
 
 The task also scans composable files and named presentation entry points for direct HTTP, storage, database and serialization access. Keep platform renderers and their persistence or network adapters in separate files. [ModuleClassesTest](composeApp/src/desktopTest/kotlin/com/nuvio/app/architecture/ModuleClassesTest.kt) checks the compiled desktop modules for duplicate JVM classes.
