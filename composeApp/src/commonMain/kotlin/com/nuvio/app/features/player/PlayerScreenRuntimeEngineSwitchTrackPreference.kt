@@ -1,22 +1,5 @@
 package com.nuvio.app.features.player
 
-private data class CapturedSubtitleSelection(
-    val type: String,
-    val language: String? = null,
-    val name: String? = null,
-    val trackId: String? = null,
-    val isForced: Boolean? = null,
-    val addonId: String? = null,
-    val addonUrl: String? = null,
-    val addonName: String? = null,
-)
-
-private enum class SubtitleCarryOverOutcome {
-    Pending,
-    Applied,
-    Skipped,
-}
-
 /**
  * Captures the currently selected audio/subtitle tracks before the playback engine switches, so
  * the selection can be restored on the new engine even though track ids and ordering differ.
@@ -24,9 +7,11 @@ private enum class SubtitleCarryOverOutcome {
 internal fun PlayerScreenRuntime.rememberCurrentTrackPreferenceForEngineSwitch(
     targetEngine: AndroidPlaybackEngine,
 ) {
-    val audio = captureCurrentAudioSelectionForEngineSwitch()
-    val subtitle = captureCurrentSubtitleSelectionForEngineSwitch()
-    if (audio == null && subtitle == null) {
+    val audio = captureEngineSwitchAudio(playerController?.getAudioTracks().orEmpty(), audioTracks, selectedAudioIndex)
+    val preference = captureEngineSwitchPreference(
+        audio, selectedAddonSubtitle, isUserExplicitSubtitleSelection, selectedSubtitleIndex, subtitleTracks,
+    ) { playerController?.getSubtitleTracks().orEmpty() }
+    if (preference == null) {
         pendingEngineSwitchTrackPreference = null
         return
     }
@@ -34,66 +19,14 @@ internal fun PlayerScreenRuntime.rememberCurrentTrackPreferenceForEngineSwitch(
         sourceIdentity = activePlaybackIdentity,
         capturedController = playerController,
         targetEngine = targetEngine,
-        preference = PersistedPlayerTrackPreference(
-            subtitleType = subtitle?.type,
-            subtitleLanguage = subtitle?.language,
-            subtitleName = subtitle?.name,
-            subtitleTrackId = subtitle?.trackId,
-            subtitleIsForced = subtitle?.isForced,
-            addonSubtitleId = subtitle?.addonId,
-            addonSubtitleUrl = subtitle?.addonUrl,
-            addonSubtitleAddonName = subtitle?.addonName,
-            audioLanguage = audio?.language,
-            audioName = audio?.label,
-            audioTrackId = audio?.id,
-        ),
+        preference = preference,
         hasAudioSelection = audio != null,
-        hasSubtitleSelection = subtitle != null,
+        hasSubtitleSelection = preference.subtitleType != null,
     )
 }
 
 internal fun PlayerScreenRuntime.clearPendingEngineSwitchTrackPreference() {
     pendingEngineSwitchTrackPreference = null
-}
-
-private fun PlayerScreenRuntime.captureCurrentAudioSelectionForEngineSwitch(): AudioTrack? {
-    val controllerTracks = playerController?.getAudioTracks().orEmpty()
-    return controllerTracks.firstOrNull { it.isSelected }
-        ?: controllerTracks.getOrNull(selectedAudioIndex)
-        ?: audioTracks.firstOrNull { it.index == selectedAudioIndex }
-        ?: audioTracks.firstOrNull { it.isSelected }
-}
-
-private fun PlayerScreenRuntime.captureCurrentSubtitleSelectionForEngineSwitch(): CapturedSubtitleSelection? {
-    selectedAddonSubtitle?.let { addon ->
-        return CapturedSubtitleSelection(
-            type = PersistedSubtitleSelectionType.ADDON,
-            language = addon.language,
-            name = addon.display,
-            addonId = addon.id,
-            addonUrl = addon.url,
-            addonName = addon.addonName,
-        )
-    }
-
-    // Subtitles were explicitly turned off: carry the off-state over as well.
-    if (isUserExplicitSubtitleSelection && selectedSubtitleIndex < 0) {
-        return CapturedSubtitleSelection(type = PersistedSubtitleSelectionType.DISABLED)
-    }
-
-    val controllerTracks = playerController?.getSubtitleTracks().orEmpty()
-    val selected = controllerTracks.firstOrNull { it.isSelected }
-        ?: controllerTracks.getOrNull(selectedSubtitleIndex)
-        ?: subtitleTracks.firstOrNull { it.index == selectedSubtitleIndex }
-        ?: subtitleTracks.firstOrNull { it.isSelected }
-    if (selected == null) return null
-    return CapturedSubtitleSelection(
-        type = PersistedSubtitleSelectionType.INTERNAL,
-        language = selected.language,
-        name = selected.label,
-        trackId = selected.id,
-        isForced = selected.isForced,
-    )
 }
 
 /**
@@ -120,35 +53,24 @@ internal fun PlayerScreenRuntime.applyPendingEngineSwitchTrackPreference() {
 
     var updated = pending
     if (!updated.audioApplied) {
-        if (!updated.hasAudioSelection) {
-            updated = updated.copy(audioApplied = true)
-        } else {
-            val track = findCarriedOverAudioTrack(audioTracks, updated.preference)
-            when {
-                track != null -> {
-                    controller.selectAudioTrack(track.index)
-                    selectedAudioIndex = track.index
-                    isUserExplicitAudioSelection = true
-                    preferredAudioSelectionApplied = true
-                    updated = updated.copy(audioApplied = true)
-                }
-                audioTracks.isNotEmpty() -> {
-                    // No matching track on the new engine: keep the default selection.
-                    updated = updated.copy(audioApplied = true)
-                }
-            }
+        val selection = if (updated.hasAudioSelection) {
+            audioCarryOver(updated.preference, audioTracks)
+        } else AudioCarryOver.Skipped
+        if (selection is AudioCarryOver.Selected) {
+            controller.selectAudioTrack(selection.track.index)
+            selectedAudioIndex = selection.track.index
+            isUserExplicitAudioSelection = true
+            preferredAudioSelectionApplied = true
         }
+        if (selection != AudioCarryOver.Pending) updated = updated.copy(audioApplied = true)
     }
     if (!updated.subtitleApplied) {
-        val outcome = if (!updated.hasSubtitleSelection) {
-            SubtitleCarryOverOutcome.Skipped
-        } else {
-            applyCarriedOverSubtitleSelection(controller, updated.preference)
-        }
-        when (outcome) {
-            SubtitleCarryOverOutcome.Applied -> updated = updated.copy(subtitleApplied = true)
-            SubtitleCarryOverOutcome.Skipped -> updated = updated.copy(subtitleApplied = true)
-            SubtitleCarryOverOutcome.Pending -> Unit
+        val selection = if (updated.hasSubtitleSelection) {
+            subtitleCarryOver(updated.preference, subtitleTracks, addonSubtitles, isLoadingAddonSubtitles)
+        } else SubtitleCarryOver.Skipped
+        if (selection != SubtitleCarryOver.Pending) {
+            applyCarriedOverSubtitleSelection(controller, selection)
+            updated = updated.copy(subtitleApplied = true)
         }
     }
 
@@ -164,110 +86,39 @@ internal fun PlayerScreenRuntime.applyPendingEngineSwitchTrackPreference() {
 
 private fun PlayerScreenRuntime.applyCarriedOverSubtitleSelection(
     controller: PlayerEngineController,
-    preference: PersistedPlayerTrackPreference,
-): SubtitleCarryOverOutcome {
-    return when (preference.subtitleType) {
-        PersistedSubtitleSelectionType.DISABLED -> {
+    selection: SubtitleCarryOver,
+) {
+    when (selection) {
+        SubtitleCarryOver.Disabled -> {
             controller.selectSubtitleTrack(-1)
             selectedSubtitleIndex = -1
             selectedAddonSubtitleId = null
             useCustomSubtitles = false
             preferredSubtitleSelectionApplied = true
             isUserExplicitSubtitleSelection = true
-            SubtitleCarryOverOutcome.Applied
         }
-        PersistedSubtitleSelectionType.ADDON -> {
-            val subtitle = findPersistedAddonSubtitle(addonSubtitles, preference)
-            when {
-                subtitle != null -> {
-                    selectedAddonSubtitleId = subtitle.selectionKey
-                    selectedSubtitleIndex = -1
-                    useCustomSubtitles = true
-                    preferredSubtitleSelectionApplied = true
-                    isUserExplicitSubtitleSelection = true
-                    controller.setSubtitleUri(subtitle.url)
-                    SubtitleCarryOverOutcome.Applied
-                }
-                isLoadingAddonSubtitles -> SubtitleCarryOverOutcome.Pending
-                else -> SubtitleCarryOverOutcome.Skipped
+        is SubtitleCarryOver.External -> {
+            val subtitle = selection.subtitle
+            selectedAddonSubtitleId = subtitle.selectionKey
+            selectedSubtitleIndex = -1
+            useCustomSubtitles = true
+            preferredSubtitleSelectionApplied = true
+            isUserExplicitSubtitleSelection = true
+            controller.setSubtitleUri(subtitle.url)
+        }
+        is SubtitleCarryOver.Embedded -> {
+            val track = selection.track
+            if (useCustomSubtitles) {
+                controller.clearExternalSubtitleAndSelect(track.index)
+            } else {
+                controller.selectSubtitleTrack(track.index)
             }
+            selectedSubtitleIndex = track.index
+            selectedAddonSubtitleId = null
+            useCustomSubtitles = false
+            preferredSubtitleSelectionApplied = true
+            isUserExplicitSubtitleSelection = true
         }
-        PersistedSubtitleSelectionType.INTERNAL -> {
-            val track = findCarriedOverSubtitleTrack(subtitleTracks, preference)
-            when {
-                track != null -> {
-                    if (useCustomSubtitles) {
-                        controller.clearExternalSubtitleAndSelect(track.index)
-                    } else {
-                        controller.selectSubtitleTrack(track.index)
-                    }
-                    selectedSubtitleIndex = track.index
-                    selectedAddonSubtitleId = null
-                    useCustomSubtitles = false
-                    preferredSubtitleSelectionApplied = true
-                    isUserExplicitSubtitleSelection = true
-                    SubtitleCarryOverOutcome.Applied
-                }
-                subtitleTracks.isNotEmpty() -> SubtitleCarryOverOutcome.Skipped
-                else -> SubtitleCarryOverOutcome.Pending
-            }
-        }
-        else -> SubtitleCarryOverOutcome.Skipped
+        SubtitleCarryOver.Pending, SubtitleCarryOver.Skipped -> Unit
     }
-}
-
-/**
- * Finds the audio track of the new engine that corresponds to the captured one. Track ids are
- * engine specific (libmpv numeric ids, ExoPlayer format ids), so the match is by label and
- * language, like the persisted preference restore.
- */
-private fun findCarriedOverAudioTrack(
-    tracks: List<AudioTrack>,
-    preference: PersistedPlayerTrackPreference,
-): AudioTrack? {
-    val targetName = preference.audioName?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
-    val targetLanguage = preference.audioLanguage?.trim()?.takeIf { it.isNotBlank() }
-
-    if (targetName != null) {
-        tracks.firstOrNull { track ->
-            track.label.trim().lowercase() == targetName &&
-                (targetLanguage == null || audioTrackMatchesLanguage(track, targetLanguage))
-        }?.let { return it }
-    }
-    if (targetName != null) {
-        tracks.firstOrNull { track -> track.label.trim().lowercase() == targetName }?.let { return it }
-    }
-    if (targetLanguage != null) {
-        findPersistedAudioTrackIndex(tracks, preference.copy(audioTrackId = null))
-            .takeIf { it >= 0 }
-            ?.let { index -> tracks.firstOrNull { it.index == index } }
-            ?.let { return it }
-        tracks.firstOrNull { track -> audioTrackMatchesLanguage(track, targetLanguage) }?.let { return it }
-    }
-    return null
-}
-
-/**
- * Finds the subtitle track of the new engine that corresponds to the captured one.
- */
-private fun findCarriedOverSubtitleTrack(
-    tracks: List<SubtitleTrack>,
-    preference: PersistedPlayerTrackPreference,
-): SubtitleTrack? {
-    // The track id is only meaningful within the engine that reported it.
-    val effectivePreference = preference.copy(subtitleTrackId = null)
-    findPersistedSubtitleTrackIndex(tracks, effectivePreference)
-        .takeIf { it >= 0 }
-        ?.let { index -> tracks.firstOrNull { it.index == index } }
-        ?.let { return it }
-    findPersistedSubtitleTrackIndex(tracks, effectivePreference.copy(subtitleIsForced = null))
-        .takeIf { it >= 0 }
-        ?.let { index -> tracks.firstOrNull { it.index == index } }
-        ?.let { return it }
-    // Last resort: the same label.
-    val targetName = preference.subtitleName?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
-    if (targetName != null) {
-        tracks.firstOrNull { track -> track.label.trim().lowercase() == targetName }?.let { return it }
-    }
-    return null
 }

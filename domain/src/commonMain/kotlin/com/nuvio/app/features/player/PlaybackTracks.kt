@@ -95,7 +95,7 @@ fun PersistedPlayerTrackPreference.withInternalSubtitle(track: SubtitleTrack?) =
     addonSubtitleAddonName = null,
 )
 
-fun PersistedPlayerTrackPreference.withAddonSubtitle(subtitle: AddonSubtitle, itemId: String) = copy(
+fun PersistedPlayerTrackPreference.withAddonSubtitle(subtitle: AddonSubtitle, itemId: String?) = copy(
     subtitleType = PersistedSubtitleSelectionType.ADDON,
     subtitleLanguage = subtitle.language,
     subtitleName = subtitle.display,
