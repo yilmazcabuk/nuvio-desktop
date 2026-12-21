@@ -26,7 +26,9 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 
-internal object PlayerPlaybackNetworking {
+internal object PlayerPlaybackNetworking : PlaybackUserAgentPolicy(
+    Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>()),
+) {
     internal const val DEFAULT_USER_AGENT =
         "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 " +
             "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
@@ -45,17 +47,9 @@ internal object PlayerPlaybackNetworking {
 
     private val playbackHostnameVerifier = HostnameVerifier { _, _ -> true }
 
-    internal const val FALLBACK_USER_AGENT = "NuvioPlayer/1.0"
-    internal val UA_REJECTION_CODES = setOf(428, 403)
-    private const val FALLBACK_UA_HOSTS_MAX = 64
+    internal const val FALLBACK_USER_AGENT = PlaybackUserAgentPolicy.FALLBACK
 
-    /**
-     * Hosts that rejected a browser (Mozilla) User-Agent with 428/403 and accepted
-     * [FALLBACK_USER_AGENT]. Kept in memory only (never persisted) so later range/segment
-     * requests and libmpv loads skip the failing browser-UA attempt. Bounded in size.
-     */
-    private val fallbackUaHosts: MutableSet<String> =
-        Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
+    override fun hostOf(url: String): String? = url.toHttpUrlOrNull()?.host?.lowercase(Locale.ROOT)
 
     private object FallbackUserAgentTag
 
@@ -149,7 +143,7 @@ internal object PlayerPlaybackNetworking {
         range: String? = null,
     ): HttpURLConnection {
         val mergedHeaders = withDefaultUserAgent(headers)
-        val initialHost = url.toHttpUrlOrNull()?.host?.lowercase(Locale.ROOT)
+        val initialHost = hostOf(url)
         val startedFromCache = initialHost != null &&
             initialHost in fallbackUaHosts &&
             isBrowserUserAgent(mergedHeaders.headerValue("User-Agent"))
@@ -209,30 +203,14 @@ internal object PlayerPlaybackNetworking {
         }
     }
 
-    internal fun isBrowserUserAgent(userAgent: String?): Boolean =
-        userAgent?.trim()?.startsWith("Mozilla/", ignoreCase = true) == true
-
     internal fun effectiveUserAgent(headers: Map<String, String>): String =
         headers.headerValue("User-Agent")?.trim()?.takeIf { it.isNotEmpty() } ?: DEFAULT_USER_AGENT
-
-    internal fun withFallbackUserAgent(headers: Map<String, String>): Map<String, String> {
-        val updated = LinkedHashMap<String, String>(headers.size + 1)
-        headers.forEach { (key, value) ->
-            if (!key.equals("User-Agent", ignoreCase = true)) {
-                updated[key] = value
-            }
-        }
-        updated["User-Agent"] = FALLBACK_USER_AGENT
-        return updated
-    }
 
     internal fun shouldRetryWithFallbackUserAgent(
         httpStatus: Int?,
         headers: Map<String, String>,
         alreadyRetried: Boolean,
-    ): Boolean = !alreadyRetried &&
-        httpStatus in UA_REJECTION_CODES &&
-        isBrowserUserAgent(effectiveUserAgent(headers))
+    ): Boolean = shouldRetry(httpStatus, effectiveUserAgent(headers), alreadyRetried)
 
     internal fun resolvePlaybackHeadersForUrl(
         url: String,
@@ -241,31 +219,6 @@ internal object PlayerPlaybackNetworking {
         if (!isFallbackUserAgentHost(url)) return headers
         if (!isBrowserUserAgent(effectiveUserAgent(headers))) return headers
         return withFallbackUserAgent(headers)
-    }
-
-    internal fun isFallbackUserAgentHost(url: String): Boolean {
-        val host = url.toHttpUrlOrNull()?.host?.lowercase(Locale.ROOT) ?: return false
-        return host in fallbackUaHosts
-    }
-
-    internal fun rememberFallbackUserAgentHost(url: String) {
-        val host = url.toHttpUrlOrNull()?.host?.lowercase(Locale.ROOT) ?: return
-        rememberFallbackUserAgentHostName(host)
-    }
-
-    internal fun forgetFallbackUserAgentHost(url: String) {
-        val host = url.toHttpUrlOrNull()?.host?.lowercase(Locale.ROOT) ?: return
-        fallbackUaHosts.remove(host)
-    }
-
-    private fun rememberFallbackUserAgentHostName(host: String) {
-        if (isLoopbackHost(host)) return
-        if (fallbackUaHosts.size >= FALLBACK_UA_HOSTS_MAX) fallbackUaHosts.clear()
-        fallbackUaHosts.add(host)
-    }
-
-    internal fun clearFallbackUserAgentHostsForTest() {
-        fallbackUaHosts.clear()
     }
 
     private fun withFallbackUserAgent(request: Request): Request =
@@ -315,11 +268,6 @@ internal object PlayerPlaybackNetworking {
                 key to value
             }
         }.toMap()
-
-    private fun isLoopbackHost(host: String): Boolean = when (host.lowercase(Locale.ROOT)) {
-        "127.0.0.1", "localhost", "::1", "[::1]" -> true
-        else -> false
-    }
 
     private fun withDefaultUserAgent(headers: Map<String, String>): Map<String, String> {
         val sanitized = sanitizeHeaders(headers)
