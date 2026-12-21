@@ -8,6 +8,4 @@ import org.jetbrains.compose.resources.getString
 val ManagedAddon.displayTitle: String
     get() = titleOrNull ?: runBlocking { getString(Res.string.generic_addon) }
 
-data class AddonsUiState(
-    val addons: List<ManagedAddon> = emptyList(),
-)
+typealias AddonsUiState = AddonCatalogState
