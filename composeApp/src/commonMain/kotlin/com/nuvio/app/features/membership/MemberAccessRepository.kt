@@ -9,12 +9,6 @@ import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -22,7 +16,6 @@ object MemberAccessRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val log = Logger.withTag("MemberAccessRepository")
     private val json = Json { ignoreUnknownKeys = true }
-    private val refreshGeneration = MutableStateFlow(0L)
     private val verification = VerifyMemberAccess(
         lock = object : MemberAccessLock {
             private val lock = SynchronizedObject()
@@ -38,32 +31,11 @@ object MemberAccessRepository {
     )
     val access = verification.access
     val verifiedAccess = verification.verifiedAccess
-    private val started = MutableStateFlow(false)
+    private val observation = ObserveMemberAccess(scope, AuthRepository.state, verification)
 
-    fun ensureStarted() {
-        if (!started.compareAndSet(false, true)) return
-        verification.restore()
-        scope.launch {
-            combine(AuthRepository.state, refreshGeneration) { _, _ -> Unit }
-                .collectLatest { verification.load() }
-        }
-        scope.launch {
-            while (true) {
-                delay(VerifyMemberAccess.VERIFICATION_INTERVAL_MS)
-                refreshIfStale()
-            }
-        }
-    }
-
-    fun refresh() {
-        ensureStarted()
-        refreshGeneration.update { it + 1L }
-    }
-
-    fun refreshIfStale() {
-        ensureStarted()
-        if (verification.isStale(AuthRepository.state.value)) refresh()
-    }
+    fun ensureStarted() = observation.ensureStarted()
+    fun refresh() = observation.refresh()
+    fun refreshIfStale() = observation.refreshIfStale()
 
     fun clearLocalState() {
         verification.clear { MemberAssetStorage.clearAccess() }
