@@ -1,5 +1,7 @@
 package com.nuvio.app.features.shuffle
 
+import com.nuvio.app.core.time.EpisodeReleaseCalendar
+import com.nuvio.app.core.time.EpisodeReleaseContext
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 
@@ -151,7 +153,8 @@ class RandomEpisodePickerTest {
         videos = episodes,
         watchedEpisodes = watched,
         episodeProgress = progress,
-        random = Random(42)
+        random = Random(42),
+        releaseContext = EpisodeReleaseContext("2025-01-01", 1_735_689_600_000L, EpisodeReleaseCalendar({ "2025-01-01" }, { null })),
     )
 
     private fun episode(number: Int) = MetaVideo(

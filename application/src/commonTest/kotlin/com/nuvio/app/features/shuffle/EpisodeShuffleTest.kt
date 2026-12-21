@@ -1,5 +1,7 @@
 package com.nuvio.app.features.shuffle
 
+import com.nuvio.app.core.time.EpisodeReleaseCalendar
+import com.nuvio.app.core.time.EpisodeReleaseContext
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 
@@ -10,7 +12,9 @@ import kotlin.test.assertNull
 import kotlin.test.Test
 
 class EpisodeShuffleTest {
-    private val shuffle = EpisodeShuffle()
+    private val shuffle = EpisodeShuffle(com.nuvio.app.core.sync.TransitionTestLock, kotlin.random.Random(42)) {
+        EpisodeReleaseContext("2025-01-01", 1_735_689_600_000L, EpisodeReleaseCalendar({ "2025-01-01" }, { null }))
+    }
     private val episodes = (1..8).map { episode(it) }
 
     @Test
@@ -31,8 +35,9 @@ class EpisodeShuffleTest {
         repeat(23) {
             val next = select(current = current)!!
             assertNotEquals(current, next.season to next.episode)
-            played.add(next.episode!!)
-            current = next.season!! to next.episode
+            val number = requireNotNull(next.episode)
+            played.add(number)
+            current = requireNotNull(next.season) to number
         }
         played.chunked(8).forEach { assertEquals((1..8).toSet(), it.toSet()) }
         assertNotEquals(current, select(current = current).let { it?.season to it?.episode })
@@ -102,8 +107,9 @@ class EpisodeShuffleTest {
                 select(surface = ShuffleSurface.DETAIL, visit = (visit * 4 + draw).toLong())
             }
             val next = select(current = current)!!
-            played.add(next.episode!!)
-            current = next.season!! to next.episode
+            val number = requireNotNull(next.episode)
+            played.add(number)
+            current = requireNotNull(next.season) to number
         }
         assertEquals((1..8).toSet(), played)
     }

@@ -13,21 +13,7 @@ internal fun watchedShuffleEpisodes(
     contentType: String,
     videos: List<MetaVideo>,
     watchedKeys: Set<String>,
-): Set<Pair<Int, Int>> = videos.mapNotNull { video ->
-    val season = video.season ?: return@mapNotNull null
-    val episode = video.episode ?: return@mapNotNull null
-    (season to episode).takeIf {
-        WatchingState.isEpisodeWatched(watchedKeys, contentType, contentId, video)
-    }
-}.toSet()
-
-internal fun shuffleEpisodeProgress(
-    contentId: String,
-    entries: Collection<WatchProgressEntry>,
-): Map<Pair<Int, Int>, WatchProgressEntry> = entries
-    .filter { it.parentMetaId == contentId && it.seasonNumber != null && it.episodeNumber != null }
-    .groupBy { it.seasonNumber!! to it.episodeNumber!! }
-    .mapValues { (_, progress) -> progress.maxBy { it.lastUpdatedEpochMs } }
+): Set<Pair<Int, Int>> = watchedShuffleEpisodes(contentId, contentType, videos, watchedKeys, WatchingState)
 
 internal fun MetaDetails.shufflePrimaryAction(
     profileId: Int,
@@ -38,11 +24,7 @@ internal fun MetaDetails.shufflePrimaryAction(
     shuffle: EpisodeShuffle = EpisodeShuffleRepository.shuffle,
     surface: ShuffleSurface = ShuffleSurface.DETAIL,
 ): SeriesPrimaryAction? {
-    val resume = entries.filter {
-        it.parentMetaId == id && it.seasonNumber != null && it.episodeNumber != null &&
-            it.videoId.isNotBlank() && !it.isEffectivelyCompleted &&
-            (it.lastPositionMs > 0 || it.progressFraction > 0)
-    }.maxByOrNull { it.lastUpdatedEpochMs }
+    val resume = resumableShuffleEpisode(entries)
     if (resume != null) return SeriesPrimaryAction(
         label = resume.resumeLabel(), videoId = resume.videoId,
         seasonNumber = resume.seasonNumber, episodeNumber = resume.episodeNumber,

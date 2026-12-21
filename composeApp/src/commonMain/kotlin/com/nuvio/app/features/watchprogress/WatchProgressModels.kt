@@ -92,112 +92,14 @@ data class ContinueWatchingPreferencesUiState(
     val clickAction: ContinueWatchingClickAction = ContinueWatchingClickAction.STREAM,
 )
 
-internal fun WatchProgressEntry.toContinueWatchingItem(): ContinueWatchingItem {
-    val normalizedEntry = normalizedCompletion()
-    val cloudPosterUrl = normalizedEntry.cloudLibraryPosterFallbackUrl().nonBlankOrNull()
-    val resolvedPoster = normalizedEntry.poster.nonBlankOrNull() ?: cloudPosterUrl
-    val resolvedBackground = normalizedEntry.background.nonBlankOrNull()
-    val resolvedEpisodeThumbnail = normalizedEntry.episodeThumbnail.nonBlankOrNull()
-    val explicitResumeProgressFraction = normalizedEntry.normalizedProgressPercent
-        ?.takeIf { durationMs <= 0L && it > 0f }
-        ?.let { explicitPercent -> (explicitPercent / 100f).coerceIn(0f, 1f) }
+internal fun WatchProgressEntry.toContinueWatchingItem(): ContinueWatchingItem =
+    continueWatchingItem({ id -> id?.let { cloudLibraryProviderPosterUrl(it) } }, ::buildContinueWatchingEpisodeSubtitle)
 
-    return ContinueWatchingItem(
-        parentMetaId = normalizedEntry.parentMetaId,
-        parentMetaType = normalizedEntry.parentMetaType,
-        videoId = normalizedEntry.videoId,
-        title = normalizedEntry.title,
-        subtitle = buildContinueWatchingEpisodeSubtitle(
-            seasonNumber = normalizedEntry.seasonNumber,
-            episodeNumber = normalizedEntry.episodeNumber,
-            episodeTitle = normalizedEntry.episodeTitle,
-        ),
-        imageUrl = resolvedEpisodeThumbnail ?: resolvedBackground ?: resolvedPoster,
-        logo = normalizedEntry.logo.nonBlankOrNull(),
-        poster = resolvedPoster,
-        background = resolvedBackground,
-        seasonNumber = normalizedEntry.seasonNumber,
-        episodeNumber = normalizedEntry.episodeNumber,
-        episodeTitle = normalizedEntry.episodeTitle.nonBlankOrNull(),
-        episodeThumbnail = resolvedEpisodeThumbnail,
-        pauseDescription = normalizedEntry.pauseDescription.nonBlankOrNull(),
-        released = null,
-        isNextUp = false,
-        nextUpSeedSeasonNumber = null,
-        nextUpSeedEpisodeNumber = null,
-        resumePositionMs = if (explicitResumeProgressFraction != null) 0L else normalizedEntry.lastPositionMs,
-        resumeProgressFraction = explicitResumeProgressFraction,
-        durationMs = normalizedEntry.durationMs,
-        progressFraction = normalizedEntry.progressFraction,
-        isReleaseAlert = false,
-        isNewSeasonRelease = false,
+internal fun WatchProgressEntry.toUpNextContinueWatchingItem(nextEpisode: MetaVideo): ContinueWatchingItem =
+    nextUpItem(
+        nextEpisode, parseReleaseDateToEpochMs(nextEpisode.released), WatchProgressClock.nowEpochMs(),
+        ::buildContinueWatchingEpisodeSubtitle,
     )
-}
-
-private fun WatchProgressEntry.cloudLibraryPosterFallbackUrl(): String? {
-    if (!contentType.equals(CloudLibraryContentType, ignoreCase = true) &&
-        !parentMetaType.equals(CloudLibraryContentType, ignoreCase = true)
-    ) {
-        return null
-    }
-    return cloudLibraryProviderPosterUrl(parentMetaId)
-        ?: cloudLibraryProviderPosterUrl(providerAddonId)
-}
-
-internal fun WatchProgressEntry.toUpNextContinueWatchingItem(
-    nextEpisode: MetaVideo,
-): ContinueWatchingItem {
-    val alertState = calculateReleaseAlertState(
-        seedLastUpdatedEpochMs = lastUpdatedEpochMs,
-        seedSeasonNumber = seasonNumber,
-        nextSeasonNumber = nextEpisode.season,
-        releasedIso = nextEpisode.released,
-    )
-    val resolvedPoster = poster.nonBlankOrNull()
-    val resolvedBackground = background.nonBlankOrNull()
-    val resolvedCurrentEpisodeThumbnail = episodeThumbnail.nonBlankOrNull()
-    val resolvedNextEpisodeThumbnail = nextEpisode.thumbnail.nonBlankOrNull()
-    return ContinueWatchingItem(
-        parentMetaId = parentMetaId,
-        parentMetaType = parentMetaType,
-        videoId = nextEpisode.id.takeIf { it.isNotBlank() } ?: buildPlaybackVideoId(
-            parentMetaId = parentMetaId,
-            seasonNumber = nextEpisode.season,
-            episodeNumber = nextEpisode.episode,
-            fallbackVideoId = nextEpisode.id,
-        ),
-        title = title,
-        subtitle = buildContinueWatchingEpisodeSubtitle(
-            seasonNumber = nextEpisode.season,
-            episodeNumber = nextEpisode.episode,
-            episodeTitle = nextEpisode.title,
-        ),
-        imageUrl = resolvedNextEpisodeThumbnail
-            ?: resolvedCurrentEpisodeThumbnail
-            ?: resolvedBackground
-            ?: resolvedPoster,
-        logo = logo.nonBlankOrNull(),
-        poster = resolvedPoster,
-        background = resolvedBackground,
-        seasonNumber = nextEpisode.season,
-        episodeNumber = nextEpisode.episode,
-        episodeTitle = nextEpisode.title.nonBlankOrNull(),
-        episodeThumbnail = resolvedNextEpisodeThumbnail,
-        pauseDescription = nextEpisode.overview.nonBlankOrNull(),
-        released = nextEpisode.released.nonBlankOrNull(),
-        isNextUp = true,
-        nextUpSeedSeasonNumber = seasonNumber,
-        nextUpSeedEpisodeNumber = episodeNumber,
-        resumePositionMs = 0L,
-        resumeProgressFraction = null,
-        durationMs = 0L,
-        progressFraction = 0f,
-        isReleaseAlert = alertState.isReleaseAlert,
-        isNewSeasonRelease = alertState.isNewSeasonRelease,
-    )
-}
-
-private fun String?.nonBlankOrNull(): String? = this?.takeIf { it.isNotBlank() }
 
 internal fun buildContinueWatchingEpisodeSubtitle(
     seasonNumber: Int?,

@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
+import com.nuvio.app.core.time.episodeReleaseContext
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioToastController
@@ -49,6 +50,7 @@ import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.streams.rememberPlaybackAvailability
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
+import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -76,7 +78,9 @@ internal fun EpisodeShuffleSheet(
     val picker by produceState<RandomEpisodePicker?>(null, meta, watchedKeys, progress) {
         val updated = withContext(Dispatchers.Default) {
             RandomEpisodePicker(meta.id, meta.videos,
-                watchedShuffleEpisodes(meta.id, meta.type, meta.videos, watchedKeys), progress)
+                watchedShuffleEpisodes(meta.id, meta.type, meta.videos, watchedKeys), progress,
+                Random.Default, episodeReleaseContext(com.nuvio.app.features.watchprogress.CurrentDateProvider.todayIsoDate()),
+            )
         }
         updated.inheritHistoryFrom(value)
         value = updated

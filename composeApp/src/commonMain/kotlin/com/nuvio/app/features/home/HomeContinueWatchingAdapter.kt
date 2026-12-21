@@ -1,85 +1,26 @@
 package com.nuvio.app.features.home
 
-import com.nuvio.app.features.cloud.CloudLibraryContentType
+import com.nuvio.app.core.time.episodeReleaseContext
 import com.nuvio.app.features.cloud.CloudLibraryUiState
-import com.nuvio.app.features.cloud.findPlaybackTargetForProgress
-import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
-import com.nuvio.app.features.details.MetaVideo
-import com.nuvio.app.features.details.SeriesPrimaryAction
-import com.nuvio.app.features.details.seriesPrimaryAction
 import com.nuvio.app.features.tracking.WatchProgressSource
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watched.WatchedRepository
-import com.nuvio.app.features.watched.episodePlaybackId
-import com.nuvio.app.features.watched.watchedItemKey
+import com.nuvio.app.features.watching.domain.isReleasedBy
 import com.nuvio.app.features.watchprogress.CachedInProgressItem
 import com.nuvio.app.features.watchprogress.CachedNextUpItem
 import com.nuvio.app.features.watchprogress.ContinueWatchingClickAction
 import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCache
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.features.watchprogress.ContinueWatchingSortMode
-import com.nuvio.app.core.time.episodeReleaseContext
-import com.nuvio.app.features.watching.adapters.toDomainProgressRecord
-import com.nuvio.app.features.watchprogress.isSeriesTypeForContinueWatching
-import com.nuvio.app.features.watchprogress.nextUpDismissKey
-import com.nuvio.app.features.watchprogress.parseReleaseDateToEpochMs
-import com.nuvio.app.features.watchprogress.resolvedProgressKey
-import com.nuvio.app.features.watchprogress.shouldTreatAsInProgressForContinueWatching
-import com.nuvio.app.features.watchprogress.shouldUseAsCompletedSeedForContinueWatching
 import com.nuvio.app.features.watchprogress.WatchProgressClock
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.buildContinueWatchingEpisodeSubtitle
+import com.nuvio.app.features.watchprogress.parseReleaseDateToEpochMs
+import com.nuvio.app.features.watchprogress.resolvedProgressKey
 import com.nuvio.app.features.watchprogress.toContinueWatchingItem
 import com.nuvio.app.features.watchprogress.toUpNextContinueWatchingItem
-import com.nuvio.app.features.watching.application.WatchingState
-import com.nuvio.app.features.watching.domain.isReleasedBy
-import kotlinx.coroutines.CancellationException
-
-internal fun filterEntriesForContinueWatchingWindow(
-    entries: List<WatchProgressEntry>,
-    cutoffEpochMs: Long?,
-): List<WatchProgressEntry> = cutoffEpochMs
-    ?.let { cutoff -> entries.filter { entry -> entry.lastUpdatedEpochMs >= cutoff } }
-    ?: entries
-
-internal fun buildHomeNextUpSeedCandidates(
-    progressEntries: List<WatchProgressEntry>,
-    watchedItems: List<WatchedItem>,
-    providerOwnsCompletedHistory: Boolean,
-    preferFurthestEpisode: Boolean,
-    nowEpochMs: Long,
-    shouldUseProgressSeed: (WatchProgressEntry, Long) -> Boolean = { entry, _ ->
-        entry.shouldUseAsCompletedSeedForContinueWatching()
-    },
-    isContentHidden: (String) -> Boolean = { false },
-): List<CompletedSeriesCandidate> {
-    val hiddenByContentId = HashMap<String, Boolean>()
-    val isHidden = { contentId: String -> hiddenByContentId.getOrPut(contentId) { isContentHidden(contentId) } }
-    val progressSeeds = progressEntries
-        .asSequence()
-        .filterNot { entry -> isHidden(entry.parentMetaId) }
-        .filter { entry ->
-            isHomeNextUpEpisode(entry.parentMetaType, entry.parentMetaId, entry.seasonNumber, entry.episodeNumber)
-        }
-        .filter { entry -> shouldUseProgressSeed(entry, nowEpochMs) }
-        .toList()
-    val watchedSeeds = if (providerOwnsCompletedHistory) {
-        emptyList()
-    } else {
-        watchedItems.filter { item ->
-            !isHidden(item.id) && isHomeNextUpEpisode(item.type, item.id, item.season, item.episode)
-        }
-    }
-
-    val completions = WatchingState.latestCompletedBySeries(
-        progressEntries = progressSeeds,
-        watchedItems = watchedSeeds,
-        preferFurthestEpisode = preferFurthestEpisode,
-    )
-    return homeNextUpCandidates(completions)
-}
 
 internal fun cachedNextUpHasAired(
     cached: CachedNextUpItem,
@@ -99,107 +40,19 @@ internal suspend fun resolveHomeNextUpCandidate(
     showUnairedNextUp: Boolean,
     dismissedNextUpKeys: Set<String>,
     providerOwnsCompletedHistory: Boolean,
-): NextUpResolution<Pair<Long, ContinueWatchingItem>> {
-    val contentId = completedEntry.content.id
-    val meta = try {
-        MetaDetailsRepository.fetch(
-            type = completedEntry.content.type,
-            id = contentId,
-        )
-    } catch (error: Throwable) {
-        if (error is CancellationException) throw error
-        null
-    }
-    if (meta == null) {
-        return NextUpResolution.Transient
-    }
-
-    val resolvedProgressEntries = WatchProgressRepository.prepareNextUpProgressEntries(
-        entries = watchProgressEntries,
-        contentId = contentId,
+): NextUpResolution<Pair<Long, ContinueWatchingItem>> =
+    resolveNextUpCandidate(
+        completedEntry, watchProgressEntries, watchedItems, cachedFallbackItem,
+        episodeReleaseContext(todayIsoDate), preferFurthestEpisode, showUnairedNextUp, dismissedNextUpKeys,
+        providerOwnsCompletedHistory,
+        fetch = { type, id -> MetaDetailsRepository.fetch(type = type, id = id) },
+        prepare = WatchProgressRepository::prepareNextUpProgressEntries,
+        reconcile = { meta, watched, completed ->
+            WatchedRepository.reconcileFullyWatchedSeriesState(meta, todayIsoDate, watched, completed)
+        },
+        nextUp = { seed, episode -> seed.toUpNextContinueWatchingItem(episode) },
+        parseRelease = ::parseReleaseDateToEpochMs,
     )
-    val resolvedWatchedItems = watchedItems
-    val resolvedWatchedKeys = resolvedWatchedItems.mapTo(linkedSetOf()) { item ->
-        watchedItemKey(item.type, item.id, item.season, item.episode)
-    }
-
-    if (!providerOwnsCompletedHistory) {
-        WatchedRepository.reconcileFullyWatchedSeriesState(
-            meta = meta,
-            todayIsoDate = todayIsoDate,
-            isEpisodeWatched = { episode ->
-                watchedItemKey(meta.type, meta.id, episode.season, episode.episode) in resolvedWatchedKeys
-            },
-            isEpisodeCompleted = { episode ->
-                val playbackId = meta.episodePlaybackId(episode)
-                resolvedProgressEntries.any { entry ->
-                    entry.videoId == playbackId && entry.isEffectivelyCompleted
-                }
-            },
-        )
-    }
-
-    val action = meta.seriesPrimaryAction(
-        content = completedEntry.content,
-        entries = resolvedProgressEntries,
-        watchedItems = resolvedWatchedItems,
-        todayIsoDate = todayIsoDate,
-        preferFurthestEpisode = preferFurthestEpisode,
-        showUnairedNextUp = showUnairedNextUp,
-    )
-    if (action == null) {
-        return NextUpResolution.None
-    }
-    if (action.resumePositionMs != null) {
-        return NextUpResolution.None
-    }
-
-    val nextEpisode = meta.videoForSeriesAction(action)
-    if (nextEpisode == null) {
-        return NextUpResolution.None
-    }
-    val metadataDecision = classifyHomeNextUpCandidateMetadata(
-        freshItem = completedEntry.toContinueWatchingSeed(meta)
-            .toUpNextContinueWatchingItem(nextEpisode),
-        cachedFallbackItem = cachedFallbackItem,
-        dismissedNextUpKeys = dismissedNextUpKeys,
-    )
-    val item = metadataDecision.item
-    if (metadataDecision.outcome == HomeNextUpCandidateMetadataOutcome.Dismissed) {
-        return NextUpResolution.None
-    }
-    if (metadataDecision.outcome == HomeNextUpCandidateMetadataOutcome.Transient) {
-        return NextUpResolution.Transient
-    }
-
-    val sortTimestamp = if (item.isReleaseAlert) {
-        com.nuvio.app.features.watchprogress.parseReleaseDateToEpochMs(item.released) ?: completedEntry.markedAtEpochMs
-    } else {
-        completedEntry.markedAtEpochMs
-    }
-    return NextUpResolution.Found(sortTimestamp to item)
-}
-
-private fun MetaDetails.videoForSeriesAction(action: SeriesPrimaryAction): MetaVideo? {
-    if (action.seasonNumber != null && action.episodeNumber != null) {
-        videos.firstOrNull { video ->
-            video.season == action.seasonNumber &&
-                video.episode == action.episodeNumber
-        }?.let { return it }
-    }
-    return videos.firstOrNull { video ->
-        com.nuvio.app.features.watchprogress.buildPlaybackVideoId(
-            parentMetaId = id,
-            seasonNumber = video.season,
-            episodeNumber = video.episode,
-            fallbackVideoId = video.id,
-        ) == action.videoId || video.id == action.videoId
-    }
-}
-
-internal fun activeHomeProgress(entries: List<WatchProgressEntry>) =
-    entries.filter { it.shouldTreatAsInProgressForContinueWatching() }
-        .map { it.toDomainProgressRecord() }
 
 internal fun buildHomeContinueWatchingItems(
     visibleEntries: List<WatchProgressEntry>,
@@ -210,45 +63,13 @@ internal fun buildHomeContinueWatchingItems(
     todayIsoDate: String = "",
     cloudLibraryUiState: CloudLibraryUiState? = null,
 ): List<ContinueWatchingItem> {
-    val suppressedSeriesIds = nextUpSuppressedSeriesIds
-        ?: visibleEntries
-            .asSequence()
-            .filter { entry -> entry.parentMetaType.isSeriesTypeForContinueWatching() }
-            .map { entry -> entry.parentMetaId }
-            .filter(String::isNotBlank)
-            .toSet()
-
-    val candidates = buildList {
-        addAll(
-            visibleEntries.map { entry ->
-                val liveItem = entry.toContinueWatchingItem()
-                HomeContinueWatchingCandidate(
-                    lastUpdatedEpochMs = entry.lastUpdatedEpochMs,
-                    item = liveItem
-                        .withFallbackMetadata(
-                            fallback = cachedInProgressByProgressKey[entry.resolvedProgressKey()],
-                            preserveFallbackPlaybackIdentity = true,
-                        )
-                        .withCloudLibraryMetadata(cloudLibraryUiState),
-                    isProgressEntry = true,
-                )
-            },
-        )
-        addAll(
-            nextUpItemsBySeries.values.mapNotNull { (lastUpdatedEpochMs, item) ->
-                if (item.parentMetaId in suppressedSeriesIds) return@mapNotNull null
-                HomeContinueWatchingCandidate(
-                    lastUpdatedEpochMs = lastUpdatedEpochMs,
-                    item = item,
-                    isProgressEntry = false,
-                )
-            },
-        )
-    }
     val context = episodeReleaseContext(todayIsoDate)
-    return orderContinueWatching(candidates, sortMode) { date ->
-        todayIsoDate.isBlank() || isReleasedBy(context, date)
-    }
+    return projectHomeContinueWatching(
+        visibleEntries, cachedInProgressByProgressKey, nextUpItemsBySeries, nextUpSuppressedSeriesIds, sortMode,
+        hasAired = { date -> todayIsoDate.isBlank() || isReleasedBy(context, date) },
+        project = { it.toContinueWatchingItem() },
+        cloudLibraryUiState = cloudLibraryUiState,
+    )
 }
 
 internal fun splitUpcomingItems(
@@ -354,24 +175,6 @@ internal fun buildHomeInProgressCacheSnapshot(
     }
 }
 
-internal fun CompletedSeriesCandidate.toContinueWatchingSeed(meta: com.nuvio.app.features.details.MetaDetails) =
-    WatchProgressEntry(
-        contentType = content.type,
-        parentMetaId = content.id,
-        parentMetaType = content.type,
-        videoId = "${content.id}:${seasonNumber}:${episodeNumber}",
-        title = meta.name,
-        logo = meta.logo,
-        poster = meta.poster,
-        background = meta.background,
-        seasonNumber = seasonNumber,
-        episodeNumber = episodeNumber,
-        lastPositionMs = 0L,
-        durationMs = 0L,
-        lastUpdatedEpochMs = markedAtEpochMs,
-        isCompleted = true,
-    )
-
 internal fun CachedNextUpItem.toContinueWatchingItem(
     releaseEpochMs: Long?,
     nowEpochMs: Long,
@@ -464,28 +267,3 @@ internal fun CachedInProgressItem.toContinueWatchingItem(): ContinueWatchingItem
 }
 
 private fun String?.nonBlankOrNull(): String? = this?.takeIf { it.isNotBlank() }
-
-private fun ContinueWatchingItem.withCloudLibraryMetadata(
-    cloudLibraryUiState: CloudLibraryUiState?,
-): ContinueWatchingItem {
-    if (!isCloudLibraryContinueWatchingItem() || cloudLibraryUiState == null) return this
-    val target = cloudLibraryUiState.findPlaybackTargetForProgress(
-        contentId = parentMetaId,
-        videoId = videoId,
-    ) ?: return this
-    val fileName = target.file.name.trim().takeIf { it.isNotBlank() }
-        ?: target.item.name.trim().takeIf { it.isNotBlank() }
-        ?: return this
-    return copy(
-        title = fileName,
-        pauseDescription = pauseDescription
-            ?: target.item.name.takeIf { itemName -> itemName.isNotBlank() && itemName != fileName },
-    )
-}
-
-private fun ContinueWatchingItem.isCloudLibraryContinueWatchingItem(): Boolean =
-    parentMetaType.equals(CloudLibraryContentType, ignoreCase = true)
-
-internal fun WatchProgressEntry.isCloudLibraryProgressEntry(): Boolean =
-    contentType.equals(CloudLibraryContentType, ignoreCase = true) ||
-        parentMetaType.equals(CloudLibraryContentType, ignoreCase = true)

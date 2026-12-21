@@ -9,7 +9,7 @@ import com.nuvio.app.features.watching.domain.WatchingReleasedEpisode
 import com.nuvio.app.features.watching.domain.WatchingWatchedRecord
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 
-internal fun MetaVideo.toDomainReleasedEpisode(): WatchingReleasedEpisode =
+fun MetaVideo.toDomainReleasedEpisode(): WatchingReleasedEpisode =
     WatchingReleasedEpisode(
         videoId = id,
         seasonNumber = season,
@@ -20,7 +20,7 @@ internal fun MetaVideo.toDomainReleasedEpisode(): WatchingReleasedEpisode =
         available = available,
     )
 
-internal fun WatchProgressEntry.toDomainProgressRecord(): WatchingProgressRecord =
+fun WatchProgressEntry.toDomainProgressRecord(): WatchingProgressRecord =
     WatchingProgressRecord(
         content = WatchingContentRef(type = parentMetaType, id = parentMetaId),
         videoId = videoId,
@@ -33,7 +33,7 @@ internal fun WatchProgressEntry.toDomainProgressRecord(): WatchingProgressRecord
         episodeThumbnail = episodeThumbnail,
     )
 
-internal fun WatchedItem.toDomainWatchedRecord(): WatchingWatchedRecord =
+fun WatchedItem.toDomainWatchedRecord(): WatchingWatchedRecord =
     WatchingWatchedRecord(
         content = WatchingContentRef(type = type, id = id),
         seasonNumber = season,
