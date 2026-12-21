@@ -16,8 +16,6 @@ import nuvio.composeapp.generated.resources.servers_playback_failed
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 
-internal fun Throwable.serverFailure(): ServerFailure = (this as? ServerException)?.failure ?: ServerFailure.FAILED
-
 internal suspend fun Throwable.serverMessage(): String? = (this as? ServerException)?.let { getString(it.failure.message()) }
 
 internal suspend fun Throwable.serverPlaybackMessage(): String = getString(

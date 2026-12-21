@@ -31,7 +31,7 @@ class ServerTitleLookupTest {
     private fun TestScope.matcher(
         cached: () -> MetaDetails? = { null },
         fetch: suspend (String, String) -> MetaDetails? = { _, _ -> null },
-    ) = ServerMatcher(
+    ) = ServerMatcher.create(
         cachedMeta = { _, _ -> cached() },
         fetchMeta = fetch,
         originalTitle = { _, _ -> null },
@@ -207,7 +207,7 @@ class ServerTitleLookupTest {
     fun passesTheCachedOriginalTitleToTheProvider() = runTest {
         val provider = FakeServerProvider().apply { titleLookup = { _, _ -> emptyList() } }
         val connection = installFakeServer(provider)
-        val matcher = ServerMatcher(
+        val matcher = ServerMatcher.create(
             originalTitle = { id, kind ->
                 assertEquals(28, id)
                 assertEquals(ServerMediaKind.MOVIE, kind)

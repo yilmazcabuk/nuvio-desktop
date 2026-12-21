@@ -84,7 +84,7 @@ internal fun PlexSignInSheet(
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val flow = remember(provider) {
-        PlexSignInFlow(provider, scope, onConnected = { connection ->
+        createPlexSignInFlow(provider, scope, onConnected = { connection ->
             scope.launch { dismissNuvioBottomSheet(sheetState) { onConnected(connection) } }
         })
     }

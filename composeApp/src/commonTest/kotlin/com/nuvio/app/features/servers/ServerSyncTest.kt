@@ -40,37 +40,19 @@ class ServerSyncTest {
     }
 
     @Test
-    fun firstMergeKeepsLocalIdsAndUnsyncedLocalServers() {
-        val merged = mergeSyncedServers(
-            local = listOf(synced("local-a", "s1", token = "old"), synced("local-c", "s3")),
-            remote = listOf(synced("remote-a", "s1", token = "new"), synced("remote-b", "s2")),
-            syncedKeys = null,
-        )
-
-        assertEquals(listOf("local-a", "remote-b", "local-c"), merged.map { it.id })
-        assertEquals("new", merged.first().token)
-    }
-
-    @Test
-    fun keepsLocalImportSettingWhenRemoteHasNone() {
-        val merged = mergeSyncedServers(
-            local = listOf(synced("local-a", "s1").copy(importWatchState = true)),
-            remote = listOf(synced("remote-a", "s1"), synced("remote-b", "s2").copy(importWatchState = false)),
-            syncedKeys = null,
-        )
-
-        assertEquals(listOf(true, false), merged.map { it.importWatchState })
-        assertFalse(merged.last().toConnection("c", "k").importWatchState)
-    }
-
-    @Test
-    fun laterMergesDropServersRemovedElsewhere() {
-        val local = listOf(synced("a", "s1"), synced("b", "s2"), synced("c", "s3"))
-        val syncedKeys = setOf(synced("a", "s1").key, synced("b", "s2").key)
-
-        val merged = mergeSyncedServers(local, remote = listOf(synced("a", "s1")), syncedKeys)
-
-        assertEquals(listOf("a", "c"), merged.map { it.id })
+    fun previouslyStoredConnectionsKeepProfilePreferences() {
+        val payload = """[{
+            "id":"a","providerId":"plex","name":"Box","address":"https://example.test",
+            "remoteServerId":"server","remoteUserId":"viewer","userName":"Viewer","credentialRef":"ref",
+            "libraries":[{"id":"9","name":"Archive","kind":"MOVIE","selected":false}],
+            "useCatalogMetadata":true
+        }]"""
+        val stored = kotlinx.serialization.json.Json.decodeFromString<List<StoredConnection>>(payload).single()
+        val restored = stored.restore()
+        assertTrue(restored.useCatalogMetadata)
+        assertFalse(restored.importWatchState)
+        assertFalse(restored.libraries.single().selected)
+        assertEquals(stored, StoredConnection.from(restored))
     }
 
     @Test

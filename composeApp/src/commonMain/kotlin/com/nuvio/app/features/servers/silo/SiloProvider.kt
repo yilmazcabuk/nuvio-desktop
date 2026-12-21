@@ -46,9 +46,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlin.random.Random
 import kotlin.time.Clock
 
-/** Why a Silo sign-in was refused, when the server said so. */
-internal enum class SiloSignInProblem { NOT_SILO, TEMPORARY_PASSWORD, PASSWORD_SIGN_IN_OFF, TOO_MANY_TRIES }
-
 /**
  * Silo through its own API (`/api/v2`). Sign-in is a code approved in a browser or the account's password, followed
  * by a Silo profile; the saved token holds the token pair and the profile.

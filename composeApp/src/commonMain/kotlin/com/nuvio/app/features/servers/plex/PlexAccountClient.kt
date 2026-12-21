@@ -7,12 +7,6 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import io.ktor.http.encodeURLParameter
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
@@ -25,7 +19,7 @@ internal class PlexAccountClient(
     private val accountBase: String = ACCOUNT_BASE,
     private val clientsBase: String = CLIENTS_BASE,
 ) {
-    private val probes = Semaphore(MAX_PROBES)
+    private val probe = ReachPlexServer()
 
     suspend fun startPin(strong: Boolean): PlexPin {
         val startedAt = now()
@@ -152,40 +146,8 @@ internal class PlexAccountClient(
         return PlexAccount(token, user.id, user.uuid, user.name)
     }
 
-    /**
-     * Tries every address of [server] at once and keeps the best one that answers as that server: the internet address
-     * first, since a phone takes it out of the house, then the home network, then Plex Relay. Unencrypted addresses are
-     * only used on the home network.
-     */
-    suspend fun reach(server: PlexServer, machineId: suspend (String) -> String?): PlexServer {
-        val candidates = server.addresses.filter { it.uri.startsWith("https://", ignoreCase = true) || it.local }
-        val answered = coroutineScope {
-            candidates.map { address ->
-                async {
-                    val answer = try {
-                        probes.withPermit { withTimeoutOrNull(REACH_TIMEOUT_MS) { machineId(address.uri) } }
-                    } catch (_: ServerException) {
-                        null
-                    }
-                    address.takeIf { answer == server.machineId }
-                }
-            }.awaitAll().filterNotNull()
-        }
-        val best = answered.minWithOrNull(compareBy({ rank(it) }, { !it.uri.startsWith("https://", ignoreCase = true) }))
-            ?: return server.reached(PlexReach.OFFLINE, null)
-        val reach = when {
-            best.relay -> PlexReach.RELAY
-            best.local -> PlexReach.LOCAL
-            else -> PlexReach.REMOTE
-        }
-        return server.reached(reach, best.uri)
-    }
-
-    private fun rank(address: PlexAddress): Int = when {
-        address.relay -> 2
-        address.local -> 1
-        else -> 0
-    }
+    suspend fun reach(server: PlexServer, machineId: suspend (String) -> String?): PlexServer =
+        probe.reach(server, machineId)
 
     private suspend fun <T> send(
         method: HttpMethod,
@@ -226,8 +188,6 @@ internal class PlexAccountClient(
         private const val USER_PATH = "/api/v2/user"
         private const val RESOURCES_PATH = "/api/v2/resources"
         private const val HOME_USERS_PATH = "/api/v2/home/users"
-        private const val REACH_TIMEOUT_MS = 8_000L
-        private const val MAX_PROBES = 5
         private const val MIN_PIN_SECONDS = 60L
         private val NO_HOME = setOf(400, 404)
         private val WRONG_PIN = setOf(403, 422)

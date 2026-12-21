@@ -2,13 +2,10 @@ package com.nuvio.app.features.settings
 
 import com.nuvio.app.features.servers.ServerConnection
 import com.nuvio.app.features.servers.ServerFailure
-import com.nuvio.app.features.servers.ServerRepository
-import com.nuvio.app.features.servers.ServerStorage
 import com.nuvio.app.features.servers.plex.PlexAccount
 import com.nuvio.app.features.servers.plex.PlexHomeUser
 import com.nuvio.app.features.servers.plex.PlexPin
 import com.nuvio.app.features.servers.plex.PlexPinStatus
-import com.nuvio.app.features.servers.plex.PlexProvider
 import com.nuvio.app.features.servers.plex.PlexReach
 import com.nuvio.app.features.servers.plex.PlexServer
 import com.nuvio.app.features.servers.serverFailure
@@ -24,18 +21,34 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import kotlin.time.Clock
 
-internal enum class PlexSignInStep { CODE, SERVERS, USERS, PIN, SIGNING_IN, FAILED }
+interface PlexPinStore {
+    fun load(): PlexPin?
+    fun save(pin: PlexPin)
+    fun clear()
+}
+
+class PlexAuthorization(
+    val startPin: suspend (Boolean) -> PlexPin,
+    val authPage: (PlexPin) -> String,
+    val checkPin: suspend (PlexPin) -> PlexPinStatus,
+    val account: suspend (String) -> PlexAccount,
+    val homeUsers: suspend (PlexAccount) -> List<PlexHomeUser>,
+    val servers: suspend (String) -> List<PlexServer>,
+    val reach: suspend (PlexServer) -> PlexServer,
+    val switchUser: suspend (PlexAccount, PlexHomeUser, String?) -> PlexAccount?,
+    val serverFor: suspend (PlexAccount, PlexAccount, PlexServer) -> PlexServer,
+    val connect: suspend (PlexServer, PlexAccount) -> ServerConnection,
+)
+
+enum class PlexSignInStep { CODE, SERVERS, USERS, PIN, SIGNING_IN, FAILED }
 
 /** BROWSER: approve on plex.tv in this phone's browser. LINK: type a short code at plex.tv/link on another device. */
-internal enum class PlexCodeMode { BROWSER, LINK }
+enum class PlexCodeMode { BROWSER, LINK }
 
-internal enum class PlexCodePhase { STARTING, WAITING, EXPIRED }
+enum class PlexCodePhase { STARTING, WAITING, EXPIRED }
 
-internal data class PlexSignInState(
+data class PlexSignInState(
     val step: PlexSignInStep = PlexSignInStep.CODE,
     val mode: PlexCodeMode = PlexCodeMode.BROWSER,
     val codePhase: PlexCodePhase = PlexCodePhase.STARTING,
@@ -56,12 +69,12 @@ internal data class PlexSignInState(
  * Signs in to Plex: approval on plex.tv (in this phone's browser, or with a code on another device), then one of the
  * account's servers, then a Plex Home user when there are several.
  */
-internal class PlexSignInFlow(
-    private val provider: PlexProvider,
+class PlexSignInFlow(
+    private val provider: PlexAuthorization,
     private val scope: CoroutineScope,
     private val onConnected: (ServerConnection) -> Unit,
-    private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() },
-    private val pending: PendingPlexPin = PendingPlexPin(),
+    private val clock: () -> Long,
+    private val pending: PlexPinStore,
 ) {
     private val mutableState = MutableStateFlow(PlexSignInState())
     val state: StateFlow<PlexSignInState> = mutableState.asStateFlow()
@@ -82,7 +95,7 @@ internal class PlexSignInFlow(
             mode = PlexCodeMode.BROWSER,
             codePhase = PlexCodePhase.WAITING,
             pin = saved,
-            authPage = provider.account.authPage(saved),
+            authPage = provider.authPage(saved),
         )
         job = scope.launch { runCode(PlexCodeMode.BROWSER, first = saved) }
     }
@@ -101,7 +114,7 @@ internal class PlexSignInFlow(
         var next = first
         while (clock() - startedAt < CODE_RENEW_FOR_MS) {
             val pin = next ?: try {
-                provider.account.startPin(strong = mode == PlexCodeMode.BROWSER)
+                provider.startPin(mode == PlexCodeMode.BROWSER)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -113,7 +126,7 @@ internal class PlexSignInFlow(
             mutableState.update {
                 it.copy(
                     pin = pin,
-                    authPage = provider.account.authPage(pin).takeIf { mode == PlexCodeMode.BROWSER },
+                    authPage = provider.authPage(pin).takeIf { mode == PlexCodeMode.BROWSER },
                     codePhase = PlexCodePhase.WAITING,
                     error = null,
                 )
@@ -138,7 +151,7 @@ internal class PlexSignInFlow(
         while (clock() < pin.expiresAtMs) {
             delay(waitMs)
             val status = try {
-                provider.account.checkPin(pin).also { waitMs = POLL_MS }
+                provider.checkPin(pin).also { waitMs = POLL_MS }
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -157,12 +170,12 @@ internal class PlexSignInFlow(
     private suspend fun linked(token: String) {
         mutableState.update { it.copy(step = PlexSignInStep.SERVERS, serversLoading = true) }
         val reached = try {
-            val signedIn = provider.account.account(token)
+            val signedIn = provider.account(token)
             owner = signedIn
             mutableState.update { it.copy(accountName = signedIn.name) }
             coroutineScope {
-                val users = async { provider.account.homeUsers(signedIn) }
-                val servers = provider.account.servers(token)
+                val users = async { provider.homeUsers(signedIn) }
+                val servers = provider.servers(token)
                 mutableState.update { it.copy(servers = servers) }
                 val reached = servers.map { server -> async { provider.reach(server) } }.awaitAll()
                 mutableState.update { it.copy(users = users.await()) }
@@ -228,14 +241,14 @@ internal class PlexSignInFlow(
         mutableState.update { it.copy(busy = true, pinWrong = false, error = null) }
         job = scope.launch {
             val connection = try {
-                val switched = if (user == null) owner else provider.account.switchUser(owner, user, pin)
+                val switched = if (user == null) owner else provider.switchUser(owner, user, pin)
                 if (switched == null) {
                     mutableState.update { it.copy(busy = false, pinWrong = true) }
                     return@launch
                 }
                 mutableState.update { it.copy(step = PlexSignInStep.SIGNING_IN) }
                 val serverForUser = provider.serverFor(switched, owner, server)
-                ServerRepository.connect(provider) { provider.signIn(serverForUser, switched) }
+                provider.connect(serverForUser, switched)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -263,31 +276,5 @@ internal class PlexSignInFlow(
         const val POLL_MS = 2_000L
         const val POLL_BACKOFF_MAX_MS = 15_000L
         const val CODE_RENEW_FOR_MS = 10 * 60_000L
-    }
-}
-
-/** The browser sign-in still waiting for approval, kept so it survives the app being closed while the browser is open. */
-internal open class PendingPlexPin {
-    open fun load(): PlexPin? = runCatching {
-        ServerStorage.read(KEY)?.let { json.decodeFromString(Saved.serializer(), it) }
-            ?.let { PlexPin(it.id, it.code, it.expiresAtMs, strong = true) }
-    }.getOrNull()
-
-    open fun save(pin: PlexPin) {
-        runCatching {
-            ServerStorage.write(KEY, json.encodeToString(Saved.serializer(), Saved(pin.id, pin.code, pin.expiresAtMs)))
-        }
-    }
-
-    open fun clear() {
-        runCatching { ServerStorage.write(KEY, null) }
-    }
-
-    @Serializable
-    private class Saved(val id: Long, val code: String, val expiresAtMs: Long)
-
-    private companion object {
-        const val KEY = "plex.pending_sign_in"
-        val json = Json { ignoreUnknownKeys = true }
     }
 }

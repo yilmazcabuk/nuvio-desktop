@@ -38,7 +38,7 @@ data class ServersUiState(
 internal fun profileScopedDeviceId(clientId: String, profileId: Int): String =
     if (profileId == 1) clientId else "$clientId-p$profileId"
 
-object ServerRepository {
+object ServerRepository : ServerAccess {
     private val log = Logger.withTag("ServerRepository")
     private val json = Json { ignoreUnknownKeys = true }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -98,7 +98,7 @@ object ServerRepository {
         return _uiState.value.enabledConnections
     }
 
-    fun provider(connection: ServerConnection): ServerProvider? = ServerProviders.forId(connection.providerId)
+    override fun provider(connection: ServerConnection): ServerProvider? = ServerProviders.forId(connection.providerId)
 
     fun sourceLabel(connection: ServerConnection): String =
         "${provider(connection)?.displayName ?: connection.providerId} · ${connection.name}"
@@ -113,7 +113,7 @@ object ServerRepository {
         return ServerSession(connection, token)
     }
 
-    suspend fun <T> call(
+    override suspend fun <T> call(
         connectionId: String,
         block: suspend (ServerProvider, ServerSession) -> T,
     ): T {
@@ -200,34 +200,12 @@ object ServerRepository {
         ensureLoaded()
         val startedGeneration = generation
         val profileId = loadedProfileId ?: ProfileRepository.activeProfileId
-        val signIn = signIn()
-        val existing = _uiState.value.connections.firstOrNull {
-            it.providerId == provider.id &&
-                it.remoteServerId == signIn.serverId &&
-                it.remoteUserId == signIn.userId
-        }
-        val draft = ServerConnection(
-            id = existing?.id ?: newId("c"),
-            providerId = provider.id,
-            name = signIn.serverName,
-            address = signIn.address,
-            remoteServerId = signIn.serverId,
-            remoteUserId = signIn.userId,
-            userName = signIn.userName,
-            credentialRef = newId("k"),
-            libraries = existing?.libraries.orEmpty(),
-            enabled = true,
-            useCatalogMetadata = existing?.useCatalogMetadata ?: false,
-            importWatchState = existing?.importWatchState ?: false,
+        return connectToServer(
+            provider, signIn(), _uiState.value.connections, ::newId,
+            isCurrent = { startedGeneration == generation && profileId == loadedProfileId },
+            store = ::store,
+            deleteCredential = ::deleteCredential,
         )
-        val libraries = provider.libraries(ServerSession(draft, signIn.token))
-        if (startedGeneration != generation || profileId != loadedProfileId) {
-            throw CancellationException("Server scope changed")
-        }
-        val connection = draft.copy(libraries = mergeLibraries(existing?.libraries.orEmpty(), libraries))
-        store(connection, signIn.token)
-        existing?.let { deleteCredential(it.credentialRef) }
-        return connection
     }
 
     internal fun store(connection: ServerConnection, token: String) {
@@ -304,35 +282,14 @@ object ServerRepository {
     fun applySync(snapshot: ServerSyncSnapshot, servers: List<SyncedServer>, keys: Set<String>): Boolean {
         if (loadedProfileId != snapshot.profileId || localVersion != snapshot.version) return false
         val current = _uiState.value.connections
-        val currentByKey = current.associateBy { serverKey(it.providerId, it.remoteServerId, it.remoteUserId) }
-        val usedIds = mutableSetOf<String>()
-        var changed = false
-        val merged = servers.map { server ->
-            val local = currentByKey[server.key]
-            val credentialRef = local?.credentialRef ?: newId("k")
-            val id = local?.id ?: server.id.takeUnless { id -> current.any { it.id == id } || id in usedIds } ?: newId("c")
-            usedIds += id
-            val localToken = local?.let { token(credentialRef) }
-            val chosen = localToken?.takeIf { provider(local)?.keepsLocalToken(it, server.token) == true } ?: server.token
-            if (token(credentialRef) != chosen) {
-                writeCredential(credentialRef, chosen)
-                local?.let { setFailure(it.id, null) }
-                changed = true
-            }
-            server.toConnection(id, credentialRef)
-        }
-        val offered = snapshot.servers.mapTo(mutableSetOf()) { it.key }
-        val deviceOnly = current.filter {
-            it.id !in usedIds && serverKey(it.providerId, it.remoteServerId, it.remoteUserId) !in offered
-        }
-        usedIds += deviceOnly.map { it.id }
-        val connections = merged + deviceOnly
-        current.filter { it.id !in usedIds }.forEach { removed ->
-            deleteCredential(removed.credentialRef)
-            setFailure(removed.id, null)
-        }
+        val result = reconcileServerConnections(
+            current, servers, snapshot, ::newId, ::token, ::provider, ::writeCredential, ::deleteCredential,
+            clearFailure = { setFailure(it, null) },
+        )
         syncState = ServerSyncState(pendingPush = false, syncedKeys = keys.toList())
-        if (changed || connections != current) saveConnections(connections, invalidate = true, local = false)
+        if (result.credentialsChanged || result.connections != current) {
+            saveConnections(result.connections, invalidate = true, local = false)
+        }
         persistSyncState()
         return true
     }
@@ -374,7 +331,7 @@ object ServerRepository {
         runCatching {
             ServerStorage.write(
                 connectionsKey(profileId),
-                json.encodeToString(ListSerializer(ServerConnection.serializer()), connections),
+                json.encodeToString(ListSerializer(StoredConnection.serializer()), connections.map(StoredConnection::from)),
             )
         }.onFailure { log.w(it) { "Unable to save server connections" } }
         if (invalidate) {
@@ -411,7 +368,7 @@ object ServerRepository {
     private fun readConnections(profileId: Int): List<ServerConnection> =
         runCatching {
             ServerStorage.read(connectionsKey(profileId))
-                ?.let { json.decodeFromString(ListSerializer(ServerConnection.serializer()), it) }
+                ?.let { json.decodeFromString(ListSerializer(StoredConnection.serializer()), it).map(StoredConnection::restore) }
         }.getOrNull().orEmpty()
 
     private fun readCredential(ref: String): String? =
@@ -425,11 +382,6 @@ object ServerRepository {
     private fun deleteCredential(ref: String) {
         synchronized(lock) { tokens.remove(ref) }
         runCatching { ServerStorage.write(credentialKey(ref), null) }
-    }
-
-    private fun mergeLibraries(previous: List<ServerLibrary>, current: List<ServerLibrary>): List<ServerLibrary> {
-        val selection = previous.associate { it.id to it.selected }
-        return current.map { library -> library.copy(selected = selection[library.id] ?: true) }
     }
 
     private const val MAX_ACCOUNT_TOKEN_LENGTH = 1024

@@ -89,7 +89,7 @@ internal fun SiloSignInSheet(
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val flow = remember(provider) {
-        SiloSignInFlow(provider, scope, onConnected = { connection ->
+        createSiloSignInFlow(provider, scope, onConnected = { connection ->
             scope.launch { dismissNuvioBottomSheet(sheetState) { onConnected(connection) } }
         })
     }

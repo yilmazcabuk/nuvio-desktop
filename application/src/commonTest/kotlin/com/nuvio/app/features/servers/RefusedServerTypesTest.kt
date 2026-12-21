@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 
 class RefusedServerTypesTest {
     private var clock = 1_000L
-    private val refused = RefusedServerTypes(now = { clock })
+    private val refused = RefusedServerTypes(com.nuvio.app.core.sync.TransitionTestLock, now = { clock })
 
     private fun server(provider: String, id: String) = SyncedServer(
         id = id,
