@@ -1,0 +1,17 @@
+package com.nuvio.app.features.audiosync
+
+import kotlin.math.abs
+import kotlin.math.round
+
+fun Double.toFixed(digits: Int): String {
+    if (isNaN() || isInfinite()) return toString()
+    var scale = 1L
+    repeat(digits) { scale *= 10L }
+    val scaled = round(this * scale).toLong()
+    val magnitude = abs(scaled)
+    val whole = magnitude / scale
+    val sign = if (scaled < 0) "-" else ""
+    if (digits <= 0) return "$sign$whole"
+    val fraction = (magnitude % scale).toString().padStart(digits, '0')
+    return "$sign$whole.$fraction"
+}

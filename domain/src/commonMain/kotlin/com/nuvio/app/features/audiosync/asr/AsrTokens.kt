@@ -1,6 +1,6 @@
 package com.nuvio.app.features.audiosync.asr
 
-internal object AsrTokens {
+object AsrTokens {
     fun merge(tokens: List<String>, timestamps: List<Double>): List<Pair<Double, String>> {
         val words = ArrayList<Pair<Double, String>>()
         val current = StringBuilder()

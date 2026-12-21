@@ -1,7 +1,7 @@
 package com.nuvio.app.features.audiosync
 
 /** Progress worth showing to the user. */
-internal sealed interface AudioSyncStatus {
+sealed interface AudioSyncStatus {
     data object Failed : AudioSyncStatus
 
     /** A subtitle was picked and the audio is being analysed. */

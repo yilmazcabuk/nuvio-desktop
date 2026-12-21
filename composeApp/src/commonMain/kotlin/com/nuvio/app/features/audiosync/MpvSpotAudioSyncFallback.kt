@@ -8,7 +8,6 @@ import com.nuvio.app.features.autosync.AutoSyncSubtitleTextRetimer
 import com.nuvio.app.features.autosync.AutoSyncSyncedSubtitle
 import com.nuvio.app.features.autosync.AutomaticSubtitleSync
 import com.nuvio.app.features.autosync.LIBMPV_AUTOSYNC_FILE_PREFIX
-import com.nuvio.app.features.autosync.SubtitleTimeMapping
 import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -37,18 +36,6 @@ internal interface MpvSpotAudioSyncHost {
     suspend fun writeSubtitleFile(fileName: String, stalePrefix: String, content: String): String?
 }
 
-internal class SyncModelTimeMapping(private val model: SubtitleSyncModel) : SubtitleTimeMapping {
-    override fun mapStartMs(originalMs: Long): Long =
-        model.mediaTimeUs(originalMs * 1_000L)?.let { (it / 1_000L).coerceAtLeast(0L) } ?: CUT_LINE_MS
-
-    override fun mapEndMs(originalMs: Long): Long =
-        model.mediaTimeUs(originalMs * 1_000L)?.let { (it / 1_000L).coerceAtLeast(0L) } ?: (CUT_LINE_MS + 1L)
-
-    private companion object {
-        const val CUT_LINE_MS = 0L
-    }
-}
-
 internal class MpvSpotAudioSyncFallback(
     private val scope: CoroutineScope,
     private val host: MpvSpotAudioSyncHost,
@@ -65,6 +52,7 @@ internal class MpvSpotAudioSyncFallback(
         var replacedSource: String = url,
     ) {
         var shownPath: String? = null
+        val monitor = MonitorAudioSync()
     }
 
     private val engine = SpotAudioSyncEngine(
@@ -94,17 +82,12 @@ internal class MpvSpotAudioSyncFallback(
     private var appliedListener: ((subtitleUrl: String, delayMs: Int) -> Unit)? = null
 
     private var armed = false
-    private var appliedModel: SubtitleSyncModel? = null
     private var ticker: Job? = null
     private var takeOverJob: Job? = null
     @Volatile
     private var switchJob: Job? = null
     private var settingsJob: Job? = null
-    private var pendingStatus: AudioSyncStatus? = null
     private var statusRun: AutoSyncSyncedSubtitle.Status? = null
-    private var unmatchedPlayedMs = 0L
-    private var unmatchedReported = false
-    private var lockConfirmed = false
 
     init {
         engine.enabled = AudioSyncSettings.fallbackEnabled.value
@@ -191,9 +174,6 @@ internal class MpvSpotAudioSyncFallback(
                 scope.launch { showOriginal(previous) }
             }
         }
-        appliedModel = null
-        pendingStatus = null
-        lockConfirmed = false
         engine.stopSession()
     }
 
@@ -237,10 +217,6 @@ internal class MpvSpotAudioSyncFallback(
             return disarm()
         }
         target = Target(url, body)
-        appliedModel = null
-        unmatchedPlayedMs = 0L
-        unmatchedReported = false
-        lockConfirmed = false
         startTicker()
         log("AutoSync kept the original timing of $url; syncing it to sampled audio")
         engine.startSession(url, dialogue)
@@ -259,48 +235,26 @@ internal class MpvSpotAudioSyncFallback(
                 val positionMs = host.positionMs().coerceAtLeast(0L)
                 val durationMs = host.durationMs().coerceAtLeast(0L)
                 engine.onPlaybackPosition(positionMs, durationMs)
-                val model = engine.currentModel()
-                if (current != null && model !== appliedModel) {
-                    appliedModel = model
-                    apply(current, model)
-                }
-                val status = pendingStatus
-                pendingStatus = null
-                if (current != null && target === current && status != null) {
-                    when (status) {
-                        is AudioSyncStatus.Synced, is AudioSyncStatus.Adjusted -> {
-                            if (appliedModel != null && appliedModel === engine.currentModel()) {
-                                lockConfirmed = true
-                                AutoSyncSyncedSubtitle.mark(current.url)
-                            } else if (engine.currentModel() != null) {
-                                pendingStatus = status
+                if (current != null) {
+                    current.monitor.poll(
+                        currentModel = engine::currentModel,
+                        apply = { apply(current, it) },
+                        isCurrent = { target === current },
+                        isConfirmed = { engine.isModelConfirmed },
+                        isPlaying = host::isPlaying,
+                    ) { event ->
+                        when (event) {
+                            AudioSyncEvent.Confirmed -> AutoSyncSyncedSubtitle.mark(current.url)
+                            AudioSyncEvent.Withdrawn -> statusRun = AutoSyncSyncedSubtitle.start(current.url)
+                            AudioSyncEvent.Failed -> AutoSyncSyncedSubtitle.mark(current.url, AutoSyncState.FAILED)
+                            is AudioSyncEvent.Unmatched -> {
+                                log("no audio match after ${event.playedMs / 1_000}s of playback; still searching")
+                                AutoSyncSyncedSubtitle.fail(statusRun)
                             }
                         }
-                        AudioSyncStatus.Withdrawn -> {
-                            if (engine.currentModel() == null && lockConfirmed) {
-                                lockConfirmed = false
-                                statusRun = AutoSyncSyncedSubtitle.start(current.url)
-                                unmatchedPlayedMs = 0L
-                                unmatchedReported = false
-                            }
-                        }
-                        AudioSyncStatus.Failed -> {
-                            if (engine.currentModel() == null) {
-                                AutoSyncSyncedSubtitle.mark(current.url, AutoSyncState.FAILED)
-                            }
-                        }
-                        else -> Unit
                     }
                 }
-                if (current != null && target === current && !unmatchedReported && !engine.isModelConfirmed) {
-                    if (host.isPlaying()) unmatchedPlayedMs += TICK_MS
-                    if (unmatchedPlayedMs >= UNMATCHED_REPORT_MS) {
-                        unmatchedReported = true
-                        log("no audio match after ${unmatchedPlayedMs / 1_000}s of playback; still searching")
-                        AutoSyncSyncedSubtitle.fail(statusRun)
-                    }
-                }
-                delay(TICK_MS)
+                delay(MonitorAudioSync.TICK_MS)
             }
         }
     }
@@ -363,10 +317,6 @@ internal class MpvSpotAudioSyncFallback(
             statusRun = AutoSyncSyncedSubtitle.start(url)
             activeUrl = url
             target = Target(url, body, replacedSource = current.shownPath ?: current.url)
-            appliedModel = null
-            unmatchedPlayedMs = 0L
-            unmatchedReported = false
-            lockConfirmed = false
             host.setSubtitleDelayMs(0)
             appliedListener?.invoke(url, 0)
             engine.startSession(url, dialogue)
@@ -387,17 +337,9 @@ internal class MpvSpotAudioSyncFallback(
     }
 
     private fun onStatus(status: AudioSyncStatus) {
-        if (status !is AudioSyncStatus.Synced && status !is AudioSyncStatus.Adjusted &&
-            status != AudioSyncStatus.Withdrawn && status != AudioSyncStatus.Failed
-        ) return
         val current = target ?: return
         scope.launch {
-            if (target === current) pendingStatus = status
+            if (target === current) current.monitor.report(status)
         }
-    }
-
-    private companion object {
-        const val TICK_MS = 250L
-        const val UNMATCHED_REPORT_MS = 5 * 60_000L
     }
 }
