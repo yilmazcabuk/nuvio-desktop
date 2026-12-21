@@ -34,31 +34,20 @@ import com.nuvio.app.controller.ControllerScreenType
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.auth.DeviceSessionRegistration
-import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
-import com.nuvio.app.core.sync.ProfileSettingsSync
-import com.nuvio.app.core.sync.SyncManager
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.NativeProfileSwitcherController
 import com.nuvio.app.core.ui.NativeTabBridge
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.nuvio
-import com.nuvio.app.features.addons.AddonRepository
-import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.auth.AuthScreen
-import com.nuvio.app.features.collection.CollectionRepository
-import com.nuvio.app.features.collection.CollectionSyncService
-import com.nuvio.app.features.downloads.DownloadsRepository
-import com.nuvio.app.features.home.HomeCatalogSettingsRepository
-import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.membership.MemberAccessRepository
-import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsRepository
-import com.nuvio.app.features.p2p.P2pSettingsRepository
-import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.profiles.AvatarRepository
-import com.nuvio.app.features.profiles.RememberedStartup
-import com.nuvio.app.features.profiles.rememberedStartup
+import com.nuvio.app.features.profiles.ProfileAccess
+import com.nuvio.app.features.profiles.ProfileStartup
+import com.nuvio.app.features.profiles.StartupProfile
+import com.nuvio.app.features.profiles.profileStartup
 import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfileEditScreen
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -67,39 +56,9 @@ import com.nuvio.app.features.profiles.profileAvatarImageUrl
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.features.settings.rememberPreloadedWordmark
 import com.nuvio.app.features.settings.wordmarkResource
-import com.nuvio.app.features.trakt.TraktAuthRepository
-import com.nuvio.app.features.trakt.TraktSettingsRepository
-import com.nuvio.app.features.watched.WatchedRepository
-import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
-import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCache
-import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.navigation.AppRoute
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-
-internal suspend fun warmProfileBoundRepositories() {
-    withContext(Dispatchers.Default) {
-        AddonRepository.initialize()
-        CollectionRepository.initialize()
-        val enabledAddons = AddonRepository.uiState.value.addons.enabledAddons()
-        ContinueWatchingPreferencesRepository.ensureLoaded()
-        DownloadsRepository.ensureLoaded()
-        EpisodeReleaseNotificationsRepository.ensureLoaded()
-        HomeCatalogSettingsRepository.syncCatalogs(enabledAddons)
-        LibraryRepository.ensureLoaded()
-        P2pSettingsRepository.ensureLoaded()
-        PlayerSettingsRepository.ensureLoaded()
-        TraktAuthRepository.ensureLoaded()
-        TraktSettingsRepository.ensureLoaded()
-        WatchedRepository.ensureLoaded()
-        WatchProgressRepository.ensureLoaded()
-        ContinueWatchingEnrichmentCache.warm(ProfileRepository.activeProfileId)
-        CollectionSyncService.startObserving()
-        ProfileSettingsSync.startObserving()
-    }
-}
 
 private enum class AppGateScreen {
     Loading,
@@ -214,6 +173,7 @@ internal fun AppGate(
     var switchingProfile by remember { mutableStateOf<NuvioProfile?>(null) }
     var renderedContentReady by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val profilesWorkflow = remember(scope) { openProfiles(scope) }
     var introPending by rememberSaveable {
         mutableStateOf(
             ownsAppRuntime && wordmark == launchIcon.wordmarkResource &&
@@ -250,13 +210,7 @@ internal fun AppGate(
         }
         switchingProfile = profile
         try {
-            ProfileRepository.switchToProfile(profile.profileIndex)
-            warmProfileBoundRepositories()
-            if (sync) {
-                withContext(Dispatchers.Default) {
-                    SyncManager.pullAllForProfile(profile.profileIndex)
-                }
-            }
+            profilesWorkflow.select(profile.profileIndex, sync)
         } finally {
             switchingProfile = null
         }
@@ -353,105 +307,43 @@ internal fun AppGate(
         }
     }
 
-    suspend fun handleRememberedStartup(profiles: List<NuvioProfile>, sync: Boolean): Boolean {
+    suspend fun enterProfileGate(profiles: List<NuvioProfile>, syncOnEnter: Boolean, initial: Boolean = true) {
+        if (initial) profileSelectionLoading = false
         val state = ProfileRepository.state.value
-        when (val startup = rememberedStartup(
-            profiles, state.rememberLastProfileEnabled, state.hasEverSelectedProfile, ProfileRepository.activeProfileId,
-        )) {
-            RememberedStartup.None -> {
-                startupUnlockProfileIndex = null
-                return false
-            }
-            is RememberedStartup.Enter -> {
-                startupUnlockProfileIndex = null
-                selectProfile(startup.profile, sync)
-                gateScreen = AppGateScreen.Main.name
-                autoSkipProfileSelection = false
-            }
-            is RememberedStartup.Unlock -> {
-                startupUnlockProfileIndex = startup.profile.profileIndex
-                autoSkipProfileSelection = true
-                gateScreen = AppGateScreen.ProfileSelection.name
-            }
-        }
-        return true
-    }
-
-    suspend fun enterProfileGate(profiles: List<NuvioProfile>, syncOnEnter: Boolean) {
-        profileSelectionLoading = false
-        if (profiles.isEmpty()) {
-            autoSkipProfileSelection = true
-            gateScreen = AppGateScreen.ProfileSelection.name
-            return
-        }
-
-        if (handleRememberedStartup(profiles, syncOnEnter)) return
-
-        autoSkipProfileSelection = true
-        if (profiles.size == 1) {
-            val onlyProfile = profiles.first()
-            if (onlyProfile.pinEnabled) {
-                gateScreen = AppGateScreen.ProfileSelection.name
-                return
-            }
-            selectProfile(onlyProfile, sync = syncOnEnter)
+        val startup = profileStartup(
+            profiles = profiles.map { StartupProfile(it.profileIndex, it.pinEnabled) },
+            rememberLast = state.rememberLastProfileEnabled,
+            hasSelected = state.hasEverSelectedProfile,
+            activeIndex = ProfileRepository.activeProfileId,
+        )
+        startupUnlockProfileIndex = (startup as? ProfileStartup.Unlock)?.index
+        if (startup is ProfileStartup.Enter) {
+            selectProfile(profiles.first { it.profileIndex == startup.index }, syncOnEnter)
             gateScreen = AppGateScreen.Main.name
             autoSkipProfileSelection = false
         } else {
+            autoSkipProfileSelection = true
             gateScreen = AppGateScreen.ProfileSelection.name
-        }
-    }
-
-    // Entering with the cached profiles runs outside the effect below. That effect restarts
-    // whenever the network condition settles (Unknown -> Checking -> Online) or the session is
-    // validated, and each restart used to cancel the profile switch and start it over, so the
-    // app only showed its content after the server had answered.
-    var cachedProfileEntry by remember { mutableStateOf<Job?>(null) }
-
-    fun enterWithCachedProfiles(cachedProfiles: List<NuvioProfile>) {
-        if (cachedProfileEntry?.isActive == true) return
-        cachedProfileEntry = scope.launch {
-            enterProfileGate(cachedProfiles, syncOnEnter = false)
         }
     }
 
     LaunchedEffect(authState, networkStatusUiState.condition, profileState.profiles) {
         val cachedProfiles = profileState.profiles
-        val hasCachedProfileAccess =
-            cachedProfiles.isNotEmpty() &&
-                authState !is AuthState.Authenticated
-        val allowCachedProfileAccess =
-            hasCachedProfileAccess &&
-                (
-                    networkStatusUiState.condition != NetworkCondition.Online ||
-                        gateScreen != AppGateScreen.Auth.name
-                )
-
-        when (authState) {
-            is AuthState.Loading -> {
-                if (hasCachedProfileAccess) {
-                    enterWithCachedProfiles(cachedProfiles)
-                } else {
-                    gateScreen = AppGateScreen.Loading.name
-                }
+        val access = profilesWorkflow.reconcile(
+            auth = authState,
+            network = networkStatusUiState.condition,
+            hasProfiles = cachedProfiles.isNotEmpty(),
+            showingSignIn = gateScreen == AppGateScreen.Auth.name,
+            enterCached = { enterProfileGate(cachedProfiles, syncOnEnter = false) },
+        )
+        when (access) {
+            ProfileAccess.Loading -> gateScreen = AppGateScreen.Loading.name
+            ProfileAccess.SignIn -> {
+                profileSelectionLoading = false
+                gateScreen = AppGateScreen.Auth.name
             }
-            is AuthState.Unauthenticated -> {
-                if (allowCachedProfileAccess) {
-                    enterWithCachedProfiles(cachedProfiles)
-                } else {
-                    cachedProfileEntry?.cancel()
-                    ProfileRepository.clearInMemory()
-                    profileSelectionLoading = false
-                    gateScreen = AppGateScreen.Auth.name
-                }
-            }
-            is AuthState.Authenticated -> {
-                val authenticatedState = authState as AuthState.Authenticated
-                ProfileRepository.ensureLoaded(authenticatedState.userId)
-                // An entry with the cached profile that is still running selects the same
-                // profile; let it finish rather than switching to it again. The main content
-                // pulls the profile from the server once the session is authenticated.
-                cachedProfileEntry?.join()
+            ProfileAccess.Cached -> Unit
+            ProfileAccess.Authenticated -> {
                 if (gateScreen == AppGateScreen.Loading.name || gateScreen == AppGateScreen.Auth.name) {
                     enterProfileGate(ProfileRepository.state.value.profiles, syncOnEnter = true)
                 }
@@ -461,8 +353,7 @@ internal fun AppGate(
 
     LaunchedEffect((authState as? AuthState.Authenticated)?.userId) {
         val authenticatedState = authState as? AuthState.Authenticated ?: return@LaunchedEffect
-        ProfileRepository.ensureLoaded(authenticatedState.userId)
-        ProfileRepository.pullProfiles()
+        profilesWorkflow.refresh(authenticatedState.userId)
     }
 
     LaunchedEffect(
@@ -478,16 +369,7 @@ internal fun AppGate(
             autoSkipProfileSelection &&
             gateScreen == AppGateScreen.ProfileSelection.name
         ) {
-            if (handleRememberedStartup(profileState.profiles, sync = true)) return@LaunchedEffect
-
-            if (profileState.profiles.size != 1) return@LaunchedEffect
-
-            val onlyProfile = profileState.profiles.first()
-            if (onlyProfile.pinEnabled) return@LaunchedEffect
-
-            selectProfile(onlyProfile, sync = true)
-            gateScreen = AppGateScreen.Main.name
-            autoSkipProfileSelection = false
+            enterProfileGate(profileState.profiles, syncOnEnter = true, initial = false)
         }
     }
 
