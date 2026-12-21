@@ -20,3 +20,30 @@ fun trailerProbeUrls(
         if (alternate != host) add(replaceHost(alternate))
     }
 }
+
+data class ManifestCandidate(
+    val client: String,
+    val priority: Int,
+    val manifestUrl: String,
+    val selectedVariantUrl: String,
+    val height: Int,
+    val bandwidth: Long,
+)
+
+data class TrailerCandidates(
+    val manifest: ManifestCandidate?,
+    val progressive: StreamCandidate?,
+    val video: StreamCandidate?,
+    val audio: StreamCandidate?,
+) {
+    val combinedIsManifest: Boolean get() = preferTrailerManifest(manifest?.height, progressive?.height)
+
+    fun combinedUrl(useVariant: Boolean = false): String? = when {
+        !combinedIsManifest -> progressive?.url
+        useVariant -> manifest?.selectedVariantUrl
+        else -> manifest?.manifestUrl
+    }
+
+    fun preferManifestPlayback(alwaysPreferSeparate: Boolean): Boolean =
+        manifest != null && (video == null || (!alwaysPreferSeparate && manifest.height >= video.height))
+}

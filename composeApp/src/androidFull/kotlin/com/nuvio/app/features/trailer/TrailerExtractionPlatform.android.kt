@@ -53,27 +53,8 @@ internal object TrailerExtractionPlatform {
         bestVideo: StreamCandidate?,
         bestAudio: StreamCandidate?,
     ): TrailerPlaybackSource? = withContext(Dispatchers.IO) {
-        val bestCombinedIsManifest = preferTrailerManifest(bestManifest?.height, bestProgressive?.height)
-
-        val combinedUrl = if (bestCombinedIsManifest) {
-            bestManifest?.selectedVariantUrl
-        } else {
-            bestProgressive?.url
-        }
-
-        val separatedVideoUrl = bestVideo?.url?.let { resolveReachableUrlOrNull(it) }
-        val combinedCandidateUrl = combinedUrl?.let { resolveReachableUrlOrNull(it) }
-        val videoUrl = separatedVideoUrl ?: combinedCandidateUrl ?: return@withContext null
-        val audioUrl = if (!separatedVideoUrl.isNullOrBlank()) {
-            bestAudio?.url?.let { resolveReachableUrlOrNull(it) }
-        } else {
-            null
-        }
-
-        TrailerPlaybackSource(
-            videoUrl = videoUrl,
-            audioUrl = audioUrl,
-        )
+        TrailerCandidates(bestManifest, bestProgressive, bestVideo, bestAudio)
+            .selectWithOptionalAudio(::resolveReachableUrlOrNull)
     }
 
     private suspend fun resolveReachableUrlOrNull(url: String): String? {

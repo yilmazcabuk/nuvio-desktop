@@ -42,15 +42,6 @@ private data class ManifestBestVariant(
     val bandwidth: Long,
 )
 
-internal data class ManifestCandidate(
-    val client: String,
-    val priority: Int,
-    val manifestUrl: String,
-    val selectedVariantUrl: String,
-    val height: Int,
-    val bandwidth: Long,
-)
-
 internal data class TrailerRequestResponse(
     val ok: Boolean,
     val status: Int,

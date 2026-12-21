@@ -102,53 +102,29 @@ internal object TrailerExtractionPlatform {
         bestVideo: StreamCandidate?,
         bestAudio: StreamCandidate?,
     ): TrailerPlaybackSource? = withContext(Dispatchers.IO) {
-        val bestCombinedIsManifest = preferTrailerManifest(bestManifest?.height, bestProgressive?.height)
-        val preferManifestPlayback = bestManifest != null &&
-            (bestVideo == null || (bestManifest.height >= bestVideo.height && !com.nuvio.app.isWindows))
-        val combinedUrl = if (bestCombinedIsManifest) {
-            bestManifest?.manifestUrl
-        } else {
-            bestProgressive?.url
-        }
-
-        val separatedVideoUrl = if (preferManifestPlayback) {
-            null
-        } else {
-            bestVideo?.url?.let { resolveReachableUrlOrNull(it) }
-        }
-        if (!preferManifestPlayback && bestVideo != null && separatedVideoUrl == null) {
-            diagnostic("blocked stage=video_probe candidate=${bestVideo.diagnosticSummary()}")
-        }
-        val separatedAudioUrl = if (!separatedVideoUrl.isNullOrBlank()) {
-            bestAudio?.url?.let { resolveReachableUrlOrNull(it) }
-        } else {
-            null
-        }
-        if (separatedVideoUrl != null && bestAudio != null && separatedAudioUrl == null) {
-            diagnostic("blocked stage=audio_probe candidate=${bestAudio.diagnosticSummary()}")
-        }
-        val useSeparatedStreams = separatedVideoUrl != null && separatedAudioUrl != null
-        val combinedCandidateUrl = if (!useSeparatedStreams) {
-            combinedUrl?.let { resolveReachableUrlOrNull(it) }
-        } else {
-            null
-        }
-        val videoUrl = if (useSeparatedStreams) separatedVideoUrl else combinedCandidateUrl ?: separatedVideoUrl
-        if (videoUrl == null) {
+        val candidates = TrailerCandidates(bestManifest, bestProgressive, bestVideo, bestAudio)
+        val selection = candidates.selectPairedStreams(
+            alwaysPreferSeparate = com.nuvio.app.isWindows,
+            probe = ::resolveReachableUrlOrNull,
+            onVideoBlocked = { diagnostic("blocked stage=video_probe candidate=${bestVideo.diagnosticSummary()}") },
+            onAudioBlocked = { diagnostic("blocked stage=audio_probe candidate=${bestAudio.diagnosticSummary()}") },
+        )
+        if (selection == null) {
             diagnostic("blocked stage=source reason=no_reachable_video")
             return@withContext null
         }
-        val audioUrl = separatedAudioUrl.takeIf { useSeparatedStreams }
+        val (videoUrl, audioUrl) = selection.source
+        val useSeparatedStreams = audioUrl != null
         val mode = when {
             useSeparatedStreams -> "adaptive_separate"
-            combinedCandidateUrl != null && bestCombinedIsManifest -> "hls"
-            combinedCandidateUrl != null -> "combined_fallback"
+            selection.usedCombined && candidates.combinedIsManifest -> "hls"
+            selection.usedCombined -> "combined_fallback"
             else -> "adaptive_video_only"
         }
         val videoSummary = when {
             useSeparatedStreams -> bestVideo.diagnosticSummary()
-            combinedCandidateUrl != null && bestCombinedIsManifest -> bestManifest.diagnosticSummary()
-            combinedCandidateUrl != null -> bestProgressive.diagnosticSummary()
+            selection.usedCombined && candidates.combinedIsManifest -> bestManifest.diagnosticSummary()
+            selection.usedCombined -> bestProgressive.diagnosticSummary()
             else -> bestVideo.diagnosticSummary()
         }
         diagnostic(
@@ -156,10 +132,7 @@ internal object TrailerExtractionPlatform {
         )
         diagnostic("source videoUrl=$videoUrl")
         diagnostic("source audioUrl=${audioUrl ?: "none"}")
-        TrailerPlaybackSource(
-            videoUrl = videoUrl,
-            audioUrl = audioUrl,
-        )
+        selection.source
     }
 
     private suspend fun resolveReachableUrlOrNull(url: String): String? {
