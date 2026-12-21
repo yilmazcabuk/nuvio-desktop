@@ -13,17 +13,9 @@ import com.nuvio.app.features.trakt.TraktProgressRepository
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
-private const val BADGE_RESOLUTION_CONCURRENCY = 2
-private const val AMBIGUOUS_MARKER = "__ambiguous__"
 
 private val log = Logger.withTag("WatchedBadgeBulk")
 
@@ -57,44 +49,35 @@ suspend fun resolveWatchedBadgesBulk(
 
     log.i { "Bulk badge resolution starting: ${touchedSeriesIds.size} series candidates" }
 
-    val semaphore = Semaphore(BADGE_RESOLUTION_CONCURRENCY)
-    val resolutions = coroutineScope {
-        touchedSeriesIds.map { contentId ->
-            async {
-                semaphore.withPermit {
-                    val meta = try {
-                        MetaDetailsRepository.fetch(type = "series", id = contentId, cacheResult = false)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Throwable) {
-                        null
+    val resolutions = resolveWatchedSeries(
+        contentIds = touchedSeriesIds,
+        load = { contentId ->
+            MetaDetailsRepository.fetch(type = "series", id = contentId, cacheResult = false)
+                ?.takeIf { it.type.isEpisodicType() && it.videos.isNotEmpty() }
+        },
+    ) { meta ->
+        val isFullyWatched = WatchedRepository.calculateFullyWatchedSeriesState(
+            meta = meta,
+            todayIsoDate = todayIsoDate,
+            isEpisodeWatched = { episode ->
+                val keys = watchedItemKeys(meta.type, meta.id, episode.season, episode.episode)
+                if (keys.any(watchedKeys::contains)) {
+                    true
+                } else {
+                    val episodeNumber = episode.episode
+                    if (episodeNumber != null) {
+                        com.nuvio.app.features.simkl.SimklAnimeWatchedFallback.isWatched(episode.id, episodeNumber)
+                    } else {
+                        false
                     }
-                    if (meta == null || !meta.type.isEpisodicType() || meta.videos.isEmpty()) return@withPermit null
-                    val isFullyWatched = WatchedRepository.calculateFullyWatchedSeriesState(
-                        meta = meta,
-                        todayIsoDate = todayIsoDate,
-                        isEpisodeWatched = { episode ->
-                            val keys = watchedItemKeys(meta.type, meta.id, episode.season, episode.episode)
-                            if (keys.any(watchedKeys::contains)) {
-                                true
-                            } else {
-                                val episodeNumber = episode.episode
-                                if (episodeNumber != null) {
-                                    com.nuvio.app.features.simkl.SimklAnimeWatchedFallback.isWatched(episode.id, episodeNumber)
-                                } else {
-                                    false
-                                }
-                            }
-                        },
-                        isEpisodeCompleted = { episode ->
-                            meta.episodePlaybackId(episode) in completedProgressVideoIds
-                        },
-                    )
-                    watchedItemKey(meta.type, meta.id) to isFullyWatched
                 }
-            }
-        }
-    }.awaitAll()
+            },
+            isEpisodeCompleted = { episode ->
+                meta.episodePlaybackId(episode) in completedProgressVideoIds
+            },
+        )
+        watchedItemKey(meta.type, meta.id) to isFullyWatched
+    }
     val resolvedStates = resolutions.filterNotNull().toMap(linkedMapOf())
 
     WatchedRepository.updateFullyWatchedSeriesStates(resolvedStates)
@@ -119,18 +102,7 @@ fun expandFullyWatchedWithSiblings() {
     }
 
     // Compute only the sibling-derived keys (not including base keys themselves)
-    val siblingKeys = buildSet {
-        for (key in baseKeys) {
-            val contentId = extractContentIdFromWatchedKey(key) ?: continue
-            val siblings = siblingMap[contentId] ?: continue
-            siblings.forEach { siblingId ->
-                if (siblingId != contentId && !siblingId.startsWith(AMBIGUOUS_MARKER)) {
-                    val siblingKey = rebuildWatchedKeyWithSiblingId(key, siblingId)
-                    if (siblingKey != null) add(siblingKey)
-                }
-            }
-        }
-    }
+    val siblingKeys = expandedSiblingKeys(baseKeys, siblingMap)
 
     if (siblingKeys != WatchedRepository.currentExpandedSiblingKeys()) {
         log.i { "Sibling expansion: ${baseKeys.size} base keys -> +${siblingKeys.size} sibling keys" }
@@ -149,26 +121,4 @@ private fun getActiveProviderSiblingMap(): Map<String, Set<String>> {
     return effectiveSource.providerId?.let {
         com.nuvio.app.features.tracking.TrackingProviderRegistry.progressProvider(it)?.showIdSiblings()
     }.orEmpty()
-}
-
-private fun extractContentIdFromWatchedKey(key: String): String? {
-    // Format: "type:contentId:season:episode"
-    // Split from the end to handle contentIds with colons (like "tmdb:123")
-    val parts = key.split(':')
-    if (parts.size < 4) return null
-    // Last two parts are season and episode (-1:-1)
-    // First part is type, everything in between is contentId
-    val type = parts.first()
-    val season = parts[parts.size - 2]
-    val episode = parts.last()
-    if (season.toIntOrNull() == null || episode.toIntOrNull() == null) return null
-    val contentId = parts.subList(1, parts.size - 2).joinToString(":")
-    return contentId.takeIf { it.isNotBlank() }
-}
-
-private fun rebuildWatchedKeyWithSiblingId(originalKey: String, siblingId: String): String? {
-    val parts = originalKey.split(':')
-    if (parts.size < 4) return null
-    val type = parts.first()
-    return watchedItemKey(type = type, id = siblingId)
 }
