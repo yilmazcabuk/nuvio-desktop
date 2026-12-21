@@ -1,18 +1,20 @@
 package com.nuvio.app.features.tracking
 
-import kotlinx.atomicfu.atomic
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-internal enum class TrackingRefreshGateOutcome {
+enum class TrackingRefreshGateOutcome {
     COALESCED,
     EXECUTED,
     FRESHNESS_SKIPPED,
 }
 
-internal class TrackingRefreshGate {
+class TrackingRefreshGate {
     private val mutex = Mutex()
-    private val completionSequence = atomic(0L)
+    // Writes are serialized by the mutex. Callers sample the sequence before waiting.
+    @Volatile
+    private var completionSequence = 0L
     private var lastCompletedProfileGeneration: Long? = null
 
     suspend fun runIfNeeded(
@@ -20,10 +22,10 @@ internal class TrackingRefreshGate {
         shouldRun: () -> Boolean,
         block: suspend () -> Unit,
     ): TrackingRefreshGateOutcome {
-        val observedSequence = completionSequence.value
+        val observedSequence = completionSequence
         return mutex.withLock {
             if (
-                completionSequence.value != observedSequence &&
+                completionSequence != observedSequence &&
                 lastCompletedProfileGeneration == profileGeneration
             ) {
                 return@withLock TrackingRefreshGateOutcome.COALESCED
@@ -35,7 +37,7 @@ internal class TrackingRefreshGate {
                 TrackingRefreshGateOutcome.EXECUTED
             } finally {
                 lastCompletedProfileGeneration = profileGeneration
-                completionSequence.incrementAndGet()
+                completionSequence++
             }
         }
     }

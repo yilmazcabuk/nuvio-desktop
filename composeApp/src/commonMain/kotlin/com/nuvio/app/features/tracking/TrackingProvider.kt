@@ -2,22 +2,14 @@ package com.nuvio.app.features.tracking
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 
 object TrackingProviderRegistry {
     private val lock = SynchronizedObject()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val authProviders = mutableMapOf<TrackingProviderId, TrackingAuthProvider>()
-    private val authObservationJobs = mutableMapOf<TrackingProviderId, Job>()
+    private val connections = TrackingConnections(CoroutineScope(SupervisorJob() + Dispatchers.Default))
     private val profileStores = mutableSetOf<TrackingProfileStore>()
     private val listWriters = mutableMapOf<TrackingProviderId, TrackingListWriter>()
     private val historyWriters = mutableMapOf<TrackingProviderId, TrackingHistoryWriter>()
@@ -27,26 +19,11 @@ object TrackingProviderRegistry {
     private val progressProviders = mutableMapOf<TrackingProviderId, TrackingProgressProvider>()
     private val ratingProviders = mutableMapOf<TrackingProviderId, TrackingRatingProvider>()
 
-    private val _connectedProviderIds = MutableStateFlow<Set<TrackingProviderId>>(emptySet())
-    val connectedProviderIds: StateFlow<Set<TrackingProviderId>> = _connectedProviderIds.asStateFlow()
+    val connectedProviderIds: StateFlow<Set<TrackingProviderId>> = connections.connectedProviderIds
 
     fun register(provider: TrackingAuthProvider) {
-        val previousJob = synchronized(lock) {
-            authProviders[provider.descriptor.id] = provider
-            profileStores += provider
-            authObservationJobs.remove(provider.descriptor.id)
-        }
-        previousJob?.cancel()
-        val observationJob = scope.launch {
-            provider.isAuthenticated.collectLatest { isAuthenticated ->
-                _connectedProviderIds.update { connected ->
-                    if (isAuthenticated) connected + provider.providerId else connected - provider.providerId
-                }
-            }
-        }
-        synchronized(lock) {
-            authObservationJobs[provider.descriptor.id] = observationJob
-        }
+        registerProfileStore(provider)
+        connections.register(provider)
     }
 
     fun registerProfileStore(store: TrackingProfileStore) = synchronized(lock) {
@@ -81,24 +58,13 @@ object TrackingProviderRegistry {
         ratingProviders[provider.providerId] = provider
     }
 
-    fun authProvider(id: TrackingProviderId): TrackingAuthProvider? = synchronized(lock) {
-        authProviders[id]
-    }
+    fun authProvider(id: TrackingProviderId) = connections.provider(id)
 
-    fun isAuthenticated(id: TrackingProviderId): Boolean =
-        authProvider(id)?.also(TrackingAuthProvider::ensureLoaded)?.isAuthenticated?.value == true
+    fun isAuthenticated(id: TrackingProviderId): Boolean = connections.isAuthenticated(id)
 
-    fun connectedProviderIdsSnapshot(): Set<TrackingProviderId> {
-        providerSnapshot().forEach(TrackingAuthProvider::ensureLoaded)
-        return providerSnapshot()
-            .filterTo(linkedSetOf()) { provider -> provider.isAuthenticated.value }
-            .mapTo(linkedSetOf()) { provider -> provider.descriptor.id }
-    }
+    fun connectedProviderIdsSnapshot(): Set<TrackingProviderId> = connections.connectedSnapshot()
 
-    fun providersWith(capability: TrackingCapability): List<TrackingAuthProvider> =
-        providerSnapshot()
-            .filter { provider -> capability in provider.descriptor.capabilities }
-            .sortedBy { provider -> provider.descriptor.id.ordinal }
+    fun providersWith(capability: TrackingCapability) = connections.providersWith(capability)
 
     fun listWriter(id: TrackingProviderId): TrackingListWriter? = synchronized(lock) {
         listWriters[id]
@@ -167,7 +133,7 @@ object TrackingProviderRegistry {
             .any { provider -> provider.handleAuthCallback(url) }
 
     fun ensureLoaded() {
-        providerSnapshot().forEach(TrackingAuthProvider::ensureLoaded)
+        connections.ensureLoaded()
     }
 
     fun onProfileChanged() {
@@ -185,10 +151,6 @@ object TrackingProviderRegistry {
         }
     }
 
-    private fun providerSnapshot(): List<TrackingAuthProvider> = synchronized(lock) {
-        authProviders.values.toList()
-    }
-
     private fun profileStoreSnapshot(): List<TrackingProfileStore> = synchronized(lock) {
         profileStores.toList()
     }
@@ -198,16 +160,6 @@ object TrackingProviderRegistry {
         capability: TrackingCapability,
     ): List<T> {
         val candidates = synchronized(lock) { ports.entries.map { it.key to it.value } }
-        return candidates
-            .asSequence()
-            .filter { (id, _) ->
-                val provider = authProvider(id)
-                provider != null &&
-                    capability in provider.descriptor.capabilities &&
-                    provider.also(TrackingAuthProvider::ensureLoaded).isAuthenticated.value
-            }
-            .sortedBy { (id, _) -> id.ordinal }
-            .map { (_, port) -> port }
-            .toList()
+        return connections.connectedPorts(candidates, capability)
     }
 }
