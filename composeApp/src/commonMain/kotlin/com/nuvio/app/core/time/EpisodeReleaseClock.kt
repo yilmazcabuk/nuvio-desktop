@@ -1,6 +1,6 @@
 package com.nuvio.app.core.time
 
-private val viewerCalendar = EpisodeReleaseCalendar(
+internal val viewerCalendar = EpisodeReleaseCalendar(
     localDateAtEpochMs = EpisodeReleaseDatePlatform::localIsoDateAtEpochMs,
     localDateTimeToEpochMs = EpisodeReleaseDatePlatform::localDateTimeToEpochMs,
 )

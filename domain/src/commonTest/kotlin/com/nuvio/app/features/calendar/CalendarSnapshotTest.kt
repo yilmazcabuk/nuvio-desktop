@@ -7,6 +7,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CalendarSnapshotTest {
+    private fun utcRelease(value: String) = parseZonedIsoDateTimeToEpochMs(value + "T00:00:00Z")
+
 
     private val now = parseZonedIsoDateTimeToEpochMs("2026-11-30T12:00:00Z")!!
     private val target = CalendarTarget("tt1", "series", "Target name", "poster", "background", "logo")
@@ -22,7 +24,7 @@ class CalendarSnapshotTest {
         )
 
         val snapshot = CalendarSnapshot(retries = mapOf("tt1" to CalendarRetry(2, now)))
-            .withResults(listOf(target to EpisodeScheduleResult.Found(schedule)), now)
+            .withResults(listOf(target to EpisodeScheduleResult.Found(schedule)), now, ::utcRelease)
 
         val series = snapshot.series.single()
         assertEquals("Show", series.name)
@@ -40,10 +42,10 @@ class CalendarSnapshotTest {
         val undated = EpisodeSchedule(null, null, null, null, emptyList())
 
         val endedSeries = CalendarSnapshot()
-            .withResults(listOf(target to EpisodeScheduleResult.Found(ended)), now)
+            .withResults(listOf(target to EpisodeScheduleResult.Found(ended)), now, ::utcRelease)
             .series.single()
         val undatedSeries = CalendarSnapshot()
-            .withResults(listOf(target to EpisodeScheduleResult.Found(undated)), now)
+            .withResults(listOf(target to EpisodeScheduleResult.Found(undated)), now, ::utcRelease)
             .series.single()
 
         assertEquals(now + CALENDAR_ENDED_RECHECK_MS, endedSeries.nextRefreshAt)
@@ -55,8 +57,8 @@ class CalendarSnapshotTest {
         val existing = series("tt1", fetchedAt = now - 1)
 
         val snapshot = CalendarSnapshot(series = listOf(existing))
-            .withResults(listOf(target to EpisodeScheduleResult.Failed), now)
-            .withResults(listOf(target to EpisodeScheduleResult.Failed), now)
+            .withResults(listOf(target to EpisodeScheduleResult.Failed), now, ::utcRelease)
+            .withResults(listOf(target to EpisodeScheduleResult.Failed), now, ::utcRelease)
 
         assertEquals(listOf(existing), snapshot.series)
         assertEquals(2, snapshot.retries.getValue("tt1").failures)
@@ -118,10 +120,6 @@ class CalendarSnapshotTest {
     )
 
     private fun remote(id: String, fetchedAt: Long, updatedAt: String) = CalendarRemoteSeries(
-        contentId = id,
-        name = id,
-        fetchedAt = fetchedAt,
-        nextRefreshAt = fetchedAt,
-        updatedAt = updatedAt,
+        series(id, fetchedAt), updatedAt,
     )
 }

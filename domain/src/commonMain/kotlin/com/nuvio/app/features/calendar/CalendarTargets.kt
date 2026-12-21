@@ -11,12 +11,12 @@ import com.nuvio.app.features.simkl.simklLibraryStatusDefinitions
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 
-internal const val CALENDAR_MAX_TARGETS = 150
-internal const val CALENDAR_RECENT_PROGRESS_MS = 90L * CALENDAR_DAY_MS
+const val CALENDAR_MAX_TARGETS = 150
+const val CALENDAR_RECENT_PROGRESS_MS = 90L * CALENDAR_DAY_MS
 private const val AMBIGUOUS_SIBLING = "__ambiguous__"
 private val VIDEO_SERIES_NAMESPACES = setOf("kitsu", "mal", "anilist", "anidb", "tmdb", "tvdb", "trakt", "simkl")
 
-internal fun calendarTargets(
+fun calendarTargets(
     library: List<LibraryItem>,
     progress: List<WatchProgressEntry>,
     nowMs: Long,
@@ -91,13 +91,13 @@ private fun LibraryItem.toCalendarTarget(): CalendarTarget = CalendarTarget(
     logo = logo,
 )
 
-internal fun Map<String, Set<String>>.validSiblingIds(id: String): Set<String> {
+fun Map<String, Set<String>>.validSiblingIds(id: String): Set<String> {
     val known = this[id] ?: return setOf(id)
     if (AMBIGUOUS_SIBLING in known) return setOf(id)
     return known.filterTo(HashSet()) { sibling -> this[sibling]?.contains(AMBIGUOUS_SIBLING) != true } + id
 }
 
-internal fun videoSeriesId(videoId: String): String? {
+fun videoSeriesId(videoId: String): String? {
     val first = videoId.indexOf(':')
     if (first <= 0) return null
     if (videoId.startsWith("tt") && first > 2 && (2 until first).all { videoId[it].isDigit() }) {
@@ -117,14 +117,14 @@ private val readOnlyMdbListPrefixes = listOf(
     MDBLIST_LIKED_LIST_KEY_PREFIX,
 )
 
-internal fun LibraryItem.isFollowedList(): Boolean =
+fun LibraryItem.isFollowedList(): Boolean =
     listKeys.isEmpty() || listKeys.any { key -> readOnlyMdbListPrefixes.none { key.startsWith(it) } }
 
 private val simklStatusByListKey = simklLibraryStatusDefinitions.associate { it.key to it.status }
 
 private fun LibraryItem.simklStatus(): SimklListStatus? = listKeys.firstNotNullOfOrNull(simklStatusByListKey::get)
 
-internal fun LibraryItem.isPausedOrDropped(): Boolean =
+fun LibraryItem.isPausedOrDropped(): Boolean =
     simklStatus() == SimklListStatus.DROPPED || simklStatus() == SimklListStatus.ON_HOLD
 
 private fun LibraryItem.followRank(): Int = when (simklStatus()) {

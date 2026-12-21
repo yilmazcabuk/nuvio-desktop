@@ -15,14 +15,14 @@ import kotlinx.serialization.json.put
 internal const val CALENDAR_PUSH_BATCH_SIZE = 100
 
 @Serializable
-data class CalendarRemoteSeries(
+private data class RemoteCalendarRow(
     @SerialName("content_id") val contentId: String,
     @SerialName("content_type") val contentType: String = "series",
     val name: String = "",
     val poster: String? = null,
     val background: String? = null,
     val logo: String? = null,
-    val episodes: List<CalendarEpisode> = emptyList(),
+    val episodes: List<StoredCalendarEpisode> = emptyList(),
     @SerialName("fetched_at") val fetchedAt: Long,
     @SerialName("next_refresh_at") val nextRefreshAt: Long,
     @SerialName("updated_at") val updatedAt: String,
@@ -34,7 +34,7 @@ data class CalendarRemoteSeries(
         poster = poster,
         background = background,
         logo = logo,
-        episodes = episodes,
+        episodes = episodes.map { it.episode() },
         fetchedAt = fetchedAt,
         nextRefreshAt = nextRefreshAt,
     )
@@ -46,7 +46,7 @@ private val pushJson = Json {
 }
 
 internal fun encodeCalendarPush(series: List<CalendarSeries>): JsonElement =
-    pushJson.encodeToJsonElement(ListSerializer(CalendarSeries.serializer()), series)
+    pushJson.encodeToJsonElement(ListSerializer(StoredCalendarSeries.serializer()), series.map { it.stored() })
 
 internal object CalendarSync {
     suspend fun pull(profileId: Int, since: String?): List<CalendarRemoteSeries> {
@@ -56,7 +56,7 @@ internal object CalendarSync {
             if (since != null) put("p_since", since)
         }
         return SupabaseProvider.client.postgrest.rpc("sync_pull_calendar_series", params)
-            .decodeList<CalendarRemoteSeries>()
+            .decodeList<RemoteCalendarRow>().map { CalendarRemoteSeries(it.toCalendarSeries(), it.updatedAt) }
     }
 
     suspend fun push(profileId: Int, series: List<CalendarSeries>) {

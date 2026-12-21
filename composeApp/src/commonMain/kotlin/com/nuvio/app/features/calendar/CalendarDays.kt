@@ -4,8 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.nuvio.app.core.time.EpisodeReleaseDatePlatform
 import com.nuvio.app.core.time.isoDateFromEpochDay
 import com.nuvio.app.core.time.isoEpochDay
-import com.nuvio.app.core.time.parseEpisodeReleaseEpochMs
-import com.nuvio.app.core.time.parseEpisodeReleaseLocalDate
+import com.nuvio.app.core.time.viewerCalendar
 
 internal const val CALENDAR_PAST_DAYS = 7L
 internal const val CALENDAR_FUTURE_DAYS = 120L
@@ -15,24 +14,6 @@ enum class CalendarViewMode {
     MONTH,
     AGENDA,
 }
-
-@Immutable
-data class CalendarEntry(
-    val key: String,
-    val contentId: String,
-    val contentType: String,
-    val name: String,
-    val poster: String?,
-    val background: String?,
-    val episode: CalendarEpisode,
-    val releasedAt: Long,
-)
-
-@Immutable
-data class CalendarDay(
-    val epochDay: Long,
-    val entries: List<CalendarEntry>,
-)
 
 @Immutable
 data class CalendarMonth(val year: Int, val month: Int) : Comparable<CalendarMonth> {
@@ -126,40 +107,8 @@ internal fun buildCalendarUiState(
     )
 }
 
-internal fun buildCalendarDays(series: List<CalendarSeries>, from: Long, to: Long): List<CalendarDay> {
-    val buckets = HashMap<Long, MutableList<CalendarEntry>>()
-    val seen = HashSet<String>()
-    for (show in series) {
-        for (episode in show.episodes) {
-            val date = parseEpisodeReleaseLocalDate(episode.released) ?: continue
-            val epochDay = isoEpochDay(date)
-            if (epochDay < from || epochDay > to) continue
-            val releasedAt = parseEpisodeReleaseEpochMs(episode.released) ?: continue
-            if (!seen.add("${show.name.lowercase()}|${episode.season}|${episode.episode}|${episode.released}")) continue
-            buckets.getOrPut(epochDay) { ArrayList() } += CalendarEntry(
-                key = "${show.contentId}|${episode.videoId}",
-                contentId = show.contentId,
-                contentType = show.contentType,
-                name = show.name.ifBlank { show.contentId },
-                poster = show.poster,
-                background = show.background,
-                episode = episode,
-                releasedAt = releasedAt,
-            )
-        }
-    }
-    return buckets.entries.sortedBy { it.key }.map { (epochDay, entries) ->
-        CalendarDay(
-            epochDay = epochDay,
-            entries = entries.sortedWith(
-                compareBy<CalendarEntry> { it.releasedAt }
-                    .thenBy { it.name.lowercase() }
-                    .thenBy { it.episode.season }
-                    .thenBy { it.episode.episode },
-            ),
-        )
-    }
-}
+internal fun buildCalendarDays(series: List<CalendarSeries>, from: Long, to: Long): List<CalendarDay> =
+    buildCalendarDays(series, from, to, viewerCalendar)
 
 internal fun buildMonthGrid(
     month: CalendarMonth,

@@ -1,22 +1,15 @@
 package com.nuvio.app.features.calendar
 
 import com.nuvio.app.core.time.isoUtcTimestamp
-import com.nuvio.app.core.time.parseEpisodeReleaseEpochMs
 import com.nuvio.app.core.time.parseZonedIsoDateTimeToEpochMs
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 
-private val calendarPolicy = CalendarPolicy(::parseEpisodeReleaseEpochMs)
+const val CALENDAR_PULL_OVERLAP_MS = 120_000L
 
-internal const val CALENDAR_PULL_OVERLAP_MS = 120_000L
-
-@Serializable
 data class CalendarRetry(
     val failures: Int,
-    @SerialName("retry_at") val retryAt: Long,
+    val retryAt: Long,
 )
 
-@Serializable
 data class CalendarSnapshot(
     val series: List<CalendarSeries> = emptyList(),
     val cursor: Long? = null,
@@ -24,11 +17,13 @@ data class CalendarSnapshot(
     val retries: Map<String, CalendarRetry> = emptyMap(),
 )
 
-internal fun CalendarSnapshot.withResults(
+fun CalendarSnapshot.withResults(
     results: List<Pair<CalendarTarget, EpisodeScheduleResult>>,
     nowMs: Long,
+    parseEpisodeReleaseEpochMs: (String) -> Long?,
 ): CalendarSnapshot {
     if (results.isEmpty()) return this
+    val calendarPolicy = CalendarPolicy(parseEpisodeReleaseEpochMs)
     val byId = series.associateByTo(LinkedHashMap()) { it.contentId }
     val nextPending = pending.toMutableSet()
     val nextRetries = retries.toMutableMap()
@@ -66,15 +61,15 @@ internal fun CalendarSnapshot.withResults(
     return copy(series = byId.values.toList(), pending = nextPending, retries = nextRetries)
 }
 
-internal fun CalendarSnapshot.withRemote(rows: List<CalendarRemoteSeries>): CalendarSnapshot {
+fun CalendarSnapshot.withRemote(rows: List<CalendarRemoteSeries>): CalendarSnapshot {
     if (rows.isEmpty()) return this
     val byId = series.associateByTo(LinkedHashMap()) { it.contentId }
     val superseded = HashSet<String>()
     for (row in rows) {
-        val local = byId[row.contentId]
-        if (local == null || row.fetchedAt > local.fetchedAt) {
-            byId[row.contentId] = row.toCalendarSeries()
-            superseded += row.contentId
+        val local = byId[row.series.contentId]
+        if (local == null || row.series.fetchedAt > local.fetchedAt) {
+            byId[row.series.contentId] = row.series
+            superseded += row.series.contentId
         }
     }
     val newestCursor = (rows.mapNotNull { parseZonedIsoDateTimeToEpochMs(it.updatedAt) } + listOfNotNull(cursor))
@@ -86,7 +81,7 @@ internal fun CalendarSnapshot.withRemote(rows: List<CalendarRemoteSeries>): Cale
     )
 }
 
-internal fun CalendarSnapshot.pruned(trackedIds: Set<String>, nowMs: Long): CalendarSnapshot {
+fun CalendarSnapshot.pruned(trackedIds: Set<String>, nowMs: Long): CalendarSnapshot {
     val kept = series.filter { it.contentId in trackedIds || !isCalendarStale(it, nowMs) }
     if (kept.size == series.size && retries.keys.all { it in trackedIds }) return this
     val keptIds = kept.mapTo(HashSet()) { it.contentId }
@@ -97,5 +92,5 @@ internal fun CalendarSnapshot.pruned(trackedIds: Set<String>, nowMs: Long): Cale
     )
 }
 
-internal fun calendarPullSince(cursor: Long?): String? =
+fun calendarPullSince(cursor: Long?): String? =
     cursor?.let { isoUtcTimestamp(it - CALENDAR_PULL_OVERLAP_MS) }

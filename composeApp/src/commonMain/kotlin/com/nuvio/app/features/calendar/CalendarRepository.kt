@@ -50,13 +50,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 
 private const val TARGETS_SHARE_TIMEOUT_MS = 5_000L
-private const val SOURCE_WAIT_MS = 15_000L
 private const val REFRESH_DEBOUNCE_MS = 500L
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 object CalendarRepository {
     private data class Loaded(val profileId: Int, val snapshot: CalendarSnapshot)
-    private data class SyncScope(val profileId: Int, val account: Boolean)
     private data class PendingRefresh(val all: Boolean = false, val ids: Set<String> = emptySet())
 
     private val log = Logger.withTag("Calendar")
@@ -74,20 +72,19 @@ object CalendarRepository {
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
     )
     val viewModeChanges: Flow<CalendarViewMode> = viewModeUpdates.asSharedFlow()
-    private val refreshSchedules = RefreshCalendarSchedules(::fetchEpisodeSchedule)
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
     private val _completedRefreshes = MutableStateFlow(0)
     val completedRefreshes: StateFlow<Int> = _completedRefreshes.asStateFlow()
 
-    private val syncScope: Flow<SyncScope> = combine(
+    private val syncScope: Flow<CalendarScope> = combine(
         AuthRepository.state,
         ProfileRepository.state.map { it.activeProfile?.profileIndex ?: ProfileRepository.activeProfileId },
     ) { auth, profileId ->
         when (auth) {
             AuthState.Loading -> null
-            AuthState.Unauthenticated -> SyncScope(profileId, account = false)
-            is AuthState.Authenticated -> SyncScope(profileId, account = !auth.isAnonymous)
+            AuthState.Unauthenticated -> CalendarScope(profileId, account = false)
+            is AuthState.Authenticated -> CalendarScope(profileId, account = !auth.isAnonymous)
         }
     }.filterNotNull().distinctUntilChanged()
 
@@ -183,7 +180,7 @@ object CalendarRepository {
         val nowMs = EpisodeReleaseDatePlatform.nowEpochMs()
         candidates.asSequence()
             .filter { target ->
-                needsPremiereCheck(byId[target.contentId], nowMs) &&
+                needsPremiereCheck(byId[target.contentId], nowMs, ::parseEpisodeReleaseEpochMs) &&
                     isCalendarDue(byId[target.contentId], snapshot.retries[target.contentId]?.retryAt, nowMs)
             }
             .mapTo(HashSet()) { it.contentId }
@@ -213,6 +210,20 @@ object CalendarRepository {
             buildCalendarUiState(emptyList(), calendarToday(), isRefreshing = false, hasRefreshed = false),
         )
 
+    private val calendarSync = SyncCalendar(
+        currentScope = { syncScope.first() },
+        targets = { targets.first() },
+        ensureLoaded = ::ensureLoaded,
+        save = ::save,
+        pull = CalendarSync::pull,
+        push = CalendarSync::push,
+        refreshSchedules = RefreshCalendarSchedules(::fetchEpisodeSchedule),
+        releaseTime = ::parseEpisodeReleaseEpochMs,
+        nowMs = EpisodeReleaseDatePlatform::nowEpochMs,
+        onRefreshing = { _isRefreshing.value = true },
+        onSyncFailure = ::onSyncFailure,
+    )
+
     init {
         scope.launch {
             for (request in requests) {
@@ -220,7 +231,7 @@ object CalendarRepository {
                 val only = if (pending.all) null else pending.ids
                 if (only != null && only.isEmpty()) continue
                 try {
-                    runRefresh(only)
+                    calendarSync.refresh(only)
                 } catch (error: CancellationException) {
                     currentCoroutineContext().ensureActive()
                     log.w { "Calendar refresh cancelled: ${error.message}" }
@@ -279,76 +290,12 @@ object CalendarRepository {
     }
 
     suspend fun expireAll() {
-        val current = withTimeoutOrNull(SOURCE_WAIT_MS) { syncScope.first() } ?: return
+        val current = withTimeoutOrNull(SyncCalendar.SOURCE_WAIT_MS) { syncScope.first() } ?: return
         val snapshot = ensureLoaded(current.profileId)
         save(
             current.profileId,
             snapshot.copy(series = snapshot.series.map { it.copy(nextRefreshAt = 0L) }, retries = emptyMap()),
         )
-    }
-
-    private suspend fun runRefresh(only: Set<String>?) {
-        val current = withTimeoutOrNull(SOURCE_WAIT_MS) { syncScope.first() } ?: return
-        var snapshot = ensureLoaded(current.profileId)
-        if (only != null) {
-            val scoped = withTimeoutOrNull(SOURCE_WAIT_MS) { targets.first() }
-                ?.filter { it.contentId in only }
-                ?: return
-            val byId = snapshot.series.associateBy { it.contentId }
-            val nowMs = EpisodeReleaseDatePlatform.nowEpochMs()
-            if (scoped.none { isCalendarDue(byId[it.contentId], snapshot.retries[it.contentId]?.retryAt, nowMs) }) return
-        }
-        _isRefreshing.value = true
-        if (current.account) snapshot = pullRemote(current, snapshot)
-
-        val tracked = withTimeoutOrNull(SOURCE_WAIT_MS) { targets.first() } ?: return
-        val startedAt = EpisodeReleaseDatePlatform.nowEpochMs()
-        val byId = snapshot.series.associateBy { it.contentId }
-        val due = tracked.filter { target ->
-            (only == null || target.contentId in only) &&
-                isCalendarDue(byId[target.contentId], snapshot.retries[target.contentId]?.retryAt, startedAt)
-        }
-
-        val completed = refreshSchedules.run(
-            targets = due,
-            isCurrent = { syncScope.first() == current },
-            saveBatch = { results ->
-                snapshot = snapshot.withResults(results, EpisodeReleaseDatePlatform.nowEpochMs())
-                save(current.profileId, snapshot)
-            },
-        )
-        if (!completed) return
-
-        if (current.account && snapshot.pending.isNotEmpty()) snapshot = pushPending(current, snapshot)
-        val trackedIds = tracked.mapTo(HashSet()) { it.contentId }
-        save(current.profileId, snapshot.pruned(trackedIds, EpisodeReleaseDatePlatform.nowEpochMs()))
-    }
-
-    private suspend fun pullRemote(current: SyncScope, snapshot: CalendarSnapshot): CalendarSnapshot {
-        val rows = try {
-            CalendarSync.pull(current.profileId, calendarPullSince(snapshot.cursor))
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            onSyncFailure("pull", error)
-            return snapshot
-        }
-        val merged = snapshot.withRemote(rows)
-        save(current.profileId, merged)
-        return merged
-    }
-
-    private suspend fun pushPending(current: SyncScope, snapshot: CalendarSnapshot): CalendarSnapshot {
-        val rows = snapshot.series.filter { it.contentId in snapshot.pending }
-        return try {
-            CalendarSync.push(current.profileId, rows)
-            snapshot.copy(pending = emptySet()).also { save(current.profileId, it) }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            onSyncFailure("push", error)
-            snapshot
-        }
     }
 
     private suspend fun onSyncFailure(action: String, error: Exception) {
@@ -364,7 +311,7 @@ object CalendarRepository {
     private fun readSnapshot(profileId: Int): CalendarSnapshot {
         val payload = CalendarStorage.loadPayload(profileId) ?: return CalendarSnapshot()
         return try {
-            json.decodeFromString(CalendarSnapshot.serializer(), payload)
+            json.decodeFromString(StoredCalendarSnapshot.serializer(), payload).snapshot()
         } catch (error: Exception) {
             log.w { "Calendar snapshot unreadable: ${error.message}" }
             CalendarSnapshot()
@@ -381,6 +328,6 @@ object CalendarRepository {
                 true
             }
         }
-        if (changed) CalendarStorage.savePayload(profileId, json.encodeToString(CalendarSnapshot.serializer(), snapshot))
+        if (changed) CalendarStorage.savePayload(profileId, json.encodeToString(StoredCalendarSnapshot.serializer(), snapshot.stored()))
     }
 }

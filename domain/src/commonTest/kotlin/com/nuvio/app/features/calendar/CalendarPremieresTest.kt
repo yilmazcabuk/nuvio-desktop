@@ -1,6 +1,6 @@
 package com.nuvio.app.features.calendar
 
-import com.nuvio.app.core.time.parseEpisodeReleaseEpochMs
+import com.nuvio.app.core.time.parseZonedIsoDateTimeToEpochMs
 import com.nuvio.app.features.library.LibraryItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -10,7 +10,8 @@ import kotlin.test.assertTrue
 
 class CalendarPremieresTest {
 
-    private val now = parseEpisodeReleaseEpochMs("2026-12-02T12:00:00.000Z")!!
+    private val now = parseZonedIsoDateTimeToEpochMs("2026-12-02T12:00:00.000Z")!!
+    private fun midnight(date: String) = parseZonedIsoDateTimeToEpochMs(date + "T00:00:00Z")
     private val day = CALENDAR_DAY_MS
 
     @Test
@@ -104,12 +105,12 @@ class CalendarPremieresTest {
 
     @Test
     fun seriesIsCheckedUntilItsPremiereIsOlderThanTheWindow() {
-        assertTrue(needsPremiereCheck(null, now))
-        assertTrue(needsPremiereCheck(series(emptyList()), now))
-        assertTrue(needsPremiereCheck(series(listOf(episode(1, 1, "2026-12-09"))), now))
-        assertTrue(needsPremiereCheck(series(listOf(episode(1, 1, "2026-11-28"))), now))
-        assertFalse(needsPremiereCheck(series(listOf(episode(1, 1, "2026-11-20"))), now))
-        assertFalse(needsPremiereCheck(series(listOf(episode(1, 8, "2026-11-30"))), now))
+        assertTrue(needsPremiereCheck(null, now, ::midnight))
+        assertTrue(needsPremiereCheck(series(emptyList()), now, ::midnight))
+        assertTrue(needsPremiereCheck(series(listOf(episode(1, 1, "2026-12-09"))), now, ::midnight))
+        assertTrue(needsPremiereCheck(series(listOf(episode(1, 1, "2026-11-28"))), now, ::midnight))
+        assertFalse(needsPremiereCheck(series(listOf(episode(1, 1, "2026-11-20"))), now, ::midnight))
+        assertFalse(needsPremiereCheck(series(listOf(episode(1, 8, "2026-11-30"))), now, ::midnight))
     }
 
     private fun library(

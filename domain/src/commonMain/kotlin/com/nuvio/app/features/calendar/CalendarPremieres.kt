@@ -1,17 +1,16 @@
 package com.nuvio.app.features.calendar
 
-import com.nuvio.app.core.time.parseEpisodeReleaseEpochMs
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.notifications.isSeriesLibraryType
 import com.nuvio.app.features.servers.ServerItemRef
 
-internal const val PREMIERE_LEAD_MS = 7 * CALENDAR_DAY_MS
-internal const val PREMIERE_WINDOW_MS = 7 * CALENDAR_DAY_MS
-internal const val CALENDAR_MAX_PREMIERE_CANDIDATES = 50
+const val PREMIERE_LEAD_MS = 7 * CALENDAR_DAY_MS
+const val PREMIERE_WINDOW_MS = 7 * CALENDAR_DAY_MS
+const val CALENDAR_MAX_PREMIERE_CANDIDATES = 50
 
 private val YEAR_PATTERN = Regex("\\d{4}")
 
-internal fun calendarPremiereCandidates(
+fun calendarPremiereCandidates(
     library: List<LibraryItem>,
     progressContentIds: Set<String>,
     progressSeriesIds: Set<String>,
@@ -49,13 +48,13 @@ internal fun calendarPremiereCandidates(
     }
     .toList()
 
-internal fun releaseStartYear(releaseInfo: String?): Int? =
+fun releaseStartYear(releaseInfo: String?): Int? =
     releaseInfo?.let { YEAR_PATTERN.find(it)?.value?.toIntOrNull() }
 
-internal fun CalendarSeries.premiereEpisode(): CalendarEpisode? =
+fun CalendarSeries.premiereEpisode(): CalendarEpisode? =
     episodes.firstOrNull { it.season == 1 && it.episode == 1 }
 
-internal fun needsPremiereCheck(series: CalendarSeries?, nowMs: Long): Boolean {
+fun needsPremiereCheck(series: CalendarSeries?, nowMs: Long, parseEpisodeReleaseEpochMs: (String) -> Long?): Boolean {
     if (series == null || series.episodes.isEmpty()) return true
     val premiere = series.premiereEpisode() ?: return false
     val releasedAt = parseEpisodeReleaseEpochMs(premiere.released) ?: return true
