@@ -1,5 +1,6 @@
 package com.nuvio.app.features.search
 
+import com.nuvio.app.features.search.domain.applySearchHistoryEntry
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

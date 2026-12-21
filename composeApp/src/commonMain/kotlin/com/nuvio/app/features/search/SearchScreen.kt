@@ -193,12 +193,7 @@ fun SearchScreen(
     }
 
     ScreenActivityEffect(query, lastRequestedQuery, uiState.isLoading, uiState.sections) { screenActive ->
-        if (!screenActive) return@ScreenActivityEffect
-        val normalizedQuery = query.trim()
-        if (normalizedQuery.isBlank()) return@ScreenActivityEffect
-        if (lastRequestedQuery != normalizedQuery) return@ScreenActivityEffect
-        if (uiState.isLoading || uiState.sections.isEmpty()) return@ScreenActivityEffect
-        SearchHistoryRepository.recordSearch(normalizedQuery)
+        if (screenActive) SearchHistoryRepository.recordResult(query, lastRequestedQuery, uiState)
     }
 
     ScreenActivityEffect(networkStatusUiState.condition, query, addonRefreshKey) { screenActive ->
