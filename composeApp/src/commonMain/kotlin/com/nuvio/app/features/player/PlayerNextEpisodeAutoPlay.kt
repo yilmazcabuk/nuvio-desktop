@@ -284,8 +284,9 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
         // on to the next source auto selection would pick when falling back is on, the way the
         // stream screen does. Only the last failure is shown.
         val resolveRun = selectedStream?.let { stream ->
-            resolveWithSourceFallback<StreamItem, DirectDebridPlayableResult>(
+            resolveWithSourceFallback<StreamItem, StreamItem, DirectDebridPlayableResult>(
                 first = stream,
+                identity = { it.playerSourceIdentityKey() },
                 maxSources = if (settings.streamAutoPlayFallbackActive) settings.streamAutoPlayFallbackMaxSources else 0,
                 resolve = { candidate ->
                     when (

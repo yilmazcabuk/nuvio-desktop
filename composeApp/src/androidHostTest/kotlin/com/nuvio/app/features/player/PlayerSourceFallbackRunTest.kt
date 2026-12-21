@@ -58,6 +58,7 @@ class PlayerSourceFallbackRunTest {
         maxSources: Int = 3,
     ): PlayerSourceFallbackRun<String, String> = resolveWithSourceFallback(
         first = sources[0],
+        identity = { it.playerSourceIdentityKey() },
         maxSources = maxSources,
         resolve = { stream -> outcomes[stream] ?: error("${stream.name} was not expected to be tried") },
         nextCandidate = { _, triedKeys -> sources.firstOrNull { it.playerSourceIdentityKey() !in triedKeys } },

@@ -20,21 +20,21 @@ enum class AutoSkipSegmentType(val storedValue: String) {
     }
 }
 
-internal fun SkipInterval.autoSkipKey(): String =
+fun SkipInterval.autoSkipKey(): String =
     "$provider:$type:$startTime:$endTime"
 
-internal fun List<SkipInterval>.autoSkipKeysCompletedBy(positionMs: Long): Set<String> {
+fun List<SkipInterval>.autoSkipKeysCompletedBy(positionMs: Long): Set<String> {
     if (positionMs <= 0L) return emptySet()
     return asSequence()
         .filter { interval -> interval.endTime * 1000.0 <= positionMs.toDouble() }
         .mapTo(linkedSetOf()) { interval -> interval.autoSkipKey() }
 }
 
-internal fun SkipInterval.shouldAutoSkip(selectedTypes: Set<AutoSkipSegmentType>): Boolean =
+fun SkipInterval.shouldAutoSkip(selectedTypes: Set<AutoSkipSegmentType>): Boolean =
     startTime.isFinite() && endTime.isFinite() && startTime >= 0 && endTime > startTime &&
         AutoSkipSegmentType.fromSkipIntervalType(type) in selectedTypes
 
-internal fun List<SkipInterval>.intervalsAtSeekPositions(fromMs: Long, toMs: Long): List<SkipInterval> =
+fun List<SkipInterval>.intervalsAtSeekPositions(fromMs: Long, toMs: Long): List<SkipInterval> =
     filter { interval ->
         AutoSkipSegmentType.fromSkipIntervalType(interval.type) != null &&
             listOf(fromMs, toMs).any { position ->

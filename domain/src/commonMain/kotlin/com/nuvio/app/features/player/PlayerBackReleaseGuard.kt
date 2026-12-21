@@ -1,6 +1,6 @@
 package com.nuvio.app.features.player
 
-internal fun dispatchNavigationBack(
+fun dispatchNavigationBack(
     isPlayerRoute: Boolean,
     playerBack: (() -> Unit)?,
     pop: () -> Unit,
@@ -21,7 +21,7 @@ internal fun dispatchNavigationBack(
  * on a retry or navigate twice. Failures keep navigation closed and restore retryability where a
  * retry is still safe.
  */
-internal class PlayerBackReleaseGuard {
+class PlayerBackReleaseGuard {
     private var inFlight: Boolean = false
     private var nextAttemptId: Long = 0L
     private var activeAttemptId: Long? = null

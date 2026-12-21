@@ -28,6 +28,7 @@ import com.nuvio.app.features.p2p.P2pStreamingState
 import com.nuvio.app.features.player.skip.AutoSkipSegmentType
 import com.nuvio.app.features.player.skip.NextEpisodeInfo
 import com.nuvio.app.features.player.skip.PlayerNextEpisodeRules
+import com.nuvio.app.features.player.skip.currentDateComponents
 import com.nuvio.app.features.player.skip.SkipIntroRepository
 import com.nuvio.app.features.player.skip.SkipIntervalLookup
 import com.nuvio.app.features.player.skip.autoSkipKey
@@ -877,6 +878,8 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
                 videos = playerMetaVideos,
                 currentSeason = curSeason,
                 currentEpisode = curEpisode,
+                seasonOf = { it.season },
+                episodeOf = { it.episode },
             )
         }
         val nextSeason = nextVideo?.season
@@ -899,6 +902,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
                 metaId = parentMetaId,
                 episode = nextVideo,
             )
+            val hasAired = PlayerNextEpisodeRules.hasEpisodeAired(nextVideo.released, currentDateComponents())
             NextEpisodeInfo(
                 videoId = nextVideo.id,
                 season = nextSeason,
@@ -907,9 +911,9 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
                 thumbnail = nextVideo.thumbnail,
                 overview = nextVideo.overview,
                 released = nextVideo.released,
-                hasAired = PlayerNextEpisodeRules.hasEpisodeAired(nextVideo.released),
+                hasAired = hasAired,
                 isWatched = isWatched,
-                unairedMessage = if (!PlayerNextEpisodeRules.hasEpisodeAired(nextVideo.released)) {
+                unairedMessage = if (!hasAired) {
                     "$airsPrefix ${nextVideo.released ?: tbaLabel}"
                 } else null,
             )

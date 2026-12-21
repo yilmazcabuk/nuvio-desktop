@@ -3,28 +3,7 @@ package com.nuvio.app.features.player
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-const val DEFAULT_STILL_WATCHING_EPISODE_THRESHOLD = 3
-const val MIN_STILL_WATCHING_EPISODE_THRESHOLD = 2
-const val MAX_STILL_WATCHING_EPISODE_THRESHOLD = 6
-
-internal const val STILL_WATCHING_COUNTDOWN_SECONDS = 60
 private const val STILL_WATCHING_COUNTDOWN_TICK_MS = 1_000L
-
-internal fun shouldEnterStillWatchingPrompt(
-    stillWatchingEnabled: Boolean,
-    autoPlayNextEpisodeEnabled: Boolean,
-    nextEpisodeHasAired: Boolean,
-    consecutiveAutoPlayCount: Int,
-    threshold: Int,
-): Boolean = stillWatchingEnabled &&
-    autoPlayNextEpisodeEnabled &&
-    nextEpisodeHasAired &&
-    consecutiveAutoPlayCount >= threshold
-
-internal fun nextConsecutiveAutoPlayCount(
-    currentCount: Int,
-    isAutoPlay: Boolean,
-): Int = if (isAutoPlay) currentCount + 1 else 0
 
 internal fun PlayerScreenRuntime.countEpisodeSwitch(isAutoPlay: Boolean) {
     consecutiveAutoPlayCount = nextConsecutiveAutoPlayCount(consecutiveAutoPlayCount, isAutoPlay)

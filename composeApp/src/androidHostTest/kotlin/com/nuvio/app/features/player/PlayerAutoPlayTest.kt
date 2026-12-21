@@ -322,6 +322,8 @@ class PlayerAutoPlayTest {
             videos = listOf(episodes[0], episodes[3], episodes[4]),
             currentSeason = 1,
             currentEpisode = 1,
+            seasonOf = { it.season },
+            episodeOf = { it.episode },
         )
         assertEquals(4, next?.episode)
     }

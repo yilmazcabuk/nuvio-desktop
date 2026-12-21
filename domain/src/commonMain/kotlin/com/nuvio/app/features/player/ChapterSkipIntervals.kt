@@ -13,7 +13,7 @@ import com.nuvio.app.features.player.skip.segmentCategory
  * Matched types: OP/Opening, ED/Ending/Credits, Recap/Previously, Intro, Post-Credits.
  * "Intro" is promoted to opening only when no dedicated OP/Opening chapter exists.
  */
-internal object ChapterSkipIntervals {
+object ChapterSkipIntervals {
 
     private const val PROVIDER = "chapters"
 
@@ -108,7 +108,7 @@ internal object ChapterSkipIntervals {
  * For movies, API results take full priority when they have any data, because
  * IntroDB provides movie-credits + post-credits with proper trimming.
  */
-internal fun mergeSkipIntervals(
+fun mergeSkipIntervals(
     apiIntervals: List<SkipInterval>,
     chapterIntervals: List<SkipInterval>,
     isMovie: Boolean = false

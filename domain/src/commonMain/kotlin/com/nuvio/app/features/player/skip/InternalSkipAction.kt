@@ -2,12 +2,12 @@ package com.nuvio.app.features.player.skip
 
 import com.nuvio.app.features.watching.domain.isShortPlaceholderDuration
 
-internal data class InternalSkipAction(
+data class InternalSkipAction(
     val targetMs: Long,
     val skipsToPostCredits: Boolean,
 )
 
-internal fun SkipInterval.internalSkipAction(
+fun SkipInterval.internalSkipAction(
     intervals: List<SkipInterval>,
     durationMs: Long = 0L,
 ): InternalSkipAction? {

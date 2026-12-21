@@ -1,12 +1,12 @@
 package com.nuvio.app.features.player.skip
 
-internal sealed interface SkipIntervalLookup {
+sealed interface SkipIntervalLookup {
     data class Imdb(val imdbId: String, val season: Int, val episode: Int) : SkipIntervalLookup
     data class Mal(val malId: String, val episode: Int) : SkipIntervalLookup
     data class Kitsu(val kitsuId: String, val episode: Int) : SkipIntervalLookup
 }
 
-internal fun resolveSkipIntervalLookup(
+fun resolveSkipIntervalLookup(
     videoId: String?,
     season: Int?,
     episode: Int?,
