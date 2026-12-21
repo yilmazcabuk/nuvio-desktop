@@ -53,3 +53,16 @@ internal expect object DownloadsPlatformDownloader {
 
     fun openDownloadsDirectory(): Boolean
 }
+
+internal fun DownloadItem.restorePaused(): DownloadItem =
+    if (status == DownloadStatus.Downloading) copy(status = DownloadStatus.Paused, errorMessage = null) else this
+
+internal suspend fun DownloadPlatformRequest.transferFromSource(
+    partialBytes: () -> Long,
+    transfer: suspend (DownloadPlatformRequest) -> Long?,
+): Long? {
+    val source = item.torrentSource ?: return transfer(this)
+    return transferFromTorrentStream(item, source, partialBytes) { streamUrl ->
+        transfer(DownloadPlatformRequest(item.copy(sourceUrl = streamUrl, sourceHeaders = emptyMap())))
+    }
+}

@@ -121,25 +121,8 @@ internal actual object DownloadsPlatformDownloader {
 
             try {
                 DownloadSubtitles.prepare(request.item, NSURL.fileURLWithPath(destinationPath).absoluteString!!)
-                val torrentSource = request.item.torrentSource
-                val totalBytes = if (torrentSource == null) {
-                    downloadToDestination(request, tempPath, destinationPath, handle, onProgress)
-                } else {
-                    transferFromTorrentStream(
-                        item = request.item,
-                        source = torrentSource,
-                        partialBytes = { fileSizeOrNull(tempPath) ?: 0L },
-                    ) { streamUrl ->
-                        downloadToDestination(
-                            request = DownloadPlatformRequest(
-                                request.item.copy(sourceUrl = streamUrl, sourceHeaders = emptyMap()),
-                            ),
-                            tempPath = tempPath,
-                            destinationPath = destinationPath,
-                            handle = handle,
-                            onProgress = onProgress,
-                        )
-                    }
+                val totalBytes = request.transferFromSource({ fileSizeOrNull(tempPath) ?: 0L }) { source ->
+                    downloadToDestination(source, tempPath, destinationPath, handle, onProgress)
                 }
 
                 val localFileUri = NSURL.fileURLWithPath(destinationPath).absoluteString ?: "file://$destinationPath"
@@ -155,12 +138,7 @@ internal actual object DownloadsPlatformDownloader {
         return handle
     }
 
-    actual fun restoreItem(item: DownloadItem): DownloadItem =
-        if (item.status == DownloadStatus.Downloading) {
-            item.copy(status = DownloadStatus.Paused, errorMessage = null)
-        } else {
-            item
-        }
+    actual fun restoreItem(item: DownloadItem): DownloadItem = item.restorePaused()
 
     actual fun removeFile(localFileUri: String?): Boolean {
         if (localFileUri.isNullOrBlank()) return false
@@ -276,17 +254,15 @@ internal class IosDownloadDelegate(
         result = nextResult
 
         if (statusCode in 200..299) {
-            val isPartialResume = attemptedRangeRequest && statusCode == 206 && resumeFromBytes > 0L
-            startingBytesForResponse = if (isPartialResume) resumeFromBytes else 0L
-            bytesWrittenForResponse = 0L
-            totalBytesForResponse = resolveTotalBytes(
-                startingBytes = startingBytesForResponse,
-                isPartialResume = isPartialResume,
-                contentRangeHeader = nextResult.contentRange,
-                contentLength = nextResult.contentLength,
+            val resume = resolveDownloadResume(
+                if (attemptedRangeRequest) resumeFromBytes else 0L,
+                statusCode, nextResult.contentRange, nextResult.contentLength,
             )
+            startingBytesForResponse = resume.start
+            bytesWrittenForResponse = 0L
+            totalBytesForResponse = resume.total
 
-            outputFile = fopen(tempPath, if (isPartialResume) "ab" else "wb") ?: run {
+            outputFile = fopen(tempPath, if (resume.append) "ab" else "wb") ?: run {
                 fileError = IllegalStateException(runBlocking { getString(Res.string.downloads_error_open_partial_file_failed) })
                 null
             }
@@ -457,44 +433,22 @@ private suspend fun downloadToDestination(
     handle: IosDownloadsTaskHandle,
     onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
 ): Long? {
-    var resumeFromBytes = fileSizeOrNull(tempPath)?.coerceAtLeast(0L) ?: 0L
-
-    var attemptedRangeRequest = resumeFromBytes > 0L
-    var result = performDownloadRequest(
-        request = request,
-        rangeStart = if (attemptedRangeRequest) resumeFromBytes else null,
-        resumeFromBytes = resumeFromBytes,
-        tempPath = tempPath,
-        handle = handle,
-        onProgress = onProgress,
+    val (resumeFromBytes, result) = resumeDownload(
+        offset = fileSizeOrNull(tempPath)?.coerceAtLeast(0L) ?: 0L,
+        request = { start ->
+            performDownloadRequest(request, start.takeIf { it > 0L }, start, tempPath, handle, onProgress)
+        },
+        mustRestart = { it.statusCode == 416 },
+        discard = { removePathIfExists(tempPath) },
     )
-
-    if (attemptedRangeRequest && result.statusCode == 416) {
-        removePathIfExists(tempPath)
-        resumeFromBytes = 0L
-        attemptedRangeRequest = false
-        result = performDownloadRequest(
-            request = request,
-            rangeStart = null,
-            resumeFromBytes = 0L,
-            tempPath = tempPath,
-            handle = handle,
-            onProgress = onProgress,
-        )
-    }
 
     if (result.statusCode !in 200..299) {
         error(runBlocking { getString(Res.string.network_request_failed_http, result.statusCode) })
     }
 
-    val isPartialResume = attemptedRangeRequest && result.statusCode == 206 && resumeFromBytes > 0L
-    val startingBytes = if (isPartialResume) resumeFromBytes else 0L
-    val totalBytes = resolveTotalBytes(
-        startingBytes = startingBytes,
-        isPartialResume = isPartialResume,
-        contentRangeHeader = result.contentRange,
-        contentLength = result.contentLength,
-    )
+    val totalBytes = resolveDownloadResume(
+        resumeFromBytes, result.statusCode, result.contentRange, result.contentLength,
+    ).total
 
     removePathIfExists(destinationPath)
     val moved = NSFileManager.defaultManager.moveItemAtPath(
@@ -590,29 +544,4 @@ private fun String.toLocalPath(): String? {
         return NSURL(string = value).path ?: value.removePrefix("file://")
     }
     return value.takeIf { it.isNotBlank() }
-}
-
-private fun resolveTotalBytes(
-    startingBytes: Long,
-    isPartialResume: Boolean,
-    contentRangeHeader: String?,
-    contentLength: Long?,
-): Long? {
-    parseContentRangeTotal(contentRangeHeader)?.let { return it }
-    val normalizedLength = contentLength?.takeIf { it > 0L } ?: return null
-    return if (isPartialResume && startingBytes > 0L) {
-        startingBytes + normalizedLength
-    } else {
-        normalizedLength
-    }
-}
-
-private fun parseContentRangeTotal(headerValue: String?): Long? {
-    val value = headerValue?.trim().orEmpty()
-    if (value.isBlank()) return null
-    val slashIndex = value.lastIndexOf('/')
-    if (slashIndex == -1 || slashIndex == value.lastIndex) return null
-    val totalPart = value.substring(slashIndex + 1).trim()
-    if (totalPart == "*") return null
-    return totalPart.toLongOrNull()?.takeIf { it > 0L }
 }

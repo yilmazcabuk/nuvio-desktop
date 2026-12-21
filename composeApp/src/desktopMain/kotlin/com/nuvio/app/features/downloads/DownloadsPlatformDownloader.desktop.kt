@@ -7,7 +7,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
@@ -31,12 +30,7 @@ internal actual object DownloadsPlatformDownloader {
     private val downloadsDir: File
         get() = File(DesktopStorage.rootDir.resolve("downloads").also { it.createDirectories() }.toUri())
 
-    actual fun restoreItem(item: DownloadItem): DownloadItem =
-        if (item.status == DownloadStatus.Downloading) {
-            item.copy(status = DownloadStatus.Paused, errorMessage = null)
-        } else {
-            item
-        }
+    actual fun restoreItem(item: DownloadItem): DownloadItem = item.restorePaused()
 
     actual fun start(
         request: DownloadPlatformRequest,
@@ -52,23 +46,10 @@ internal actual object DownloadsPlatformDownloader {
             val destination = File(downloadsDir, request.destinationFileName)
             val tempFile = File(downloadsDir, "${request.destinationFileName}.part")
 
-            // Dropped connections are retried in place (resuming from the .part file) with backoff.
-            // The retry budget resets whenever an attempt makes progress, so long downloads survive
-            // periodic disconnects and only fail after repeated attempts that receive nothing.
-            var failedAttemptsWithoutProgress = 0
-            while (true) {
-                val bytesBeforeAttempt = tempFile.partialLength()
-                try {
-                    val source = request.item.torrentSource
-                    val totalBytes = if (source == null) {
-                        transferToTempFile(request, tempFile, onProgress)
-                    } else {
-                        transferFromTorrentStream(request.item, source, tempFile::partialLength) { streamUrl ->
-                            val localRequest = DownloadPlatformRequest(
-                                request.item.copy(sourceUrl = streamUrl, sourceHeaders = emptyMap()),
-                            )
-                            transferToTempFile(localRequest, tempFile, onProgress)
-                        }
+            try {
+                retryInterruptedDownload(tempFile::partialLength, transient = { it is IOException }) {
+                    val totalBytes = request.transferFromSource(tempFile::partialLength) { source ->
+                        transferToTempFile(source, tempFile, onProgress)
                     }
 
                     if (destination.exists()) {
@@ -81,23 +62,13 @@ internal actual object DownloadsPlatformDownloader {
 
                     val finalSize = destination.length()
                     onSuccess(destination.toURI().toString(), totalBytes ?: finalSize)
-                    return@launch
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: IOException) {
-                    if (tempFile.partialLength() > bytesBeforeAttempt) {
-                        failedAttemptsWithoutProgress = 0
-                    }
-                    failedAttemptsWithoutProgress++
-                    if (failedAttemptsWithoutProgress > MaxTransientRetries) {
-                        onFailure(error.message?.takeIf { it.isNotBlank() && it != "closed" } ?: "Connection lost")
-                        return@launch
-                    }
-                    delay(retryDelayMs(failedAttemptsWithoutProgress))
-                } catch (error: Throwable) {
-                    onFailure(error.message ?: "Download failed")
-                    return@launch
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: IOException) {
+                onFailure(error.message?.takeIf { it.isNotBlank() && it != "closed" } ?: "Connection lost")
+            } catch (error: Throwable) {
+                onFailure(error.message ?: "Download failed")
             }
         }.invokeOnCompletion { error ->
             if (error is CancellationException) onPaused()
@@ -148,16 +119,16 @@ internal actual object DownloadsPlatformDownloader {
         tempFile: File,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): Long? {
-        var resumeFromBytes = tempFile.partialLength()
-        var response = sendDownloadRequest(request, resumeFromBytes.takeIf { it > 0L })
-
-        if (resumeFromBytes > 0L && (response.statusCode() == 416 ||
-                response.statusCode() == 206 && response.contentRange()?.start != resumeFromBytes)
-        ) {
-            response.body().close()
-            resumeFromBytes = 0L
-            response = sendDownloadRequest(request, null)
-        }
+        val offset = tempFile.partialLength()
+        val (resumeFromBytes, response) = resumeDownload(
+            offset = offset,
+            request = { start -> sendDownloadRequest(request, start.takeIf { it > 0L }) },
+            mustRestart = { response ->
+                response.statusCode() == 416 ||
+                    (response.statusCode() == 206 && response.contentRange()?.start != offset)
+            },
+            discard = { it.body().close() },
+        )
 
         val statusCode = response.statusCode()
         val freshRangeEndExclusive = if (statusCode == 206 && resumeFromBytes == 0L) {
@@ -172,31 +143,25 @@ internal actual object DownloadsPlatformDownloader {
         }
         if (statusCode !in 200..299) {
             response.body().close()
-            if (statusCode == 408 || statusCode == 429 || statusCode in 500..599) {
+            if (isTransientDownloadStatus(statusCode)) {
                 throw IOException("Download failed with HTTP $statusCode")
             }
             error("Download failed with HTTP $statusCode")
         }
 
-        val isPartialResume = statusCode == 206 && resumeFromBytes > 0L
-        val appendToTemp = isPartialResume
-        val startingBytes = if (appendToTemp) resumeFromBytes else 0L
-        if (!appendToTemp && tempFile.exists()) {
-            tempFile.delete()
-        }
-
-        val totalBytes = resolveTotalBytes(
-            startingBytes = startingBytes,
-            isPartialResume = isPartialResume,
-            contentRangeHeader = response.headers().firstValue("Content-Range").orElse(null),
-            contentLength = response.headers().firstValue("Content-Length").orElse(null)?.toLongOrNull(),
+        val resume = resolveDownloadResume(
+            resumeFromBytes, statusCode,
+            response.headers().firstValue("Content-Range").orElse(null),
+            response.headers().firstValue("Content-Length").orElse(null)?.toLongOrNull(),
         )
-        var downloadedBytes = startingBytes
+        if (!resume.append && tempFile.exists()) tempFile.delete()
+        val totalBytes = resume.total
+        var downloadedBytes = resume.start
         onProgress(downloadedBytes, totalBytes)
         var lastProgressAtNanos = System.nanoTime()
 
         response.body().use { input ->
-            FileOutputStream(tempFile, appendToTemp).use { output ->
+            FileOutputStream(tempFile, resume.append).use { output ->
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                 while (true) {
                     currentCoroutineContext().ensureActive()
@@ -263,13 +228,7 @@ private class DesktopDownloadsTaskHandle(
     }
 }
 
-private const val MaxTransientRetries = 10
 private const val ProgressIntervalNanos = 1_000_000_000L
-private const val MaxRetryDelayMs = 30_000L
-
-/** 2s, 4s, 8s, 16s, then capped at 30s. */
-private fun retryDelayMs(failedAttempts: Int): Long =
-    (1_000L shl failedAttempts.coerceIn(1, 5)).coerceAtMost(MaxRetryDelayMs)
 
 private fun File.partialLength(): Long =
     takeIf { it.exists() }?.length()?.coerceAtLeast(0L) ?: 0L
@@ -283,41 +242,5 @@ private fun String.toLocalFileOrNull(): File? =
         }
     }.getOrNull()
 
-private fun resolveTotalBytes(
-    startingBytes: Long,
-    isPartialResume: Boolean,
-    contentRangeHeader: String?,
-    contentLength: Long?,
-): Long? {
-    parseContentRangeTotal(contentRangeHeader)?.let { return it }
-    val normalizedLength = contentLength?.takeIf { it > 0L } ?: return null
-    return if (isPartialResume && startingBytes > 0L) {
-        startingBytes + normalizedLength
-    } else {
-        normalizedLength
-    }
-}
-
-private data class ContentRange(val start: Long, val end: Long, val total: Long?)
-
-private val ContentRangePattern = Regex("""bytes (\d+)-(\d+)/(\d+|\*)""", RegexOption.IGNORE_CASE)
-
-private fun HttpResponse<*>.contentRange(): ContentRange? {
-    val header = headers().firstValue("Content-Range").orElse(null)?.trim() ?: return null
-    val (firstByte, lastByte, totalBytes) = ContentRangePattern.matchEntire(header)?.destructured ?: return null
-    val start = firstByte.toLongOrNull() ?: return null
-    val end = lastByte.toLongOrNull() ?: return null
-    val total = if (totalBytes == "*") null else totalBytes.toLongOrNull() ?: return null
-    if (end < start || (total != null && end >= total)) return null
-    return ContentRange(start, end, total)
-}
-
-private fun parseContentRangeTotal(headerValue: String?): Long? {
-    val value = headerValue?.trim().orEmpty()
-    if (value.isBlank()) return null
-    val slashIndex = value.lastIndexOf('/')
-    if (slashIndex == -1 || slashIndex == value.lastIndex) return null
-    val totalPart = value.substring(slashIndex + 1).trim()
-    if (totalPart == "*") return null
-    return totalPart.toLongOrNull()?.takeIf { it > 0L }
-}
+private fun HttpResponse<*>.contentRange(): DownloadRange? =
+    parseDownloadRange(headers().firstValue("Content-Range").orElse(null))

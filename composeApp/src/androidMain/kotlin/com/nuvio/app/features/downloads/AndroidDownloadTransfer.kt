@@ -63,15 +63,15 @@ internal suspend fun transferAndroidDownload(
                         return@use
                     }
                     if (!response.isSuccessful) throw DownloadHttpException(response.code)
-                    val range = response.header("Content-Range")?.let(::parseDownloadContentRange)
+                    val range = parseDownloadRange(response.header("Content-Range"), strictUnit = true)
                     val resumed = response.code == 206
-                    if (resumed && (range == null || range.first != offset)) {
+                    if (resumed && range?.start != offset) {
                         throw IOException("Server returned an invalid download range")
                     }
                     val startingBytes = if (resumed) offset else 0L
                     val body = response.body ?: throw IOException("Download response is empty")
                     val contentLength = body.contentLength().takeIf { it >= 0L }
-                    val totalBytes = range?.second ?: contentLength?.let { startingBytes + it }
+                    val totalBytes = range?.total ?: contentLength?.let { startingBytes + it }
                     val responseValidator = response.header("ETag")?.takeUnless { it.startsWith("W/") }
                         ?: response.header("Last-Modified")
                     onHeaders(totalBytes, responseValidator)
@@ -111,13 +111,4 @@ internal suspend fun transferAndroidDownload(
     } finally {
         activeCall.get()?.cancel()
     }
-}
-
-internal fun parseDownloadContentRange(value: String): Pair<Long, Long?>? {
-    val match = Regex("bytes (\\d+)-(\\d+)/(\\d+|\\*)").matchEntire(value.trim()) ?: return null
-    val start = match.groupValues[1].toLongOrNull() ?: return null
-    val end = match.groupValues[2].toLongOrNull() ?: return null
-    val total = match.groupValues[3].toLongOrNull()
-    if (end < start || (total != null && end >= total)) return null
-    return start to total
 }
