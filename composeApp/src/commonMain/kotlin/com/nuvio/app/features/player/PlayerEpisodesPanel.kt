@@ -317,6 +317,17 @@ private fun EpisodeSeasonChip(
 }
 
 @Composable
+internal fun MetaVideo.playerControlsEpisodeCode(includeEpisodeOnly: Boolean = true): String? {
+    val seasonNumber = season
+    val episodeNumber = episode ?: return null
+    return when {
+        seasonNumber != null -> stringResource(Res.string.compose_player_episode_code_full, seasonNumber, episodeNumber)
+        includeEpisodeOnly -> stringResource(Res.string.compose_player_episode_code_episode_only, episodeNumber)
+        else -> null
+    }
+}
+
+@Composable
 private fun EpisodeRow(
     episode: MetaVideo,
     isCurrent: Boolean,
@@ -328,18 +339,7 @@ private fun EpisodeRow(
     val cardShape = RoundedCornerShape(16.dp)
     val shouldBlurArtwork = blurUnwatchedEpisodes && !isWatched
     val playingDescription = stringResource(Res.string.compose_player_playing)
-    val episodeCode = when {
-        episode.season != null && episode.episode != null -> stringResource(
-            Res.string.compose_player_episode_code_full,
-            episode.season,
-            episode.episode,
-        )
-        episode.episode != null -> stringResource(
-            Res.string.compose_player_episode_code_episode_only,
-            episode.episode,
-        )
-        else -> null
-    }
+    val episodeCode = episode.playerControlsEpisodeCode()
 
     Row(
         modifier = Modifier
@@ -455,15 +455,7 @@ private fun EpisodeStreamsPanelContent(
             )
             Text(
                 text = buildString {
-                    if (episode.season != null && episode.episode != null) {
-                        append(
-                            stringResource(
-                                Res.string.compose_player_episode_code_full,
-                                episode.season,
-                                episode.episode,
-                            ),
-                        )
-                    }
+                    episode.playerControlsEpisodeCode(includeEpisodeOnly = false)?.let { append(it) }
                     if (episode.title.isNotBlank()) {
                         if (isNotEmpty()) append(" • ")
                         append(episode.title)

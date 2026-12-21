@@ -247,7 +247,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     val playerControlAutoSyncCues = buildPlayerControlSubtitleCueItems()
     val themeColors = MaterialTheme.nuvio.colors
     val selectedEpisodeLabel = episodeStreamsPanelState.selectedEpisode?.let { selected ->
-        val selectedCode = selected.playerControlsEpisodeCode()
+        val selectedCode = selected.playerControlsEpisodeCode().orEmpty()
         buildString {
             append(selectedCode)
             if (selected.title.isNotBlank()) {
@@ -2007,7 +2007,7 @@ private fun PlayerScreenRuntime.buildPlayerControlEpisodeItems(): List<PlayerCon
                 index = index,
                 id = video.id,
                 title = video.title,
-                code = video.playerControlsEpisodeCode(),
+                code = video.playerControlsEpisodeCode().orEmpty(),
                 overview = video.overview.orEmpty(),
                 thumbnail = video.thumbnail.orEmpty(),
                 released = video.released
@@ -2051,14 +2051,6 @@ private fun PlayerScreenRuntime.buildPlayerControlSeasonItems(
     }
     return items
 }
-
-@Composable
-private fun MetaVideo.playerControlsEpisodeCode(): String =
-    when {
-        season != null && episode != null -> stringResource(Res.string.compose_player_episode_code_full, season, episode)
-        episode != null -> stringResource(Res.string.compose_player_episode_code_episode_only, episode)
-        else -> ""
-    }
 
 @Composable
 private fun BoxScope.RenderPlaybackOverlays(
