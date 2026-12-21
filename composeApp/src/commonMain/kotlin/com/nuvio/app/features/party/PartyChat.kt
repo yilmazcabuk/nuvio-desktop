@@ -6,7 +6,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.serialization.json.JsonObject
 import kotlin.random.Random
 
 private object PartyChatApi : PartyChatRemote {
@@ -42,12 +41,4 @@ object PartyChat {
     fun setOpen(value: Boolean) = session.setOpen(value)
     fun send(text: String) = session.send(text)
     fun retry(key: String) = session.retry(key)
-    internal fun start(next: PartyChatRoom) = session.start(next)
-    internal fun stop() = session.stop()
-    internal fun refresh() = session.refresh()
-
-    internal fun receive(payload: JsonObject) {
-        val message = runCatching { partyJson.decodeFromJsonElement(PartyChatPayload.serializer(), payload) }.getOrNull()
-        message?.let { session.receive(it.toMessage()) }
-    }
 }
