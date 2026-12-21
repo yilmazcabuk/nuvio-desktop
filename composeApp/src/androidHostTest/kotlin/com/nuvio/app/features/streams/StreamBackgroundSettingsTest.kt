@@ -144,6 +144,8 @@ class StreamBackgroundSettingsTest {
                     liquidGlassNativeTabBarSupported = false,
                     switchProfileAvailable = false,
                     checkForUpdatesAvailable = false,
+                    notificationsEnabled = true,
+                    externalPlayerSupported = true,
                 )
             }
         }

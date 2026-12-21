@@ -99,11 +99,7 @@ class NextUpEpisodeFocusTest {
     @Test
     fun openDetailsShowsTheTappedEpisodeInATabbedRail() {
         MetaScreenSettingsRepository.setTabLayout(true)
-        val sections = MetaScreenSettingsRepository.uiState.value.items
-        MetaScreenSettingsRepository.moveByIndex(
-            fromIndex = sections.indexOfFirst { it.key == MetaScreenSectionKey.DETAILS },
-            toIndex = sections.indexOfFirst { it.key == MetaScreenSectionKey.EPISODES },
-        )
+        MetaScreenSettingsRepository.moveByKey(MetaScreenSectionKey.DETAILS, MetaScreenSectionKey.EPISODES)
         MetaScreenSettingsRepository.setTabGroup(MetaScreenSectionKey.DETAILS, 1)
         MetaScreenSettingsRepository.setTabGroup(MetaScreenSectionKey.EPISODES, 1)
 

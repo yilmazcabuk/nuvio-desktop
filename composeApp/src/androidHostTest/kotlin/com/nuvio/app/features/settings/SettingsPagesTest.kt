@@ -109,6 +109,7 @@ class SettingsPagesTest {
                         onStreamsClick = { opened = "streams" },
                         onContinueWatchingClick = { opened = "continue" },
                         onPosterCustomizationClick = { opened = "posters" },
+                        onHoverPreviewClick = { opened = "hover" },
                     )
                 }
             }
@@ -218,6 +219,8 @@ class SettingsPagesTest {
                     liquidGlassNativeTabBarSupported = true,
                     switchProfileAvailable = true,
                     checkForUpdatesAvailable = true,
+                    notificationsEnabled = true,
+                    externalPlayerSupported = true,
                 )
             }
         }
