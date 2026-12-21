@@ -4,7 +4,6 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.features.profiles.ProfileRepository
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -17,8 +16,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.ListSerializer
@@ -34,9 +31,6 @@ data class ServersUiState(
     val enabledConnections: List<ServerConnection>
         get() = connections.filter { it.enabled }
 }
-
-internal fun profileScopedDeviceId(clientId: String, profileId: Int): String =
-    if (profileId == 1) clientId else "$clientId-p$profileId"
 
 object ServerRepository : ServerDirectory {
     private val log = Logger.withTag("ServerRepository")
@@ -55,7 +49,6 @@ object ServerRepository : ServerDirectory {
     private val tokens = mutableMapOf<String, String>()
     private var syncState = ServerSyncState()
     private var localVersion = 0L
-    private val renewals = mutableMapOf<String, Mutex>()
     private val _localChanges = MutableSharedFlow<Int>(extraBufferCapacity = 8)
     val localChanges: SharedFlow<Int> = _localChanges.asSharedFlow()
 
@@ -113,67 +106,24 @@ object ServerRepository : ServerDirectory {
         return ServerSession(connection, token)
     }
 
+    private val access = AccessServers(
+        directory = this,
+        readSession = ::session,
+        generation = { generation },
+        currentProfile = { loadedProfileId },
+        setFailure = ::setFailure,
+        replaceToken = ::replaceToken,
+    )
+
     override suspend fun <T> call(
         connectionId: String,
         block: suspend (ServerProvider, ServerSession) -> T,
-    ): T {
-        val startedGeneration = generation
-        val connection = connection(connectionId) ?: throw ServerException(ServerFailure.NOT_FOUND)
-        if (!connection.enabled) throw ServerException(ServerFailure.UNREACHABLE)
-        val session = session(connectionId) ?: throw ServerException(ServerFailure.AUTH_REQUIRED)
-        val provider = provider(session.connection) ?: throw ServerException(ServerFailure.UNSUPPORTED)
-        return try {
-            execute(provider, session, block).also {
-                if (startedGeneration != generation) throw CancellationException("Server scope changed")
-                setFailure(connectionId, null)
-            }
-        } catch (error: ServerException) {
-            if (startedGeneration == generation &&
-                (error.failure == ServerFailure.AUTH_REQUIRED || error.failure == ServerFailure.UNREACHABLE)
-            ) {
-                setFailure(connectionId, error.failure)
-            }
-            throw error
-        }
-    }
+    ): T = access.call(connectionId, block)
 
-    /**
-     * For a play already running: renews like [call], but carries on when the server list changes, uses [started]
-     * when its connection is gone, and leaves the connection's failure state alone.
-     */
     override suspend fun <T> callForPlayback(
         started: ServerSession,
         block: suspend (ServerProvider, ServerSession) -> T,
-    ): T {
-        val session = session(started.connection.id) ?: started
-        val provider = provider(session.connection) ?: throw ServerException(ServerFailure.UNSUPPORTED)
-        return execute(provider, session, block)
-    }
-
-    private suspend fun <T> execute(
-        provider: ServerProvider,
-        session: ServerSession,
-        block: suspend (ServerProvider, ServerSession) -> T,
-    ): T = callWithRenewal(
-        session = session,
-        renewalDue = provider.renewalDue(session),
-        renew = { current, failure -> renewed(provider, current, failure) },
-        call = { block(provider, it) },
-    )
-
-    /** One renewal at a time per connection: a call that waited gets the token the first one saved. */
-    private suspend fun renewed(provider: ServerProvider, session: ServerSession, failure: ServerException?): ServerSession? {
-        val connectionId = session.connection.id
-        val mutex = synchronized(lock) { renewals.getOrPut(connectionId) { Mutex() } }
-        return mutex.withLock {
-            val latest = session(connectionId) ?: return@withLock null
-            if (latest.token != session.token) return@withLock latest
-            val profileId = loadedProfileId ?: return@withLock null
-            val token = provider.renewToken(latest, failure) ?: return@withLock null
-            if (!replaceToken(profileId, latest.connection, latest.token, token)) return@withLock null
-            ServerSession(latest.connection, token)
-        }
-    }
+    ): T = access.callForPlayback(started, block)
 
     /** Saves [token] only while [profileId] is loaded and the connection still holds [previous]. */
     private fun replaceToken(profileId: Int, connection: ServerConnection, previous: String, token: String): Boolean {
@@ -224,13 +174,7 @@ object ServerRepository : ServerDirectory {
     }
 
     fun setLibrarySelected(connectionId: String, libraryId: String, selected: Boolean) {
-        updateConnection(connectionId) { connection ->
-            connection.copy(
-                libraries = connection.libraries.map {
-                    if (it.id == libraryId) it.copy(selected = selected) else it
-                },
-            )
-        }
+        updateConnection(connectionId) { it.withLibrarySelected(libraryId, selected) }
     }
 
     fun setCatalogMetadata(connectionId: String, enabled: Boolean) {
@@ -265,18 +209,15 @@ object ServerRepository : ServerDirectory {
     fun syncSnapshot(profileId: Int): ServerSyncSnapshot? {
         ensureLoaded()
         if (loadedProfileId != profileId) return null
-        return ServerSyncSnapshot(
+        return serverSyncSnapshot(
             profileId = profileId,
             version = localVersion,
-            servers = _uiState.value.connections.mapNotNull { connection ->
-                token(connection.credentialRef)
-                    ?.let { token -> provider(connection)?.tokenForAccount(token) ?: token }
-                    ?.takeIf { it.length <= MAX_ACCOUNT_TOKEN_LENGTH }
-                    ?.let(connection::toSynced)
-            },
+            connections = _uiState.value.connections,
             pendingPush = syncState.pendingPush,
-            syncedKeys = syncState.syncedKeys?.toSet(),
-        )
+            syncedKeys = syncState.syncedKeys,
+        ) { connection ->
+            token(connection.credentialRef)?.let { provider(connection)?.tokenForAccount(it) ?: it }
+        }
     }
 
     fun applySync(snapshot: ServerSyncSnapshot, servers: List<SyncedServer>, keys: Set<String>): Boolean {
@@ -383,8 +324,6 @@ object ServerRepository : ServerDirectory {
         synchronized(lock) { tokens.remove(ref) }
         runCatching { ServerStorage.write(credentialKey(ref), null) }
     }
-
-    private const val MAX_ACCOUNT_TOKEN_LENGTH = 1024
 
     private fun connectionsKey(profileId: Int) = "profile.$profileId.connections"
 
