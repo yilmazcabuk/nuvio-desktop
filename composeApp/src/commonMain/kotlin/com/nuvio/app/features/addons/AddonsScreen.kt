@@ -631,6 +631,7 @@ private fun InstalledAddonCard(
                 }
             }
 
+            val error = addon.errorMessage
             when {
                 addon.isRefreshing -> {
                     Spacer(modifier = Modifier.height(16.dp))
@@ -641,10 +642,10 @@ private fun InstalledAddonCard(
                     )
                 }
 
-                addon.errorMessage != null && manifest == null -> {
+                error != null && manifest == null -> {
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = addon.errorMessage,
+                        text = error,
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.error,
                     )
