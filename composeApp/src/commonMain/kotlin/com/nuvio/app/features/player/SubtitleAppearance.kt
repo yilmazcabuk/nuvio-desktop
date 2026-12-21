@@ -24,7 +24,7 @@ data class SubtitleAppearance(
     ) : this(fontId, backgroundRadius, shadowEnabled, shadowOpacity, shadowSize, customizeAss = false)
 
     fun normalized(): SubtitleAppearance = copy(
-        fontId = fontId.takeIf { it in BuiltInSubtitleFonts || it.matches(Regex("custom-[a-f0-9-]{36}")) } ?: "default",
+        fontId = fontId.takeIf { it in BuiltInSubtitleFonts || SubtitleFontFileNames.isCustomId(it) } ?: "default",
         backgroundRadius = backgroundRadius.coerceIn(0, 24),
         shadowOpacity = shadowOpacity.coerceIn(0, 100),
         shadowSize = shadowSize.coerceIn(1, 8),

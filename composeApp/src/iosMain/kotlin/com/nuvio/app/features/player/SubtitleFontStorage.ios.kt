@@ -35,10 +35,10 @@ internal actual object SubtitleFontStorage {
 
     actual fun defaultFamily(): FontFamily = bundledFamily
 
-    private val directory get() = "${NSHomeDirectory()}/Library/Application Support/subtitle-fonts"
+    private val directory get() = "${NSHomeDirectory()}/Library/Application Support/${SubtitleFontFileNames.DIRECTORY}"
 
     private fun path(name: String): String {
-        require(name == "fonts.json" || name.matches(Regex("custom-[a-f0-9-]{36}")))
+        SubtitleFontFileNames.validate(name)
         return "$directory/$name"
     }
 

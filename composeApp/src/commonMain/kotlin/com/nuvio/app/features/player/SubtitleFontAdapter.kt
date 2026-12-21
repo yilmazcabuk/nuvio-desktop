@@ -15,15 +15,15 @@ internal val SubtitleFonts = ManageSubtitleFonts(PlatformSubtitleFonts) { "custo
 
 private object PlatformSubtitleFonts : SubtitleFontStore {
     override fun installed(): List<SubtitleFont> = runCatching {
-        val bytes = SubtitleFontStorage.read("fonts.json") ?: return emptyList()
+        val bytes = SubtitleFontStorage.read(SubtitleFontFileNames.INDEX) ?: return emptyList()
         Json.decodeFromString<List<StoredSubtitleFont>>(bytes.decodeToString())
-            .filter { it.id.matches(Regex("custom-[a-f0-9-]{36}")) }
+            .filter { SubtitleFontFileNames.isCustomId(it.id) }
             .map { SubtitleFont(it.id, it.name) }
     }.getOrDefault(emptyList())
 
     override fun saveIndex(fonts: List<SubtitleFont>) {
         val entries = fonts.map { StoredSubtitleFont(it.id, it.name) }
-        SubtitleFontStorage.write("fonts.json", Json.encodeToString(entries).encodeToByteArray())
+        SubtitleFontStorage.write(SubtitleFontFileNames.INDEX, Json.encodeToString(entries).encodeToByteArray())
     }
 
     override fun read(id: String) = SubtitleFontStorage.read(id)

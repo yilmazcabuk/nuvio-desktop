@@ -2,33 +2,40 @@ package com.nuvio.app.features.player
 
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.os.Build
 import androidx.compose.ui.text.font.FontFamily
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
-internal actual object SubtitleFontStorage {
-    actual fun defaultFamily(): FontFamily = FontFamily.SansSerif
-
-    private fun file(name: String): File {
-        require(name == "fonts.json" || name.matches(Regex("custom-[a-f0-9-]{36}")))
-        val context = requireNotNull(PlayerSettingsStorage.applicationContext())
-        return File(context.filesDir, "subtitle-fonts").resolve(name)
-    }
-
-    actual fun read(name: String): ByteArray? = file(name).takeIf {
-        it.isFile && it.length() <= MaxSubtitleFontBytes
-    }?.readBytes()
-
-    actual fun write(name: String, bytes: ByteArray) {
-        val target = file(name)
-        target.parentFile?.mkdirs()
-        val temporary = File(target.path + ".tmp")
-        temporary.writeBytes(bytes)
+internal fun replaceSubtitleFontFile(temporary: File, target: File) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        Files.move(
+            temporary.toPath(),
+            target.toPath(),
+            StandardCopyOption.ATOMIC_MOVE,
+            StandardCopyOption.REPLACE_EXISTING,
+        )
+    } else {
+        // On Android 24–25 renameTo uses a same-directory POSIX rename.
         check(temporary.renameTo(target))
     }
+}
 
-    actual fun remove(name: String) { file(name).delete() }
+internal actual object SubtitleFontStorage {
+    private val files = JvmSubtitleFontFiles {
+        requireNotNull(PlayerSettingsStorage.applicationContext()).filesDir
+    }
 
-    actual fun fontFamily(id: String): FontFamily? = file(id).takeIf { it.isFile }?.let {
+    actual fun defaultFamily(): FontFamily = FontFamily.SansSerif
+
+    actual fun read(name: String): ByteArray? = files.read(name)
+
+    actual fun write(name: String, bytes: ByteArray) = files.write(name, bytes)
+
+    actual fun remove(name: String) { files.file(name).delete() }
+
+    actual fun fontFamily(id: String): FontFamily? = files.file(id).takeIf { it.isFile }?.let {
         FontFamily(Typeface.createFromFile(it))
     }
 

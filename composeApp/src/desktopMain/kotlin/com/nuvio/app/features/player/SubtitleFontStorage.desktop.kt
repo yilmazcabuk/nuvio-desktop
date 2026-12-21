@@ -3,39 +3,33 @@ package com.nuvio.app.features.player
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.platform.Font
 import com.nuvio.app.core.storage.DesktopStorage
+import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 
+internal fun replaceSubtitleFontFile(temporary: File, target: File) {
+    Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+}
+
 internal actual object SubtitleFontStorage {
+    private val files = JvmSubtitleFontFiles { DesktopStorage.rootDir.toFile() }
+
     actual fun defaultFamily(): FontFamily = FontFamily.SansSerif
 
-    private fun file(name: String): Path {
-        require(name == "fonts.json" || name.matches(Regex("custom-[a-f0-9-]{36}")))
-        return DesktopStorage.rootDir.resolve("subtitle-fonts").resolve(name)
-    }
+    actual fun read(name: String): ByteArray? = files.read(name)
 
-    actual fun read(name: String): ByteArray? = file(name).takeIf {
-        Files.isRegularFile(it) && Files.size(it) <= MaxSubtitleFontBytes
-    }?.let(Files::readAllBytes)
-
-    actual fun write(name: String, bytes: ByteArray) {
-        val target = file(name)
-        Files.createDirectories(target.parent)
-        val temporary = target.resolveSibling(target.fileName.toString() + ".tmp")
-        Files.write(temporary, bytes)
-        Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING)
-    }
+    actual fun write(name: String, bytes: ByteArray) = files.write(name, bytes)
 
     actual fun remove(name: String) {
-        Files.deleteIfExists(file(name))
+        Files.deleteIfExists(files.file(name).toPath())
     }
 
     actual fun lineHeightEm(id: String): Float? =
         if (id.startsWith("custom-")) read(id)?.let(::subtitleFontLineHeightEm) else null
 
     actual fun fontFamily(id: String): FontFamily? =
-        file(id).takeIf(Files::isRegularFile)?.let { FontFamily(Font(id, Files.readAllBytes(it))) }
+        files.file(id).toPath().takeIf(Files::isRegularFile)?.let { FontFamily(Font(id, Files.readAllBytes(it))) }
 }
 
 internal object SubtitleFontResolver {
