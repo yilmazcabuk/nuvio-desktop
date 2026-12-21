@@ -3,7 +3,7 @@ package com.nuvio.app.features.debrid
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
-internal data class DebridTemplateBytes(val value: Long)
+data class DebridTemplateBytes(val value: Long)
 
 class DebridStreamTemplateEngine {
     fun render(template: String, values: Map<String, Any?>): String {

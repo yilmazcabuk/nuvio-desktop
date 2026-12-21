@@ -26,6 +26,11 @@ enum class DebridProviderAuthMethod {
     DeviceCode,
 }
 
+interface DebridCredentials {
+    val preferredResolverProviderId: String
+    fun apiKeyFor(providerId: String?): String
+}
+
 object DebridProviders {
     const val TORBOX_ID = "torbox"
     const val PREMIUMIZE_ID = "premiumize"
@@ -91,7 +96,7 @@ object DebridProviders {
     fun shortName(id: String?): String =
         byId(id)?.shortName ?: id?.trim()?.takeIf { it.isNotBlank() }?.uppercase().orEmpty()
 
-    fun configuredServices(settings: DebridSettings): List<DebridServiceCredential> =
+    fun configuredServices(settings: DebridCredentials): List<DebridServiceCredential> =
         registered.mapNotNull { provider ->
             settings.apiKeyFor(provider.id)
                 .trim()
@@ -99,20 +104,20 @@ object DebridProviders {
                 ?.let { apiKey -> DebridServiceCredential(provider, apiKey) }
         }
 
-    fun configuredResolverServices(settings: DebridSettings): List<DebridServiceCredential> =
+    fun configuredResolverServices(settings: DebridCredentials): List<DebridServiceCredential> =
         configuredServices(settings).filter { credential ->
             credential.provider.supports(DebridProviderCapability.ClientResolve) ||
                 credential.provider.supports(DebridProviderCapability.LocalTorrentResolve)
         }
 
-    fun preferredResolverService(settings: DebridSettings): DebridServiceCredential? {
+    fun preferredResolverService(settings: DebridCredentials): DebridServiceCredential? {
         val services = configuredResolverServices(settings)
         if (services.isEmpty()) return null
         val preferredId = byId(settings.preferredResolverProviderId)?.id
         return services.firstOrNull { it.provider.id == preferredId } ?: services.firstOrNull()
     }
 
-    fun configuredSourceNames(settings: DebridSettings): List<String> =
+    fun configuredSourceNames(settings: DebridCredentials): List<String> =
         configuredServices(settings).map { instantName(it.provider.id) }
 
     private fun String?.toFallbackDisplayName(): String {

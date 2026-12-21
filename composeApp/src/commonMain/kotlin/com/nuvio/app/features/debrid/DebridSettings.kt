@@ -6,7 +6,7 @@ data class DebridSettings(
     val enabled: Boolean = false,
     val cloudLibraryEnabled: Boolean = true,
     val providerApiKeys: Map<String, String> = emptyMap(),
-    val preferredResolverProviderId: String = "",
+    override val preferredResolverProviderId: String = "",
     val instantPlaybackPreparationLimit: Int = 0,
     val streamMaxResults: Int = 0,
     val streamSortMode: DebridStreamSortMode = DebridStreamSortMode.DEFAULT,
@@ -17,7 +17,7 @@ data class DebridSettings(
     val streamPreferences: DebridStreamPreferences = DebridStreamPreferences(),
     val streamNameTemplate: String = DebridStreamFormatterDefaults.NAME_TEMPLATE,
     val streamDescriptionTemplate: String = DebridStreamFormatterDefaults.DESCRIPTION_TEMPLATE,
-) {
+) : DebridCredentials {
     val torboxApiKey: String
         get() = apiKeyFor(DebridProviders.TORBOX_ID)
 
@@ -61,7 +61,7 @@ data class DebridSettings(
             streamNameTemplate.isNotBlank() ||
             streamDescriptionTemplate.isNotBlank()
 
-    fun apiKeyFor(providerId: String?): String {
+    override fun apiKeyFor(providerId: String?): String {
         val normalized = DebridProviders.byId(providerId)?.id
             ?: providerId?.trim()?.lowercase()
             ?: return ""
