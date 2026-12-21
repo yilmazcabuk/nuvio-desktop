@@ -10,31 +10,6 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-data class AudioTrack(
-    val index: Int,
-    val id: String,
-    val label: String,
-    val language: String? = null,
-    val isSelected: Boolean = false,
-)
-
-data class SubtitleTrack(
-    val index: Int,
-    val id: String,
-    val label: String,
-    val language: String? = null,
-    val isSelected: Boolean = false,
-    val isForced: Boolean = false,
-    val formatBadge: SubtitleFormatBadge? = null,
-)
-
-enum class SubtitleFormatBadge(val label: String) {
-    ASS("ASS"),
-    PGS("PGS"),
-    VOBSUB("VobSub"),
-    DVB("DVB"),
-}
-
 internal fun subtitleFormatBadgeForCodec(codec: String?): SubtitleFormatBadge? =
     when (codec?.trim()?.lowercase()) {
         "ass", "ssa" -> SubtitleFormatBadge.ASS
@@ -44,29 +19,13 @@ internal fun subtitleFormatBadgeForCodec(codec: String?): SubtitleFormatBadge? =
         else -> null
     }
 
-data class AddonSubtitle(
-    val id: String,
-    val url: String,
-    val language: String,
-    val display: String,
-    val addonName: String? = null,
-    val isSelected: Boolean = false,
-    val label: String? = null,
-    val title: String? = null,
-)
-
 internal enum class SubtitleTab {
     BuiltIn,
     Addons,
     Style,
 }
 
-const val SUBTITLE_DELAY_MIN_MS = -60_000
-const val SUBTITLE_DELAY_MAX_MS = 60_000
 const val SUBTITLE_DELAY_STEP_MS = 100
-const val SUBTITLE_AUTO_SYNC_REACTION_COMPENSATION_MS = 300L
-const val AUDIO_DELAY_MIN_MS = -60_000
-const val AUDIO_DELAY_MAX_MS = 60_000
 const val AUDIO_DELAY_STEP_MS = 25
 const val AUDIO_AMPLIFICATION_MIN_DB = 0
 const val AUDIO_AMPLIFICATION_MAX_DB = 10

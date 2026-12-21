@@ -55,19 +55,14 @@ fun rememberPlayerGestureController(restoreBrightness: Boolean): PlayerGestureCo
     val controller = rememberPlatformPlayerGestureController() ?: return null
     DisposableEffect(controller, restoreBrightness) {
         if (restoreBrightness) {
-            PlayerSettingsStorage.loadPlaybackBrightness()
-                ?.takeIf { it in 0f..1f }
-                ?.let(controller::setBrightness)
+            playbackPreferences.brightness()?.let(controller::setBrightness)
         }
         onDispose {}
     }
     return remember(controller) {
         object : PlayerGestureController by controller {
-            override fun setBrightness(level: Float): Float? {
-                if (!level.isFinite()) return null
-                return controller.setBrightness(level.coerceIn(0f, 1f))
-                    ?.also(PlayerSettingsStorage::savePlaybackBrightness)
-            }
+            override fun setBrightness(level: Float): Float? =
+                playbackPreferences.setBrightness(level, controller::setBrightness)
         }
     }
 }

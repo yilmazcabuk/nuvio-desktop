@@ -15,7 +15,7 @@ internal fun PlayerScreenRuntime.BindAudioDelayEffects() {
     LaunchedEffect(outputKey) {
         audioOutputKey = outputKey
         if (outputKey != null) {
-            audioDelayMs = PlayerTrackPreferenceStorage.loadAudioDelayMs(outputKey) ?: 0
+            audioDelayMs = playbackPreferences.audioDelay(outputKey)
         }
     }
 
@@ -25,8 +25,6 @@ internal fun PlayerScreenRuntime.BindAudioDelayEffects() {
 }
 
 internal fun PlayerScreenRuntime.setAudioDelay(delayMs: Int) {
-    val clamped = delayMs.coerceIn(AUDIO_DELAY_MIN_MS, AUDIO_DELAY_MAX_MS)
-    audioDelayMs = clamped
-    audioOutputKey?.let { PlayerTrackPreferenceStorage.saveAudioDelayMs(it, clamped) }
-    playerController?.setAudioDelayMs(clamped)
+    audioDelayMs = playbackPreferences.setAudioDelay(audioOutputKey, delayMs)
+    playerController?.setAudioDelayMs(audioDelayMs)
 }

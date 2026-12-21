@@ -57,7 +57,7 @@ internal fun PlayerScreenRuntime.applyPreferredServerAudioTrack() {
     serverAudioPreferenceKey = key
     val index = preferredServerAudioIndex(
         tracks = serverAudioTracks,
-        preference = PlayerTrackPreferenceStorage.load(parentMetaId),
+        preference = playbackPreferences.tracks(parentMetaId),
         targets = preferredAudioLanguageTargets,
     ) ?: return
     switchServerAudioTrack(index)

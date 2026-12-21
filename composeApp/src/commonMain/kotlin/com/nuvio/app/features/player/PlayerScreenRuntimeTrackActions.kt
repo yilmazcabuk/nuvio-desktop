@@ -4,7 +4,7 @@ internal val PlayerScreenRuntime.subtitleStyle: SubtitleStyleState
     get() = playerSettingsUiState.subtitleStyle
 
 private val PlayerScreenRuntime.subtitlePreferenceItemId: String
-    get() = "${playbackSession.videoId}|${activeSeasonNumber ?: -1}|${activeEpisodeNumber ?: -1}"
+    get() = subtitlePreferenceItemKey(playbackSession.videoId, activeSeasonNumber, activeEpisodeNumber)
 
 internal val PlayerScreenRuntime.isAssSubtitleStyleActive: Boolean
     get() {
@@ -45,60 +45,18 @@ internal val PlayerScreenRuntime.selectedAddonSubtitle: AddonSubtitle?
             ?: visibleAddonSubtitles.findSelectedAddon(selectedId)
     }
 
-internal fun PlayerScreenRuntime.updateTrackPreference(
-    update: (PersistedPlayerTrackPreference) -> PersistedPlayerTrackPreference,
-) {
-    if (parentMetaId.isBlank()) return
-    val current = PlayerTrackPreferenceStorage.load(parentMetaId) ?: PersistedPlayerTrackPreference()
-    PlayerTrackPreferenceStorage.save(parentMetaId, update(current))
-}
-
 internal fun PlayerScreenRuntime.persistAudioPreference(track: AudioTrack?) {
     isUserExplicitAudioSelection = true
     preferredAudioSelectionApplied = true
-    updateTrackPreference { current ->
-        current.copy(
-            audioLanguage = track?.language,
-            audioName = track?.label,
-            audioTrackId = track?.id,
-        )
-    }
+    playbackPreferences.selectAudio(parentMetaId, track)
 }
 
 internal fun PlayerScreenRuntime.persistInternalSubtitlePreference(track: SubtitleTrack?) {
-    updateTrackPreference { current ->
-        current.copy(
-            subtitleType = if (track == null) {
-                PersistedSubtitleSelectionType.DISABLED
-            } else {
-                PersistedSubtitleSelectionType.INTERNAL
-            },
-            subtitleLanguage = track?.language,
-            subtitleName = track?.label,
-            subtitleTrackId = track?.id,
-            subtitleIsForced = track?.isForced,
-            addonSubtitleId = null,
-            addonSubtitleUrl = null,
-            addonSubtitleItemId = null,
-            addonSubtitleAddonName = null,
-        )
-    }
+    playbackPreferences.selectInternalSubtitle(parentMetaId, track)
 }
 
 internal fun PlayerScreenRuntime.persistAddonSubtitlePreference(subtitle: AddonSubtitle) {
-    updateTrackPreference { current ->
-        current.copy(
-            subtitleType = PersistedSubtitleSelectionType.ADDON,
-            subtitleLanguage = subtitle.language,
-            subtitleName = subtitle.display,
-            subtitleTrackId = null,
-            addonSubtitleId = subtitle.id,
-            addonSubtitleUrl = subtitle.url,
-            addonSubtitleItemId = subtitlePreferenceItemId,
-            addonSubtitleAddonName = subtitle.addonName,
-            subtitleIsForced = null,
-        )
-    }
+    playbackPreferences.selectAddonSubtitle(parentMetaId, subtitle, subtitlePreferenceItemId)
 }
 
 internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Boolean {
@@ -106,7 +64,7 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
     // A pending carry-over describes the selection playing right now; it wins over the stored
     // preference (same ordering as NuvioTV).
     if (pendingEngineSwitchTrackPreference?.sourceIdentity == activePlaybackIdentity) return true
-    val preference = PlayerTrackPreferenceStorage.load(parentMetaId)
+    val preference = playbackPreferences.tracks(parentMetaId)
     if (preference == null) {
         trackPreferenceRestoreApplied = true
         return true

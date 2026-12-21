@@ -2,7 +2,6 @@ package com.nuvio.app.features.player
 
 import com.nuvio.app.core.i18n.localizedNoSubtitleLinesFound
 import com.nuvio.app.core.i18n.localizedSubtitleLinesLoadError
-import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import com.nuvio.app.features.autosync.AutoSyncPlayerController
 import com.nuvio.app.features.streams.StreamLinkCacheRepository
 import kotlinx.coroutines.launch
@@ -62,26 +61,19 @@ private fun PlayerScreenRuntime.persistComputedVideoHash(enriched: SubtitleReque
 
 internal fun PlayerScreenRuntime.setSubtitleDelay(delayMs: Int) {
     (playerController as? AutoSyncPlayerController)?.cancelForManualSubtitleDelay() // AutoSync hook
-    val clamped = delayMs.coerceIn(SUBTITLE_DELAY_MIN_MS, SUBTITLE_DELAY_MAX_MS)
-    subtitleDelayMs = clamped
-    PlayerTrackPreferenceStorage.saveSubtitleDelayMs(playbackSession.videoId, clamped)
-    playerController?.setSubtitleDelayMs(clamped)
+    subtitleDelayMs = playbackPreferences.setSubtitleDelay(playbackSession.videoId, delayMs)
+    playerController?.setSubtitleDelayMs(subtitleDelayMs)
 }
 
 internal fun PlayerScreenRuntime.loadSubtitleAutoSyncCues(force: Boolean = false) {
     val subtitle = selectedAddonSubtitle ?: return
-    if (!force && subtitleAutoSyncState.cues.isNotEmpty()) return
-    // Offline: the cue download would only hang, so skip it and leave the state as is.
-    if (isNetworkOffline()) return
+    val videoId = playbackSession.videoId
+    val headers = activeSourceHeaders
+    if (!subtitleCueLoader.shouldLoad(force, subtitleAutoSyncState.cues, isNetworkOffline())) return
     subtitleAutoSyncState = subtitleAutoSyncState.copy(isLoading = true, errorMessage = null)
     scope.launch {
-        val result = runCatching {
-            val body = httpGetTextWithHeaders(
-                url = subtitle.url,
-                headers = sanitizePlaybackHeaders(activeSourceHeaders),
-            )
-            fixSubtitleSyncCuesForDisplay(PlayerSubtitleCueParser.parse(body, subtitle.url))
-        }
+        val result = subtitleCueLoader.load(subtitle.url, headers)
+        if (videoId != playbackSession.videoId || subtitle.url != selectedAddonSubtitle?.url) return@launch
         result.fold(
             onSuccess = { cues ->
                 subtitleAutoSyncState = subtitleAutoSyncState.copy(
@@ -110,8 +102,5 @@ internal fun PlayerScreenRuntime.captureSubtitleAutoSyncTime() {
 
 internal fun PlayerScreenRuntime.applySubtitleAutoSyncCue(cue: SubtitleSyncCue) {
     val capturedPositionMs = subtitleAutoSyncState.capturedPositionMs ?: return
-    val newDelayMs = (capturedPositionMs - cue.startTimeMs - SUBTITLE_AUTO_SYNC_REACTION_COMPENSATION_MS)
-        .toInt()
-        .coerceIn(SUBTITLE_DELAY_MIN_MS, SUBTITLE_DELAY_MAX_MS)
-    setSubtitleDelay(newDelayMs)
+    setSubtitleDelay(subtitleDelayForCue(capturedPositionMs, cue.startTimeMs))
 }
