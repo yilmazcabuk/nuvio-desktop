@@ -1,6 +1,7 @@
 package com.nuvio.app.core.auth
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.auth.application.Credentials
 import com.nuvio.app.core.network.NuvioApi
 import com.nuvio.app.core.network.NuvioApiException
 import com.nuvio.app.core.network.ServerConfiguration
@@ -26,9 +27,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
@@ -71,7 +69,7 @@ object AuthRepository {
             }
             if (server.isNuvioApi) {
                 if (savedAnonId == null) {
-                    val user = NuvioSession.restore(server)
+                    val user = nuvioSession.restore(server)
                     if (activeServer == server && _state.value == AuthState.Loading) {
                         _state.value = user ?: AuthState.Unauthenticated
                     }
@@ -147,7 +145,7 @@ object AuthRepository {
         _error.value = null
         val server = activeServer
         check(server.capabilities.signupEnabled)
-        if (server.isNuvioApi) return@runCatching authenticateWithEmail(server, "signup", email, password)
+        if (server.isNuvioApi) return@runCatching authenticateNuvio(server, Credentials.Email(email, password, register = true))
         SupabaseProvider.client.auth.signUpWith(Email) {
             this.email = email
             this.password = password
@@ -162,7 +160,7 @@ object AuthRepository {
     suspend fun signInWithEmail(email: String, password: String): Result<Unit> = runCatching {
         _error.value = null
         val server = activeServer
-        if (server.isNuvioApi) return@runCatching authenticateWithEmail(server, "login", email, password)
+        if (server.isNuvioApi) return@runCatching authenticateNuvio(server, Credentials.Email(email, password))
         SupabaseProvider.client.auth.signInWith(Email) {
             this.email = email
             this.password = password
@@ -173,19 +171,8 @@ object AuthRepository {
             ?: getString(Res.string.auth_sign_in_failed)
     }
 
-    private suspend fun authenticateWithEmail(
-        server: ServerConfiguration,
-        endpoint: String,
-        email: String,
-        password: String,
-    ) = authenticateNuvio(server, endpoint, buildJsonObject {
-        put("email", email.trim())
-        put("password", password)
-        put("device", nuvioDeviceMetadata())
-    })
-
-    internal suspend fun authenticateNuvio(server: ServerConfiguration, endpoint: String, body: JsonObject) {
-        val user = NuvioSession.authenticate(server, endpoint, body)
+    internal suspend fun authenticateNuvio(server: ServerConfiguration, credentials: Credentials) {
+        val user = nuvioSession.authenticate(server, credentials)
         if (server != activeServer) return
         AuthStorage.clearAnonymousUserId()
         AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, false)
@@ -208,7 +195,7 @@ object AuthRepository {
         val remoteSignOut = if (wasAnonymous) {
             Result.success(Unit)
         } else if (server.isNuvioApi) {
-            runCatching { NuvioSession.clear(server, revoke = true) }
+            runCatching { nuvioSession.clear(server, revoke = true) }
         } else {
             runCatching { SupabaseProvider.client.auth.signOut() }
         }
@@ -249,7 +236,7 @@ object AuthRepository {
         validatedRemoteUserId = null
         val server = activeServer
         val sessionClear = runCatching {
-            if (server.isNuvioApi) NuvioSession.clear(server)
+            if (server.isNuvioApi) nuvioSession.clear(server)
             else SupabaseProvider.client.auth.clearSession()
         }
         _state.value = AuthState.Unauthenticated
@@ -269,7 +256,7 @@ object AuthRepository {
     }
 
     suspend fun signOutIfSessionInvalid(error: Throwable, source: String): Boolean {
-        // Native refresh-token rejection is handled once under NuvioSession's rotation lock.
+        // Native refresh-token rejection is handled once under nuvioSession's rotation lock.
         if (activeServer.isNuvioApi) return _state.value == AuthState.Unauthenticated
         val invalid = if (error.isJwtExpiredError()) refreshRejected() else error.isDeletedAccountError()
         if (!invalid) return false
@@ -320,7 +307,7 @@ object AuthRepository {
         val server = activeServer
         if (server.isNuvioApi) {
             NuvioApi.request("DELETE", "/v1/auth/me", server = server)
-            NuvioSession.clear(server)
+            nuvioSession.clear(server)
         } else {
             SupabaseProvider.client.functions.invoke("delete-account")
             AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, false)

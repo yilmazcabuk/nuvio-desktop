@@ -1,6 +1,6 @@
 package com.nuvio.app.features.party
 
-import com.nuvio.app.core.auth.NuvioSession
+import com.nuvio.app.core.auth.nuvioSession
 import com.nuvio.app.core.network.ServerConfiguration
 import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.network.createApiHttpClient
@@ -38,7 +38,7 @@ internal class NuvioPartySocket(
     ) {
         while (currentCoroutineContext().isActive && ServerConfigurationRepository.active.value == server) {
             try {
-                val token = NuvioSession.accessToken(server)
+                val token = nuvioSession.accessToken(server)
                 client.webSocket(url, request = { bearerAuth(token) }) {
                     socket = this
                     onConnected(true)

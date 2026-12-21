@@ -27,7 +27,7 @@ class NuvioSessionTest {
     fun loginRestoreAndConcurrentRejectionRotateOnceAndStayBoundToTheServer() = withLocalApi { server, requests ->
         AuthRepository.signInWithEmail("user@example.test", "local-test-password").getOrThrow()
         assertEquals("user-id", AuthRepository.state.value.userId)
-        assertEquals("access-1", NuvioSession.accessToken(server))
+        assertEquals("access-1", nuvioSession.accessToken(server))
         val login = requests.single()
         assertEquals("/v1/auth/login", login.path)
         assertEquals("user@example.test", login.body.getValue("email").jsonPrimitive.content)
@@ -37,15 +37,15 @@ class NuvioSessionTest {
         assertFalse("access-1" in stored)
         assertNull(AuthStorage.loadNuvioSession(server.backendUrl + "/elsewhere"))
         assertFailsWith<IllegalStateException> {
-            NuvioSession.accessToken(server.copy(backendUrl = server.backendUrl + "/elsewhere"))
+            nuvioSession.accessToken(server.copy(backendUrl = server.backendUrl + "/elsewhere"))
         }
-        assertEquals("user-id", NuvioSession.restore(server)?.userId)
-        assertEquals("access-2", NuvioSession.accessToken(server))
+        assertEquals("user-id", nuvioSession.restore(server)?.userId)
+        assertEquals("access-2", nuvioSession.accessToken(server))
         coroutineScope {
-            val retries = List(4) { async { NuvioSession.accessToken(server, rejectedToken = "access-2") } }
+            val retries = List(4) { async { nuvioSession.accessToken(server, rejectedToken = "access-2") } }
             assertEquals(List(4) { "access-3" }, retries.awaitAll())
         }
-        NuvioSession.clear(server, revoke = true)
+        nuvioSession.clear(server, revoke = true)
         assertNull(AuthStorage.loadNuvioSession(server.backendUrl))
         assertEquals(listOf("login", "refresh", "refresh", "logout"), requests.map { it.path.substringAfterLast('/') })
         assertEquals(
@@ -61,11 +61,11 @@ class NuvioSessionTest {
     ) { server, requests ->
         AuthRepository.signInWithEmail("user@example.test", "local-test-password").getOrThrow()
         val stored = AuthStorage.loadNuvioSession(server.backendUrl)
-        assertEquals("user-id", NuvioSession.restore(server)?.userId)
+        assertEquals("user-id", nuvioSession.restore(server)?.userId)
         assertEquals(stored, AuthStorage.loadNuvioSession(server.backendUrl))
-        assertEquals("access-3", NuvioSession.accessToken(server))
+        assertEquals("access-3", nuvioSession.accessToken(server))
         assertEquals(requests[1].body, requests[2].body)
-        assertFailsWith<IllegalStateException> { NuvioSession.accessToken(server, "from-previous-login") }
+        assertFailsWith<IllegalStateException> { nuvioSession.accessToken(server, "from-previous-login") }
     }
 
     @Test
@@ -76,7 +76,7 @@ class NuvioSessionTest {
         AuthRepository.prepareForServerSwitch().getOrThrow()
         assertEquals(AuthState.Unauthenticated, AuthRepository.state.value)
         assertNull(AuthStorage.loadNuvioSession(server.backendUrl))
-        assertFailsWith<IllegalStateException> { NuvioSession.accessToken(server) }
+        assertFailsWith<IllegalStateException> { nuvioSession.accessToken(server) }
     }
 
     @Test

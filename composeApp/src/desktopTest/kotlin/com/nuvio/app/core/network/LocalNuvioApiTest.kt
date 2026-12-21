@@ -1,7 +1,7 @@
 package com.nuvio.app.core.network
 
 import com.nuvio.app.core.auth.AuthRepository
-import com.nuvio.app.core.auth.NuvioSession
+import com.nuvio.app.core.auth.nuvioSession
 import com.nuvio.app.core.auth.userId
 import com.nuvio.app.core.sync.NuvioSettingsApi
 import com.nuvio.app.features.library.LibraryItem
@@ -64,7 +64,7 @@ class LocalNuvioApiTest {
                 val id = user.getValue("id").jsonPrimitive.content
                 AuthRepository.signInWithEmail(email, password).getOrThrow()
                 assertEquals(id, AuthRepository.state.value.userId)
-                assertEquals(id, NuvioSession.restore(server)?.userId)
+                assertEquals(id, nuvioSession.restore(server)?.userId)
                 assertTrue(NuvioProfileApi().profiles(id).any { it.profileIndex == 1 })
                 verifyLibrarySync()
                 verifyWatchSync()
@@ -72,7 +72,7 @@ class LocalNuvioApiTest {
                 NuvioSettingsApi.save(1, "desktop", settings)
                 assertEquals(settings, NuvioSettingsApi.load(1, "desktop"))
                 if (server.capabilities.watchParty && PartyApi.enabled()) verifyPartyConnection()
-                NuvioSession.clear(server, revoke = true)
+                nuvioSession.clear(server, revoke = true)
             } finally {
                 // Only the token returned by our unique signup may delete this test fixture.
                 NuvioApi.request("DELETE", "/v1/auth/me", authenticated = false, server = server, bearer = cleanupToken)

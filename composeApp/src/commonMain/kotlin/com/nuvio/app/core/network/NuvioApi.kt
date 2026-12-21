@@ -1,6 +1,6 @@
 package com.nuvio.app.core.network
 
-import com.nuvio.app.core.auth.NuvioSession
+import com.nuvio.app.core.auth.nuvioSession
 import com.nuvio.app.core.build.AppVersionConfig
 import io.ktor.client.HttpClient
 import io.ktor.client.request.accept
@@ -23,7 +23,7 @@ import kotlinx.serialization.json.jsonPrimitive
 internal class NuvioApiException(val status: Int, message: String) : Exception(message)
 
 /** Discovery v2 advertises the native v1 HTTP API. It never accepts a Supabase key. */
-internal object NuvioApi : NuvioApiClient(createApiHttpClient(), NuvioSession::accessToken) {
+internal object NuvioApi : NuvioApiClient(createApiHttpClient(), nuvioSession::accessToken) {
     val isActive: Boolean get() = ServerConfigurationRepository.active.value.isNuvioApi
 }
 

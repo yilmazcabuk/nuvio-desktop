@@ -190,7 +190,7 @@ fun AuthScreen(
 ) {
     val authError by AuthRepository.error.collectAsStateWithLifecycle()
     val deviceLinkAuthState by DeviceLinkAuthRepository.state.collectAsStateWithLifecycle()
-    val serverConnectionState by ServerConnectionController.state.collectAsStateWithLifecycle()
+    val serverConnectionState by serverConnectionController.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val server = serverConnectionState.activeServer
@@ -356,11 +356,11 @@ fun AuthScreen(
             ServerConnectionMenu(
                 activeServer = serverConnectionState.activeServer,
                 onUseOfficial = {
-                    ServerConnectionController.resetDiscovery()
+                    serverConnectionController.resetDiscovery()
                     showOfficialServerDialog = true
                 },
                 onConnectCustom = {
-                    ServerConnectionController.resetDiscovery()
+                    serverConnectionController.resetDiscovery()
                     showServerSheet = true
                 },
                 modifier = Modifier
@@ -377,10 +377,10 @@ fun AuthScreen(
     ) {
         ServerConnectionSheet(
             state = serverConnectionState,
-            onDiscover = ServerConnectionController::discover,
+            onDiscover = serverConnectionController::discover,
             onDismiss = {
                 showServerSheet = false
-                ServerConnectionController.resetDiscovery()
+                serverConnectionController.resetDiscovery()
             },
         )
     }
@@ -393,11 +393,11 @@ fun AuthScreen(
                 switchFailure = serverConnectionState.switchFailure,
                 onConfirm = {
                     showServerSheet = false
-                    ServerConnectionController.connectDiscovered()
+                    serverConnectionController.connectDiscovered()
                 },
                 onDismiss = {
                     showServerSheet = false
-                    ServerConnectionController.resetDiscovery()
+                    serverConnectionController.resetDiscovery()
                 },
             )
         }
@@ -407,10 +407,10 @@ fun AuthScreen(
         OfficialServerDialog(
             isSwitching = serverConnectionState.isSwitching,
             switchFailure = serverConnectionState.switchFailure,
-            onConfirm = ServerConnectionController::useOfficial,
+            onConfirm = serverConnectionController::useOfficial,
             onDismiss = {
                 showOfficialServerDialog = false
-                ServerConnectionController.resetDiscovery()
+                serverConnectionController.resetDiscovery()
             },
         )
     }

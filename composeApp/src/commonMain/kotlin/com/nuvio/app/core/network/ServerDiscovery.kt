@@ -9,20 +9,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-enum class ServerDiscoveryFailure {
-    InvalidUrl,
-    OfficialServer,
-    ConnectionFailed,
-    HttpError,
-    ResponseTooLarge,
-    InvalidDocument,
-    UnsupportedVersion,
-    WrongService,
-    NotSelfHosted,
-    MissingConfiguration,
-    UnsupportedAuthentication,
-}
-
 class ServerDiscoveryException(
     val failure: ServerDiscoveryFailure,
     val statusCode: Int? = null,
@@ -48,14 +34,6 @@ private data class DiscoveryCapabilities(
     @SerialName("signup_enabled") val signupEnabled: Boolean = true,
     @SerialName("voice_chat") val voiceChat: Boolean = false,
 )
-
-internal fun ServerConfiguration.validationFailure(): ServerDiscoveryFailure? = when {
-    discoveryVersion != 1 && !isNuvioApi -> ServerDiscoveryFailure.UnsupportedVersion
-    backendUrl.isBlank() || (discoveryVersion == 1 && publishableKey.isBlank()) ->
-        ServerDiscoveryFailure.MissingConfiguration
-    !capabilities.emailPasswordAuth -> ServerDiscoveryFailure.UnsupportedAuthentication
-    else -> null
-}
 
 internal object ServerDiscoveryPolicy {
     private const val discoveryPath = "/.well-known/nuvio"

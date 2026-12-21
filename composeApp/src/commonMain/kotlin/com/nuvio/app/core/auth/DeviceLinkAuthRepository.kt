@@ -1,5 +1,6 @@
 package com.nuvio.app.core.auth
 
+import com.nuvio.app.core.auth.application.Credentials
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.network.NuvioApi
 import com.nuvio.app.core.network.NuvioApiException
@@ -204,14 +205,13 @@ object DeviceLinkAuthRepository {
 
     private suspend fun completeSession(server: ServerConfiguration, session: DeviceLinkStartResponse) {
         try {
+            if (server.isNuvioApi) {
+                AuthRepository.authenticateNuvio(server, Credentials.Device(session.deviceCode, session.nonce))
+                return
+            }
             val payload = buildJsonObject {
                 put("code", session.deviceCode)
                 put("device_nonce", session.nonce)
-                if (server.isNuvioApi) put("device", nuvioDeviceMetadata())
-            }
-            if (server.isNuvioApi) {
-                AuthRepository.authenticateNuvio(server, "tv-login/exchange", payload)
-                return
             }
             val response = SupabaseProvider.client.functions.invoke("tv-logins-exchange", payload)
             val result = json.decodeFromString<DeviceLinkExchangeResponse>(response.bodyAsText())

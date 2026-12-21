@@ -1,33 +1,21 @@
 package com.nuvio.app.features.auth
 
-import com.nuvio.app.core.auth.AuthRepository
-import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.network.ServerConfiguration
-import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.network.ServerDiscoveryException
 import com.nuvio.app.core.network.ServerDiscoveryFailure
-import com.nuvio.app.core.network.ServerDiscoveryService
-import com.nuvio.app.core.network.SupabaseProvider
-import com.nuvio.app.features.profiles.AvatarRepository
+import com.nuvio.app.core.server.application.ServerSwitchFailure
+import com.nuvio.app.core.server.application.SwitchServer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class ServerSwitchFailure {
-    SessionClear,
-    Save,
-    Restart,
-}
-
 data class ServerConnectionUiState(
-    val activeServer: ServerConfiguration = ServerConfigurationRepository.active.value,
+    val activeServer: ServerConfiguration,
     val isDiscovering: Boolean = false,
     val isSwitching: Boolean = false,
     val discoveredServer: ServerConfiguration? = null,
@@ -36,9 +24,13 @@ data class ServerConnectionUiState(
     val switchFailure: ServerSwitchFailure? = null,
 )
 
-object ServerConnectionController {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val _state = MutableStateFlow(ServerConnectionUiState())
+internal class ServerConnectionController(
+    private val scope: CoroutineScope,
+    private val activeServer: StateFlow<ServerConfiguration>,
+    private val discoverServer: suspend (String) -> Result<ServerConfiguration>,
+    private val switchServer: SwitchServer,
+) {
+    private val _state = MutableStateFlow(ServerConnectionUiState(activeServer.value))
     val state: StateFlow<ServerConnectionUiState> = _state.asStateFlow()
     private var discoveryJob: Job? = null
 
@@ -55,7 +47,7 @@ object ServerConnectionController {
                     switchFailure = null,
                 )
             }
-            ServerDiscoveryService.discover(url).fold(
+            discoverServer(url).fold(
                 onSuccess = { server ->
                     _state.update { it.copy(isDiscovering = false, discoveredServer = server) }
                 },
@@ -75,12 +67,12 @@ object ServerConnectionController {
 
     fun connectDiscovered() {
         val server = _state.value.discoveredServer ?: return
-        switchServer { ServerConfigurationRepository.saveCustom(server) }
+        connect(server)
     }
 
     fun useOfficial() {
         if (!_state.value.activeServer.isCustom) return
-        switchServer(ServerConfigurationRepository::useOfficial)
+        connect(null)
     }
 
     fun resetDiscovery() {
@@ -98,32 +90,20 @@ object ServerConnectionController {
         }
     }
 
-    private fun switchServer(save: () -> Boolean) {
+    private fun connect(target: ServerConfiguration?) {
         if (_state.value.isSwitching) return
+        _state.update { it.copy(isSwitching = true, failure = null, switchFailure = null) }
         scope.launch {
-            _state.update { it.copy(isSwitching = true, failure = null, switchFailure = null) }
-            try {
-                if (AuthRepository.prepareForServerSwitch().isFailure) {
-                    _state.update {
-                        it.copy(isSwitching = false, switchFailure = ServerSwitchFailure.SessionClear)
-                    }
-                    return@launch
-                }
-                if (!save()) {
-                    _state.update { it.copy(isSwitching = false, switchFailure = ServerSwitchFailure.Save) }
-                    return@launch
-                }
-                SupabaseProvider.reset()
-                AuthRepository.reinitialize()
-                NetworkStatusRepository.requestRefresh(force = true)
-                _state.value = ServerConnectionUiState(
-                    activeServer = ServerConfigurationRepository.active.value,
-                )
-                scope.launch { AvatarRepository.refreshAvatars(force = true) }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Throwable) {
-                _state.update { it.copy(isSwitching = false, switchFailure = ServerSwitchFailure.Restart) }
+            val failure = try {
+                switchServer(target)
+            } catch (cancelled: CancellationException) {
+                _state.update { it.copy(activeServer = activeServer.value, isSwitching = false) }
+                throw cancelled
+            }
+            if (failure == null) {
+                _state.value = ServerConnectionUiState(activeServer.value)
+            } else {
+                _state.update { it.copy(activeServer = activeServer.value, isSwitching = false, switchFailure = failure) }
             }
         }
     }

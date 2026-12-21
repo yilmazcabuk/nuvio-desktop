@@ -1,61 +1,28 @@
 package com.nuvio.app.core.network
 
 import com.nuvio.app.core.build.AppFeaturePolicy
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import com.nuvio.app.core.server.application.ServerSelection
+import com.nuvio.app.core.server.application.ServerStore
 
-data class ServerCapabilities(
-    val emailPasswordAuth: Boolean,
-    val tvLogin: Boolean,
-    val watchParty: Boolean = false,
-    val signupEnabled: Boolean = true,
-    val voiceChat: Boolean = false,
-)
-
-data class ServerConfiguration(
-    val backendUrl: String,
-    val publishableKey: String,
-    val capabilities: ServerCapabilities,
-    val isCustom: Boolean,
-    val discoveryUrl: String? = null,
-    val fallbackBackendUrl: String? = null,
-    val discoveryVersion: Int = 1,
-    val apiVersion: String? = null,
-) {
-    val isNuvioApi: Boolean
-        get() = discoveryVersion == 2 && apiVersion == "v1"
-
-    val isSecure: Boolean
-        get() = backendUrl.startsWith("https://", ignoreCase = true)
-
-    val isPublicHost: Boolean
-        get() = isPublicServerHost(backendUrl)
-}
-
+// Platform settings and build policy enter the application at this boundary.
 object ServerConfigurationRepository {
-    private val _active = MutableStateFlow(loadActiveConfiguration())
-    val active: StateFlow<ServerConfiguration> = _active.asStateFlow()
+    internal val selection = ServerSelection(
+        store = object : ServerStore {
+            override fun loadCustom() = ServerConfigurationStorage.loadCustom()
+            override fun saveCustom(server: ServerConfiguration) = ServerConfigurationStorage.saveCustom(server)
+            override fun useOfficial() = ServerConfigurationStorage.useOfficial()
+        },
+        official = officialConfiguration(),
+        allowCustom = AppFeaturePolicy.customServerConnectionsEnabled,
+    )
 
-    fun saveCustom(configuration: ServerConfiguration): Boolean {
-        if (!AppFeaturePolicy.customServerConnectionsEnabled) return false
-        if (configuration.validationFailure() != null) return false
-        if (!ServerConfigurationStorage.saveCustom(configuration)) return false
-        _active.value = configuration
-        return true
-    }
-
-    fun useOfficial(): Boolean {
-        if (!ServerConfigurationStorage.useOfficial()) return false
-        _active.value = officialConfiguration()
-        return true
-    }
-
-    private fun loadActiveConfiguration(): ServerConfiguration {
-        if (!AppFeaturePolicy.customServerConnectionsEnabled) return officialConfiguration()
-        return ServerConfigurationStorage.loadCustom() ?: officialConfiguration()
-    }
+    val active = selection.active
+    fun saveCustom(configuration: ServerConfiguration) = selection.saveCustom(configuration)
+    fun useOfficial() = selection.useOfficial()
 }
+
+internal val ServerConfiguration.isPublicHost: Boolean
+    get() = isPublicServerHost(backendUrl)
 
 internal fun officialConfiguration() = ServerConfiguration(
     backendUrl = SupabaseConfig.URL.trim().trimEnd('/'),
