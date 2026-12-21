@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.isDesktop
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
+import com.nuvio.app.core.network.NuvioApi
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.features.collection.CollectionMobileSettingsRepository
 import com.nuvio.app.features.collection.CollectionMobileSettingsStorage
@@ -121,14 +122,17 @@ object ProfileSettingsSync {
                 if (ProfileRepository.activeProfileId != profileId) return@withLock false
                 val localSignature = buildSignature(localBlob)
 
-                val params = buildJsonObject {
-                    put("p_profile_id", profileId)
-                    put("p_platform", profileSettingsPlatform)
+                val remoteJson = if (NuvioApi.isActive) {
+                    NuvioSettingsApi.load(profileId, profileSettingsPlatform)
+                } else {
+                    val params = buildJsonObject {
+                        put("p_profile_id", profileId)
+                        put("p_platform", profileSettingsPlatform)
+                    }
+                    SupabaseProvider.client.postgrest.rpc("sync_pull_profile_settings_blob", params)
+                        .decodeList<SettingsBlobResponse>().firstOrNull()?.settingsJson
                 }
-                val result = SupabaseProvider.client.postgrest.rpc("sync_pull_profile_settings_blob", params)
                 if (ProfileRepository.activeProfileId != profileId) return@withLock false
-                val response = result.decodeList<SettingsBlobResponse>().firstOrNull()
-                val remoteJson = response?.settingsJson
 
                 if (remoteJson == null) {
                     log.i { "pull(profileId=$profileId) — no remote settings blob found" }
@@ -231,10 +235,14 @@ object ProfileSettingsSync {
     }
 
     private suspend fun pushToRemoteLocked(profileId: Int, blob: MobileProfileSettingsBlob) {
+        val settings = json.encodeToJsonElement(MobileProfileSettingsBlob.serializer(), blob)
+        if (NuvioApi.isActive) {
+            return NuvioSettingsApi.save(profileId, profileSettingsPlatform, settings)
+        }
         val params = buildJsonObject {
             put("p_profile_id", profileId)
             put("p_platform", profileSettingsPlatform)
-            put("p_settings_json", json.encodeToJsonElement(MobileProfileSettingsBlob.serializer(), blob))
+            put("p_settings_json", settings)
             putSyncOriginClientId()
         }
         SupabaseProvider.client.postgrest.rpc("sync_push_profile_settings_blob", params)

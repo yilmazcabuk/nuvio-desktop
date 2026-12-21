@@ -3,6 +3,7 @@ package com.nuvio.app.features.collection
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
+import com.nuvio.app.core.network.NuvioApi
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.core.sync.putSyncOriginClientId
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -45,6 +46,7 @@ object CollectionSyncService {
     }
 
     suspend fun pullFromServer(profileId: Int) {
+        if (NuvioApi.isActive) return
         if (ProfileRepository.activeProfileId != profileId) return
         runCatching {
             val params = buildJsonObject {
@@ -107,6 +109,7 @@ object CollectionSyncService {
     }
 
     private suspend fun pushToRemote(profileId: Int) {
+        if (NuvioApi.isActive) return
         runCatching {
             if (ProfileRepository.activeProfileId != profileId) return@runCatching
             val collectionsJson = CollectionRepository.exportToJson()

@@ -3,6 +3,7 @@ package com.nuvio.app.core.sync
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
+import com.nuvio.app.core.network.NuvioApi
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.features.debrid.DebridProviders
 import com.nuvio.app.features.debrid.DebridSettings
@@ -283,6 +284,7 @@ object ProviderCredentialSync {
     }
 
     private fun currentScope(profileId: Int): ProviderCredentialScope? {
+        if (NuvioApi.isActive) return null
         val state = AuthRepository.state.value as? AuthState.Authenticated ?: return null
         if (state.isAnonymous || ProfileRepository.activeProfileId != profileId) return null
         return ProviderCredentialScope(state.userId, profileId)

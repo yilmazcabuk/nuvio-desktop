@@ -1,5 +1,6 @@
 package com.nuvio.app.features.calendar
 
+import com.nuvio.app.core.network.NuvioApi
 import com.nuvio.app.core.network.SupabaseProvider
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
@@ -49,6 +50,7 @@ internal fun encodeCalendarPush(series: List<CalendarSeries>): JsonElement =
 
 internal object CalendarSync {
     suspend fun pull(profileId: Int, since: String?): List<CalendarRemoteSeries> {
+        if (NuvioApi.isActive) return emptyList()
         val params = buildJsonObject {
             put("p_profile_id", profileId)
             if (since != null) put("p_since", since)
@@ -58,6 +60,7 @@ internal object CalendarSync {
     }
 
     suspend fun push(profileId: Int, series: List<CalendarSeries>) {
+        if (NuvioApi.isActive) return
         series.chunked(CALENDAR_PUSH_BATCH_SIZE).forEach { batch ->
             val params = buildJsonObject {
                 put("p_series", encodeCalendarPush(batch))

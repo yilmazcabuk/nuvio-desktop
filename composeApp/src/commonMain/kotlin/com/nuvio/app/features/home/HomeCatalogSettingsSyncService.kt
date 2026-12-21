@@ -3,7 +3,9 @@ package com.nuvio.app.features.home
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
+import com.nuvio.app.core.network.NuvioApi
 import com.nuvio.app.core.network.SupabaseProvider
+import com.nuvio.app.core.sync.NuvioSettingsApi
 import com.nuvio.app.core.sync.HOME_CATALOG_SHARED_SYNC_PLATFORM
 import com.nuvio.app.core.sync.putSyncOriginClientId
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -151,13 +153,17 @@ object HomeCatalogSettingsSyncService {
             val payload = HomeCatalogSettingsRepository.exportToSyncPayload()
             val jsonElement = mergedSharedPayloadJson(token, payload)
 
-            val params = buildJsonObject {
-                put("p_profile_id", token.profileId)
-                put("p_platform", HOME_CATALOG_SHARED_SYNC_PLATFORM)
-                put("p_settings_json", jsonElement)
-                putSyncOriginClientId()
+            if (NuvioApi.isActive) {
+                NuvioSettingsApi.save(token.profileId, HOME_CATALOG_SHARED_SYNC_PLATFORM, jsonElement)
+            } else {
+                val params = buildJsonObject {
+                    put("p_profile_id", token.profileId)
+                    put("p_platform", HOME_CATALOG_SHARED_SYNC_PLATFORM)
+                    put("p_settings_json", jsonElement)
+                    putSyncOriginClientId()
+                }
+                SupabaseProvider.client.postgrest.rpc("sync_push_home_catalog_settings", params)
             }
-            SupabaseProvider.client.postgrest.rpc("sync_push_home_catalog_settings", params)
             cachedSharedSettings = CachedSharedSettings(token = token, settingsJson = jsonElement)
             log.d { "pushToRemote — success" }
         }.onFailure { e ->
@@ -195,6 +201,10 @@ object HomeCatalogSettingsSyncService {
     private suspend fun fetchRemoteBlob(
         profileId: Int,
     ): SupabaseHomeCatalogSettingsBlob? {
+        if (NuvioApi.isActive) {
+            return NuvioSettingsApi.load(profileId, HOME_CATALOG_SHARED_SYNC_PLATFORM)
+                ?.let { SupabaseHomeCatalogSettingsBlob(profileId, it) }
+        }
         val params = buildJsonObject {
             put("p_profile_id", profileId)
             put("p_platform", HOME_CATALOG_SHARED_SYNC_PLATFORM)

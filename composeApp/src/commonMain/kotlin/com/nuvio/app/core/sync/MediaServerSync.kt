@@ -3,6 +3,7 @@ package com.nuvio.app.core.sync
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
+import com.nuvio.app.core.network.NuvioApi
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.servers.RefusedServerTypes
@@ -131,6 +132,7 @@ object MediaServerSync {
     }
 
     private fun canSync(profileId: Int): Boolean {
+        if (NuvioApi.isActive) return false
         val state = AuthRepository.state.value as? AuthState.Authenticated ?: return false
         return !state.isAnonymous && ProfileRepository.activeProfileId == profileId
     }
