@@ -3,7 +3,7 @@ package com.nuvio.app
 import android.content.Intent
 import android.content.res.Configuration
 import com.nuvio.app.features.audiosync.AudioSyncFallback
-import com.nuvio.app.features.autosync.AutoSyncPreferencesAndroid
+import com.nuvio.app.features.autosync.AutoSyncPreferencesStorage
 import android.os.Bundle
 import androidx.activity.compose.setContent
 
@@ -94,7 +94,7 @@ open class MainActivity : AppCompatActivity() {
         SentrySettingsStorage.initialize(applicationContext)
         SentryInitializer.start(application)
         super.onCreate(savedInstanceState)
-        AutoSyncPreferencesAndroid.initialize(applicationContext) // AutoSync hook
+        AutoSyncPreferencesStorage.initialize(applicationContext)
         AudioSyncFallback.initialize(applicationContext)
         window.setBackgroundDrawableResource(R.color.nuvio_background)
         pipRemoteActionReceiver = PipRemoteActionReceiver.register(this)
@@ -104,7 +104,7 @@ open class MainActivity : AppCompatActivity() {
         AuthStorage.initialize(applicationContext)
         ServerConfigurationStorage.initialize(applicationContext)
         LibraryStorage.initialize(applicationContext)
-        WatchedStorage.initialize(applicationContext)
+        WatchedStorage.store.initialize(applicationContext)
         MetaScreenSettingsStorage.initialize(applicationContext)
         com.nuvio.app.features.shuffle.EpisodeShuffleStorage.initialize(applicationContext)
         HomeCatalogSettingsStorage.initialize(applicationContext)

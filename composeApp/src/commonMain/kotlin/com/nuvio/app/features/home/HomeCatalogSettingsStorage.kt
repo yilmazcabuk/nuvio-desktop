@@ -1,6 +1,9 @@
 package com.nuvio.app.features.home
 
-internal expect object HomeCatalogSettingsStorage {
-    fun loadPayload(): String?
-    fun savePayload(payload: String)
-}
+import com.nuvio.app.core.storage.ProfilePayloadStorage
+
+internal object HomeCatalogSettingsStorage : ProfilePayloadStorage(
+    name = "nuvio_home_catalog_settings",
+    mobileKey = "catalog_settings_payload",
+    desktopKey = "home_catalog_settings",
+)

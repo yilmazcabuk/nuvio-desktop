@@ -43,8 +43,3 @@ object SyncClientIdentity {
 internal fun JsonObjectBuilder.putSyncOriginClientId() {
     put(ORIGIN_CLIENT_ID_PARAM, SyncClientIdentity.currentClientId())
 }
-
-internal expect object SyncClientIdentityStorage {
-    fun loadClientId(): String?
-    fun saveClientId(clientId: String)
-}

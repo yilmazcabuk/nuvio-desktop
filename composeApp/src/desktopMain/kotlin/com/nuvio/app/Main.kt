@@ -1,7 +1,7 @@
 package com.nuvio.app
 
 import co.touchlab.kermit.Logger
-import com.nuvio.app.features.autosync.AutoSyncPreferencesDesktop
+import com.nuvio.app.features.autosync.installAutoSyncPreferences
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -95,7 +95,7 @@ fun main(args: Array<String>) {
     // on the very first Compose frame (matching Android's SharedPreferences behavior).
     ProfileRepository.loadCachedProfiles()
     AppIconRepository.ensureLoaded()
-    AutoSyncPreferencesDesktop.initialize()
+    installAutoSyncPreferences()
     DiscordPresenceManager.start()
 
     application {

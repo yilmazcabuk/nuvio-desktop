@@ -1,6 +1,8 @@
 package com.nuvio.app.core.ui
 
-internal expect object CardDepthStyleStorage {
-    fun loadPayload(): String?
-    fun savePayload(payload: String)
-}
+import com.nuvio.app.core.storage.ProfilePayloadStorage
+
+internal object CardDepthStyleStorage : ProfilePayloadStorage(
+    name = "nuvio_card_depth_style",
+    mobileKey = "card_depth_style_payload",
+)

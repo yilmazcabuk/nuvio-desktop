@@ -1,6 +1,8 @@
 package com.nuvio.app.features.library
 
-internal expect object LibraryDisplaySettingsStorage {
-    fun loadPayload(): String?
-    fun savePayload(payload: String)
-}
+import com.nuvio.app.core.storage.ProfilePayloadStorage
+
+internal object LibraryDisplaySettingsStorage : ProfilePayloadStorage(
+    name = "nuvio_library_display_settings",
+    mobileKey = "library_display_settings_payload",
+)

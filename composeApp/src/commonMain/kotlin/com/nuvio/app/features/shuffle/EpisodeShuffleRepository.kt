@@ -66,8 +66,3 @@ internal object EpisodeShuffleRepository {
         shuffle.clear()
     }
 }
-
-internal expect object EpisodeShuffleStorage {
-    fun load(profileId: Int): String?
-    fun save(profileId: Int, payload: String)
-}

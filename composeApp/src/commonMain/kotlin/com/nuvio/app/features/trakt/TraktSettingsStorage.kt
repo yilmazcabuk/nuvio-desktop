@@ -1,9 +1,23 @@
 package com.nuvio.app.features.trakt
 
-internal expect object TraktSettingsStorage {
-    fun loadPayload(): String?
-    fun savePayload(payload: String)
-    fun loadPendingWatchProgressSourcePayload(profileId: Int): String?
-    fun savePendingWatchProgressSourcePayload(profileId: Int, payload: String)
-    fun clearPendingWatchProgressSourcePayload(profileId: Int)
+import com.nuvio.app.core.storage.ProfilePayloadStorage
+import com.nuvio.app.core.storage.ProfileScopedKey
+
+internal object TraktSettingsStorage : ProfilePayloadStorage(
+    name = "nuvio_trakt_settings",
+    mobileKey = "trakt_settings_payload",
+    desktopKey = "trakt_settings",
+) {
+    private const val pendingWatchProgressSourceKey = "pending_watch_progress_source"
+
+    fun loadPendingWatchProgressSourcePayload(profileId: Int): String? =
+        store.getString(ProfileScopedKey.of(pendingWatchProgressSourceKey, profileId))
+
+    fun savePendingWatchProgressSourcePayload(profileId: Int, payload: String) {
+        store.putString(ProfileScopedKey.of(pendingWatchProgressSourceKey, profileId), payload)
+    }
+
+    fun clearPendingWatchProgressSourcePayload(profileId: Int) {
+        store.remove(ProfileScopedKey.of(pendingWatchProgressSourceKey, profileId))
+    }
 }
