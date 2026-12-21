@@ -2274,14 +2274,11 @@ private class NuvioLibmpvView(
         return runCatching {
             withContext(mpvDispatcher) {
                 if (released.get()) return@withContext emptyList()
-                val count = mpv.getPropertyInt("chapter-list/count") ?: 0
-                (0 until count).mapNotNull { i ->
-                    val seconds = mpv.getPropertyDouble("chapter-list/$i/time") ?: return@mapNotNull null
-                    PlayerChapter(
-                        startMs = (seconds * 1000.0).toLong(),
-                        title = mpv.getPropertyString("chapter-list/$i/title")?.trim()?.takeIf { it.isNotBlank() },
-                    )
-                }
+                mpvChapters(
+                    count = mpv.getPropertyInt("chapter-list/count") ?: 0,
+                    time = { mpv.getPropertyDouble(it) },
+                    title = { mpv.getPropertyString(it)?.trim() },
+                )
             }
         }.getOrDefault(emptyList())
     }

@@ -1,6 +1,5 @@
 package com.nuvio.app.features.player.desktop
 
-import androidx.compose.ui.graphics.Color
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.player.PlayerControlAddonSubtitleItem
 import com.nuvio.app.features.player.PlayerControlEpisodeItem
@@ -32,9 +31,14 @@ import com.nuvio.app.features.player.SubtitleFontResolver
 import com.nuvio.app.features.player.SubtitleOutlineColorSwatches
 import com.nuvio.app.features.player.SubtitleStyleState
 import com.nuvio.app.features.player.SubtitleTrack
-import com.nuvio.app.features.player.inferForcedSubtitleTrack
+import com.nuvio.app.features.player.mpvChapters
+import com.nuvio.app.features.player.mpvSubtitleTrack
+import com.nuvio.app.features.player.resolveMpvTrackId
 import com.nuvio.app.features.player.resumeStartFraction
-import com.nuvio.app.features.player.subtitleFormatBadgeForCodec
+import com.nuvio.app.features.player.toMpvColorString
+import com.nuvio.app.features.player.toMpvHexByte
+import com.nuvio.app.features.player.toMpvSubtitleFontSize
+import com.nuvio.app.features.player.toMpvSubtitlePosition
 import com.nuvio.app.features.player.toStorageHexString
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -1170,15 +1174,11 @@ internal class NativePlayerController(
     override suspend fun getChapters(): List<PlayerChapter> {
         if (!PlayerSettingsRepository.uiState.value.androidExoChaptersEnabled) return emptyList()
         val current = handle.takeIf { it != 0L } ?: return emptyList()
-        val count = NativePlayerBridge.stringProperty(current, "chapter-list/count").toIntOrNull() ?: return emptyList()
-        return (0 until count).mapNotNull { index ->
-            val seconds = NativePlayerBridge.stringProperty(current, "chapter-list/$index/time").toDoubleOrNull()
-                ?: return@mapNotNull null
-            PlayerChapter(
-                startMs = (seconds * 1000.0).toLong(),
-                title = NativePlayerBridge.stringProperty(current, "chapter-list/$index/title").takeIf { it.isNotBlank() },
-            )
-        }
+        return mpvChapters(
+            count = NativePlayerBridge.stringProperty(current, "chapter-list/count").toIntOrNull() ?: 0,
+            time = { NativePlayerBridge.stringProperty(current, it).toDoubleOrNull() },
+            title = { NativePlayerBridge.stringProperty(current, it) },
+        )
     }
 
     override suspend fun getMediaInfo(): PlayerMediaInfo {
@@ -1191,18 +1191,15 @@ internal class NativePlayerController(
         return decodeTracks { NativePlayerBridge.subtitleTracksJson(it) }
             .filterNot { it.id in externalTrackIds }
             .map { track ->
-                SubtitleTrack(
+                mpvSubtitleTrack(
                     index = track.index,
                     id = track.id,
-                    label = track.label.takeUnless { it.equals(track.language, ignoreCase = true) }.orEmpty(),
-                    language = track.language.takeUnless(String::isBlank),
-                    isSelected = track.selected,
-                    isForced = track.forced || inferForcedSubtitleTrack(
-                        label = track.label,
-                        language = track.language,
-                        trackId = track.id,
-                    ),
-                    formatBadge = subtitleFormatBadgeForCodec(track.codec),
+                    label = track.label,
+                    language = track.language,
+                    selected = track.selected,
+                    forced = track.forced,
+                    codec = track.codec,
+                    hideRedundantLanguage = true,
                 )
             }
     }
@@ -1325,7 +1322,7 @@ internal class NativePlayerController(
             outlineColor = shadow.outlineColor,
             outlineSize = shadow.outlineSize,
             bold = style.bold,
-            fontSize = style.toMpvSubtitleFontSize(),
+            fontSize = style.toMpvSubtitleFontSize(maximum = 120f),
             subPos = style.toMpvSubtitlePosition(),
             useLibass = useLibass,
             stripSdh = style.stripSdh,
@@ -1379,30 +1376,7 @@ private data class NativeMpvTrack(
 )
 
 private fun resolveTrackId(index: Int, tracks: List<NativeMpvTrack>): Int? =
-    tracks.firstNotNullOfOrNull { track ->
-        if (track.index == index) {
-            track.id.toIntOrNull()
-        } else {
-            null
-        }
-    } ?: tracks.getOrNull(index)?.id?.toIntOrNull()
-
-private fun Color.toMpvColorString(): String {
-    val alphaInt = (alpha * 255f).toInt().coerceIn(0, 255)
-    val redInt = (red * 255f).toInt().coerceIn(0, 255)
-    val greenInt = (green * 255f).toInt().coerceIn(0, 255)
-    val blueInt = (blue * 255f).toInt().coerceIn(0, 255)
-    return buildString {
-        append('#')
-        append(alphaInt.toHexByte())
-        append(redInt.toHexByte())
-        append(greenInt.toHexByte())
-        append(blueInt.toHexByte())
-    }
-}
-
-private fun SubtitleStyleState.toMpvSubtitlePosition(): Int =
-    (100 - (bottomOffset / 2)).coerceIn(0, 150)
+    resolveMpvTrackId(index, tracks.size, { tracks[it].index }, { tracks[it].id })
 
 private const val OUTLINED_SHADOW_OPACITY_SCALE = 0.47f
 
@@ -1431,24 +1405,12 @@ private fun SubtitleStyleState.toMpvSubtitleShadow(): MpvSubtitleShadow {
     val opacityScale = if (softened && !needsGlyphGuard) OUTLINED_SHADOW_OPACITY_SCALE else 1f
     val shadowAlpha = (appearance.shadowOpacity * 255 / 100 * opacityScale).roundToInt().coerceIn(0, 255)
     return MpvSubtitleShadow(
-        color = "#" + shadowAlpha.toHexByte() + "000000",
+        color = "#" + shadowAlpha.toMpvHexByte() + "000000",
         offset = appearance.shadowSize.toFloat(),
         blur = if (softened) (appearance.shadowSize * 0.5f + 1f).coerceIn(1.5f, 4f) else 0f,
         outlineColor = if (needsGlyphGuard) "#00000000" else outlineColor,
         outlineSize = if (needsGlyphGuard) 1f else outlineSize,
     )
-}
-
-private fun SubtitleStyleState.toMpvSubtitleFontSize(): Float =
-    (fontSizeSp * 3f).coerceIn(18f, 120f)
-
-private fun Int.toHexByte(): String {
-    val digits = "0123456789ABCDEF"
-    val value = coerceIn(0, 255)
-    return buildString {
-        append(digits[value / 16])
-        append(digits[value % 16])
-    }
 }
 
 private data class PendingSource(

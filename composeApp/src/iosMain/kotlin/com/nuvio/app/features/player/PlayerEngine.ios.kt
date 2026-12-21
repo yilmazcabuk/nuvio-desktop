@@ -171,21 +171,13 @@ actual fun PlatformPlayerSurface(
             override fun getSubtitleTracks(): List<SubtitleTrack> {
                 val count = bridge.getSubtitleTrackCount()
                 val tracks = (0 until count).map { i ->
-                    val trackId = bridge.getSubtitleTrackId(i)
-                    val trackLabel = bridge.getSubtitleTrackLabel(i)
-                    val trackLanguage = bridge.getSubtitleTrackLang(i)
-                    SubtitleTrack(
+                    mpvSubtitleTrack(
                         index = bridge.getSubtitleTrackIndex(i),
-                        id = trackId,
-                        label = trackLabel,
-                        language = trackLanguage,
-                        isSelected = bridge.isSubtitleTrackSelected(i),
-                        isForced = inferForcedSubtitleTrack(
-                            label = trackLabel,
-                            language = trackLanguage,
-                            trackId = trackId,
-                        ),
-                        formatBadge = subtitleFormatBadgeForCodec(bridge.getSubtitleTrackCodec(i)),
+                        id = bridge.getSubtitleTrackId(i),
+                        label = bridge.getSubtitleTrackLabel(i),
+                        language = bridge.getSubtitleTrackLang(i),
+                        selected = bridge.isSubtitleTrackSelected(i),
+                        codec = bridge.getSubtitleTrackCodec(i),
                     )
                 }
                 Logger.d(TAG) { "getSubtitleTracks: found ${tracks.size} tracks" }
@@ -193,27 +185,10 @@ actual fun PlatformPlayerSurface(
             }
 
             override fun selectAudioTrack(index: Int) {
-                // Convert from logical track index to mpv track id
-                val count = bridge.getAudioTrackCount()
-                if (count <= 0) return
-
-                val trackId = (0 until count)
-                    .firstNotNullOfOrNull { at ->
-                        if (bridge.getAudioTrackIndex(at) == index) {
-                            bridge.getAudioTrackId(at).toIntOrNull()
-                        } else {
-                            null
-                        }
-                    }
-                    ?: if (index in 0 until count) {
-                        bridge.getAudioTrackId(index).toIntOrNull() ?: (index + 1)
-                    } else {
-                        null
-                    }
-
-                if (trackId != null) {
-                    bridge.selectAudioTrack(trackId)
-                }
+                resolveMpvTrackId(
+                    index, bridge.getAudioTrackCount(), bridge::getAudioTrackIndex, bridge::getAudioTrackId,
+                    fallbackToOneBasedId = true,
+                )?.let(bridge::selectAudioTrack)
             }
 
             override fun applyAudioLanguagePreferences(languages: List<String>) {
@@ -226,31 +201,14 @@ actual fun PlatformPlayerSurface(
             override suspend fun getChapters(): List<PlayerChapter> =
                 mpvChapters { name -> bridge.getProperty(name).ifBlank { null } }
 
+            private fun subtitleTrackId(index: Int): Int? =
+                if (index < 0) -1 else resolveMpvTrackId(
+                    index, bridge.getSubtitleTrackCount(), bridge::getSubtitleTrackIndex, bridge::getSubtitleTrackId,
+                    fallbackToOneBasedId = true,
+                )
+
             override fun selectSubtitleTrack(index: Int) {
-                if (index < 0) {
-                    bridge.selectSubtitleTrack(-1) // disable
-                } else {
-                    val count = bridge.getSubtitleTrackCount()
-                    if (count <= 0) return
-
-                    val trackId = (0 until count)
-                        .firstNotNullOfOrNull { at ->
-                            if (bridge.getSubtitleTrackIndex(at) == index) {
-                                bridge.getSubtitleTrackId(at).toIntOrNull()
-                            } else {
-                                null
-                            }
-                        }
-                        ?: if (index in 0 until count) {
-                            bridge.getSubtitleTrackId(index).toIntOrNull() ?: (index + 1)
-                        } else {
-                            null
-                        }
-
-                    if (trackId != null) {
-                        bridge.selectSubtitleTrack(trackId)
-                    }
-                }
+                subtitleTrackId(index)?.let(bridge::selectSubtitleTrack)
             }
 
             override fun setSubtitleUri(url: String) {
@@ -263,29 +221,7 @@ actual fun PlatformPlayerSurface(
             }
 
             override fun clearExternalSubtitleAndSelect(trackIndex: Int) {
-                val trackId = if (trackIndex < 0) {
-                    -1
-                } else {
-                    val count = bridge.getSubtitleTrackCount()
-                    if (count <= 0) {
-                        trackIndex + 1
-                    } else {
-                        (0 until count)
-                            .firstNotNullOfOrNull { at ->
-                                if (bridge.getSubtitleTrackIndex(at) == trackIndex) {
-                                    bridge.getSubtitleTrackId(at).toIntOrNull()
-                                } else {
-                                    null
-                                }
-                            }
-                            ?: if (trackIndex in 0 until count) {
-                                bridge.getSubtitleTrackId(trackIndex).toIntOrNull() ?: (trackIndex + 1)
-                            } else {
-                                trackIndex + 1
-                            }
-                    }
-                }
-                bridge.clearExternalSubtitleAndSelect(trackId)
+                bridge.clearExternalSubtitleAndSelect(subtitleTrackId(trackIndex) ?: (trackIndex + 1))
             }
 
             override fun setSubtitleDelayMs(delayMs: Int) {
@@ -304,7 +240,7 @@ actual fun PlatformPlayerSurface(
                     outlineColor = style.outlineColor.toMpvColorString(),
                     outlineSize = if (style.outlineEnabled) style.outlineWidth.toFloat() else 0f,
                     bold = style.bold,
-                    fontSize = style.toMpvSubtitleFontSize(),
+                    fontSize = style.toMpvSubtitleFontSize(maximum = 96f),
                     subPos = style.toMpvSubtitlePosition(),
                     stripSdh = style.stripSdh,
                     styledOverlay = style.usesStyledOverlay,
@@ -504,33 +440,4 @@ private fun NuvioPlayerBridge.applyIosVideoOutputSettings(settings: PlayerSettin
         saturation = settings.iosSaturation,
         gamma = settings.iosGamma,
     )
-}
-
-private fun Color.toMpvColorString(): String {
-    val alphaInt = (alpha * 255f).toInt().coerceIn(0, 255)
-    val redInt = (red * 255f).toInt().coerceIn(0, 255)
-    val greenInt = (green * 255f).toInt().coerceIn(0, 255)
-    val blueInt = (blue * 255f).toInt().coerceIn(0, 255)
-    return buildString {
-        append('#')
-        append(alphaInt.toHexByte())
-        append(redInt.toHexByte())
-        append(greenInt.toHexByte())
-        append(blueInt.toHexByte())
-    }
-}
-
-private fun SubtitleStyleState.toMpvSubtitlePosition(): Int =
-    (100 - (bottomOffset / 2)).coerceIn(0, 150)
-
-private fun SubtitleStyleState.toMpvSubtitleFontSize(): Float =
-    (fontSizeSp * 3f).coerceIn(18f, 96f)
-
-private fun Int.toHexByte(): String {
-    val digits = "0123456789ABCDEF"
-    val value = coerceIn(0, 255)
-    return buildString {
-        append(digits[value / 16])
-        append(digits[value % 16])
-    }
 }
