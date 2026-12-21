@@ -102,20 +102,10 @@ data class MdbListRatingRecord(
 data class MdbListDroppedRecord(val ids: MdbListIds, val season: Int? = null)
 
 @Serializable
-data class MdbListActivities(val values: Map<String, String?>, val serverTime: String) {
-    fun watchedChanged(previous: MdbListActivities): Boolean = changed(previous) {
-        it.contains("watched") || it == "journal_at"
-    }
-
-    fun playbackChanged(previous: MdbListActivities): Boolean = changed(previous) { it.contains("paused") }
-    fun droppedChanged(previous: MdbListActivities): Boolean = changed(previous) { it.contains("dropped") }
-    fun ratingsChanged(previous: MdbListActivities): Boolean = changed(previous) {
-        it == "rated_at" || it == "journal_at"
-    }
-
-    private fun changed(previous: MdbListActivities, includes: (String) -> Boolean): Boolean =
-        (values.keys + previous.values.keys).filter(includes).any { values[it] != previous.values[it] }
-}
+data class MdbListActivities(
+    override val values: Map<String, String?>,
+    val serverTime: String,
+) : MdbListActivityLog
 
 data class MdbListJournalRecord(
     val type: MdbListItemType,
@@ -127,14 +117,6 @@ data class MdbListJournalRecord(
     val episode: Int? = null,
     val episodeTmdbId: Long? = null,
     val episodeTvdbId: Long? = null
-)
-
-data class MdbListPage<T>(
-    val items: List<T>,
-    val nextCursor: String? = null,
-    val nextOffset: Int? = null,
-    val serverTime: String? = null,
-    val requiresFullSync: Boolean = false
 )
 
 @Serializable
@@ -154,5 +136,3 @@ data class MdbListSyncSnapshot(
 
 @Serializable
 enum class MdbListSyncBucket { WATCHED, PLAYBACK, DROPPED, RATINGS }
-
-class MdbListDecodingException : Exception("MDBList returned an incomplete response")

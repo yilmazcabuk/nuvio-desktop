@@ -37,31 +37,24 @@ class MdbListHttpSyncRemote(
         path: String,
         initialQuery: Map<String, String> = emptyMap(),
         decode: (String) -> MdbListPage<T>
-    ): MdbListPage<T> {
-        val results = mutableListOf<T>()
-        val visited = mutableSetOf<Map<String, String>>()
-        var query = initialQuery + ("limit" to "1000")
-        var serverTime: String? = null
-        repeat(1_000) {
-            if (!visited.add(query)) throw MdbListDecodingException()
-            val response = api.get(
-                path, query, scope,
-                acceptedStatuses = if (path == "/sync/journal") setOf(409) else emptySet()
-            )
-            val page = decode(response.body)
-            if (page.requiresFullSync) return page.copy(items = emptyList())
-            if (response.status == 409) throw MdbListApiException(response.status, response.errorCode())
-            results += page.items
-            serverTime = serverTime ?: page.serverTime
-            query = when {
-                page.nextCursor != null -> initialQuery.minus("since") +
-                    mapOf("limit" to "1000", "cursor" to page.nextCursor)
-                page.nextOffset != null && path != "/sync/journal" -> initialQuery +
-                    mapOf("limit" to "1000", "offset" to page.nextOffset.toString())
-                page.nextOffset != null -> throw MdbListDecodingException()
-                else -> return MdbListPage(results, serverTime = serverTime)
+    ): MdbListPage<T> = readMdbListPages(journal = path == "/sync/journal") { position ->
+        val query = buildMap {
+            putAll(initialQuery)
+            put("limit", "1000")
+            position.cursor?.let { cursor ->
+                remove("since")
+                put("cursor", cursor)
             }
+            position.offset?.let { put("offset", it.toString()) }
         }
-        throw MdbListDecodingException()
+        val response = api.get(
+            path, query, scope,
+            acceptedStatuses = if (path == "/sync/journal") setOf(409) else emptySet()
+        )
+        val page = decode(response.body)
+        if (!page.requiresFullSync && response.status == 409) {
+            throw MdbListApiException(response.status, response.errorCode())
+        }
+        page
     }
 }

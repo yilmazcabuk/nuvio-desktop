@@ -11,8 +11,9 @@ class MdbListSyncEngine(
         val previousActivities = previous.activities
         val full = !previous.isInitialized || previousActivities == null
         val watermark = previous.watermark
-        val expired = watermark == null || mdbListTimestamp(activities.serverTime) -
-            mdbListTimestamp(watermark) !in 0 until JOURNAL_RETENTION_MS
+        val expired = watermark == null || mdbListJournalExpired(
+            mdbListTimestamp(activities.serverTime), mdbListTimestamp(watermark),
+        )
         val watched = when {
             full || expired || MdbListSyncBucket.WATCHED in previous.invalidatedBuckets -> remote.watched()
             activities.watchedChanged(previousActivities) -> {
@@ -54,10 +55,6 @@ class MdbListSyncEngine(
             invalidatedBuckets = emptySet()
         )
         return if (watched === previous.watched && playback === previous.playback) next else next.normalizeMedia()
-    }
-
-    private companion object {
-        const val JOURNAL_RETENTION_MS = 30L * 24 * 60 * 60 * 1_000
     }
 }
 
