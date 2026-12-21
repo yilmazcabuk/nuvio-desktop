@@ -88,4 +88,21 @@ class SeriesSeasonSupportTest {
         assertEquals((1..24).map { "s9e$it" } + "special", ordered.map { it.value.id })
         ordered.forEach { (index, video) -> assertEquals(video, videos[index]) }
     }
+    @Test
+    fun futureSeasonsUseTheFirstEpisodeRegardlessOfInputOrder() {
+        val episodes = listOf(
+            MetaVideo("second", "Second", season = 2, episode = 2),
+            MetaVideo("special", "Bonus", season = 0, episode = 1),
+            MetaVideo("first", "First", season = 2, episode = 1),
+        )
+        assertEquals(listOf(episodes[1]), episodes.filterUnavailableFutureSeasons { it.id == "second" })
+    }
+
+    @Test
+    fun parsesRunningTimesInMinutesAndClockNotation() {
+        assertEquals(105, parseRuntimeMinutes("1:45"))
+        assertEquals(105, parseRuntimeMinutes("1 hour 45 minutes"))
+        assertEquals(105, parseRuntimeMinutes("105"))
+        assertEquals(null, parseRuntimeMinutes("coming soon"))
+    }
 }

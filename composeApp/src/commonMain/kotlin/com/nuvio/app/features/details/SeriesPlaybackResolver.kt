@@ -20,33 +20,8 @@ import com.nuvio.app.features.watching.domain.latestCompletedSeriesEpisode
 import com.nuvio.app.features.watching.domain.nextEpisodeIndexInViewingOrder
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 
-internal fun MetaDetails.sortedPlayableEpisodes(): List<MetaVideo> =
-    videos
-        .filter { it.season != null || it.episode != null }
-        .sortedWith(metaVideoSeasonEpisodeComparator)
-
-internal fun List<MetaVideo>.filterUnavailableFutureSeasons(
-    todayIsoDate: String,
-): List<MetaVideo> {
-    val unavailableSeasons = groupBy { episode -> normalizeSeasonNumber(episode.season) }
-        .filter { (seasonNumber, episodes) ->
-            if (seasonNumber <= 0) return@filter false
-            val firstEpisode = episodes.minWithOrNull(
-                compareBy<MetaVideo>({ it.episode ?: Int.MAX_VALUE }, { it.released.orEmpty() }),
-            ) ?: return@filter false
-            !firstEpisode.isReleasedBy(todayIsoDate)
-        }
-        .keys
-
-    return if (unavailableSeasons.isEmpty()) {
-        this
-    } else {
-        filter { episode -> normalizeSeasonNumber(episode.season) !in unavailableSeasons }
-    }
-}
-
-internal fun MetaDetails.firstPlayableEpisode(): MetaVideo? =
-    sortedPlayableEpisodes().firstOrNull()
+internal fun List<MetaVideo>.filterUnavailableFutureSeasons(todayIsoDate: String): List<MetaVideo> =
+    filterUnavailableFutureSeasons { it.isReleasedBy(todayIsoDate) }
 
 internal fun MetaDetails.firstReleasedPlayableEpisode(todayIsoDate: String): MetaVideo? =
     sortedPlayableEpisodes().firstOrNull { video ->

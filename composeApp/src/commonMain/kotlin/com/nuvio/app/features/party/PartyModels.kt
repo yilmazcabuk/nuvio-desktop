@@ -1,3 +1,5 @@
+@file:kotlinx.serialization.UseSerializers(com.nuvio.app.features.streams.StreamBadgeSerializer::class)
+
 package com.nuvio.app.features.party
 
 import com.nuvio.app.features.streams.StreamBadge
