@@ -37,7 +37,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], shadows = [DownloadAtomicFileShadow::class])
 class DownloadSubtitlesTest {
     @get:Rule val temporary = TemporaryFolder()
 
@@ -156,6 +156,7 @@ class DownloadSubtitlesTest {
     }
 
     @Test
+    @Config(shadows = [DownloadFileProviderShadow::class])
     fun externalPlayersReceiveReadableLocalSubtitlesWithoutAddonRequests(): Unit = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val provider = ProviderInfo().apply {
