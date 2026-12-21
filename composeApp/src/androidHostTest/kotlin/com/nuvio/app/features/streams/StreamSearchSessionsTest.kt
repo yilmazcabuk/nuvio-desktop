@@ -70,7 +70,12 @@ class StreamSearchSessionsTest {
         episode = episode,
         streamAddons = emptyList(),
         serverSources = listOf(
-            ServerStreamSource(addonId = sourceId, addonName = "Server", preferred = false) {
+            ServerStreamSource(
+                addonId = sourceId,
+                addonName = "Server",
+                preferred = false,
+                failureMessage = { it.toString() },
+            ) {
                 loads++
                 listOf(StreamItem(name = "1080p", url = "https://example.com/$episode.mkv", addonName = "Server", addonId = sourceId))
             },
