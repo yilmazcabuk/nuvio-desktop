@@ -1,7 +1,11 @@
 package com.nuvio.app.features.membership
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.network.NuvioApi
+import com.nuvio.app.core.network.ServerConfiguration
+import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.network.SupabaseProvider
+import com.nuvio.app.features.profiles.storageRootUrl
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.CancellationException
@@ -30,6 +34,7 @@ data class ProfileBackgroundCatalogItem(
     val landscapeImageBytes: ByteArray? = null,
     val portraitImageBytes: ByteArray? = null,
     val assetVersion: Int,
+    val publicImageUrl: String? = null,
 )
 
 object ProfileBackgroundRepository {
@@ -41,17 +46,31 @@ object ProfileBackgroundRepository {
     private var loadJob: Job? = null
     private var assetLoadJob: Job? = null
     private var remoteCatalog = emptyList<SupabaseProfileBackgroundCatalogItem>()
+    private var catalogRoot: String? = null
     private var cacheHydrated = false
     private var remoteLoaded = false
 
     fun ensureLoaded() {
-        hydrateFromCacheIfNeeded()
+        val server = ServerConfigurationRepository.active.value
+        if (catalogRoot != server.storageRootUrl) {
+            invalidate()
+            catalogRoot = server.storageRootUrl
+        }
+        if (!server.isNuvioApi) hydrateFromCacheIfNeeded()
         if (remoteLoaded || loadJob?.isActive == true) return
         loadJob = scope.launch {
             try {
+                if (server.isNuvioApi) {
+                    val body = NuvioApi.request("GET", "/v1/backgrounds/catalog", authenticated = false, server = server)
+                    if (server != ServerConfigurationRepository.active.value) return@launch
+                    _catalog.value = publicBackgrounds(server, body)
+                    remoteLoaded = true
+                    return@launch
+                }
                 val items = SupabaseProvider.client.postgrest
                     .rpc("get_member_profile_background_catalog")
                     .decodeList<SupabaseProfileBackgroundCatalogItem>()
+                if (server != ServerConfigurationRepository.active.value) return@launch
                 remoteCatalog = items
                 publishMetadata(items)
                 saveCachedCatalog(items)
@@ -64,8 +83,20 @@ object ProfileBackgroundRepository {
         }
     }
 
+    // The native API serves built-in backgrounds publicly. Let Coil cache them by server URL.
+    internal fun publicBackgrounds(server: ServerConfiguration, body: String): List<ProfileBackgroundCatalogItem> =
+        json.decodeFromString<List<SupabaseProfileBackgroundCatalogItem>>(body).map { item ->
+            ProfileBackgroundCatalogItem(
+                id = item.id,
+                displayName = item.displayName,
+                assetVersion = item.assetVersion,
+                publicImageUrl = "${server.storageRootUrl}$ProfileBackgroundBucket/${item.storagePath}?v=${item.assetVersion}",
+            )
+        }
+
     fun loadSelectedAndPreload(id: String, portrait: Boolean) {
         ensureLoaded()
+        if (ServerConfigurationRepository.active.value.isNuvioApi) return
         remoteCatalog.firstOrNull { it.id == id }?.let { item ->
             loadCachedAndPublish(item, portrait)
         }
@@ -89,6 +120,7 @@ object ProfileBackgroundRepository {
 
     fun preloadLandscapeImages() {
         ensureLoaded()
+        if (ServerConfigurationRepository.active.value.isNuvioApi) return
         assetLoadJob?.cancel()
         assetLoadJob = scope.launch {
             val initialVersions = remoteCatalog.associate { it.id to it.assetVersion }

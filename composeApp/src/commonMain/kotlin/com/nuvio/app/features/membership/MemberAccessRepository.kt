@@ -3,6 +3,7 @@ package com.nuvio.app.features.membership
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
+import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.time.EpisodeReleaseDatePlatform
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -129,6 +130,7 @@ object MemberAccessRepository {
     }
 
     private fun loadStoredAccess(): StoredMemberAccess? {
+        if (ServerConfigurationRepository.active.value.isNuvioApi) return null
         val payload = MemberAssetStorage.loadAccessPayload() ?: return null
         return runCatching { json.decodeFromString<StoredMemberAccess>(payload) }.getOrNull()
     }

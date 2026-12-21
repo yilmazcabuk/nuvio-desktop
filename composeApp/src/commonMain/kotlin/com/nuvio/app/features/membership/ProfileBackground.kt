@@ -10,8 +10,9 @@ sealed interface ProfileBackgroundSelection {
 fun resolveProfileBackground(
     profile: NuvioProfile,
     entitlements: CosmeticEntitlements,
+    publicCatalog: Boolean = false,
 ): ProfileBackgroundSelection? {
-    if (!entitlements.includes(CosmeticEntitlement.PROFILE_BACKGROUNDS)) return null
+    if (!publicCatalog && !entitlements.includes(CosmeticEntitlement.PROFILE_BACKGROUNDS)) return null
     profile.profileBackgroundUrl?.trim()?.takeIf { it.isNotBlank() }?.let {
         return ProfileBackgroundSelection.Custom(it)
     }

@@ -1,6 +1,8 @@
 package com.nuvio.app.features.profiles
 
 import androidx.compose.ui.graphics.Color
+import com.nuvio.app.core.network.ServerConfiguration
+import com.nuvio.app.core.network.ServerConfigurationRepository
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -92,12 +94,20 @@ val PROFILE_COLORS = listOf(
     "#7CB342", "#039BE5", "#FFB300", "#6D4C41",
 )
 
-fun avatarStorageUrl(storagePath: String): String =
+internal val ServerConfiguration.storageRootUrl: String
+    get() = if (isNuvioApi) "$backendUrl/v1/storage/" else "$backendUrl/storage/v1/object/"
+
+internal fun ServerConfiguration.avatarStorageUrl(storagePath: String): String =
     if (storagePath.startsWith("https://") || storagePath.startsWith("http://")) {
         storagePath
+    } else if (isNuvioApi) {
+        "${storageRootUrl}avatars/$storagePath"
     } else {
-        "${com.nuvio.app.core.network.ServerConfigurationRepository.active.value.backendUrl}/storage/v1/object/public/avatars/$storagePath"
+        "${storageRootUrl}public/avatars/$storagePath"
     }
+
+fun avatarStorageUrl(storagePath: String): String =
+    ServerConfigurationRepository.active.value.avatarStorageUrl(storagePath)
 
 fun avatarImageUrl(avatar: AvatarCatalogItem): String? =
     avatar.localImageUrl

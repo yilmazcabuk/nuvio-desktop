@@ -4,6 +4,9 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.auth.isAnonymous
+import com.nuvio.app.core.auth.userId
+import com.nuvio.app.core.network.NuvioApiException
+import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.core.sync.ProfileSettingsSync
@@ -76,6 +79,8 @@ object ProfileRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val log = Logger.withTag("ProfileRepository")
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val nuvioApi = NuvioProfileApi()
+    private val usesNuvioApi: Boolean get() = ServerConfigurationRepository.active.value.isNuvioApi
     private val profileSwitchMutex = Mutex()
     private val profileCreationMutex = Mutex()
     private fun localizedString(resource: StringResource): String = runBlocking { getString(resource) }
@@ -138,8 +143,11 @@ object ProfileRepository {
             return _state.value.profiles
         }
         return try {
-            val result = SupabaseProvider.client.postgrest.rpc("sync_pull_profiles")
-            val profiles = result.decodeList<NuvioProfile>().sortedBy { it.profileIndex }
+            val profiles = if (usesNuvioApi) {
+                nuvioApi.profiles(authState.userId ?: return null)
+            } else {
+                SupabaseProvider.client.postgrest.rpc("sync_pull_profiles").decodeList<NuvioProfile>()
+            }.sortedBy { it.profileIndex }
             if (AuthRepository.state.value != authState) return null
             _state.value = _state.value.copy(
                 profiles = profiles,
@@ -228,18 +236,23 @@ object ProfileRepository {
         ProfileSettingsSync.onProfileChanged()
     }
 
-    private suspend fun pushProfiles(profiles: List<ProfilePushPayload>): Boolean {
+    private suspend fun pushProfiles(profiles: List<ProfilePushPayload>, changedIndex: Int): Boolean {
         if (AuthRepository.state.value.isAnonymous) {
             applyPayloadsLocally(profiles)
             return true
         }
         try {
-            val params = buildJsonObject {
-                put("p_client_max_profiles", MAX_PROFILES)
-                put("p_profiles", json.encodeToJsonElement(profiles))
-                putSyncOriginClientId()
+            if (usesNuvioApi) {
+                // Omitted profiles are preserved. Avoid overwriting edits from other clients.
+                nuvioApi.upsert(profiles.single { it.profileIndex == changedIndex })
+            } else {
+                val params = buildJsonObject {
+                    put("p_client_max_profiles", MAX_PROFILES)
+                    put("p_profiles", json.encodeToJsonElement(profiles))
+                    putSyncOriginClientId()
+                }
+                SupabaseProvider.client.postgrest.rpc("sync_push_profiles", params)
             }
-            SupabaseProvider.client.postgrest.rpc("sync_push_profiles", params)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -294,7 +307,7 @@ object ProfileRepository {
         )
 
         when {
-            pushProfiles(allPayloads) -> ProfileCreationResult.Created
+            pushProfiles(allPayloads, nextIndex) -> ProfileCreationResult.Created
             AuthRepository.state.value != authState -> ProfileCreationResult.SignInRequired
             else -> ProfileCreationResult.Failed
         }
@@ -317,6 +330,7 @@ object ProfileRepository {
                     name = name,
                     avatarColorHex = avatarColorHex,
                     usesPrimaryAddons = usesPrimaryAddons,
+                    usesPrimaryPlugins = profile.usesPrimaryPlugins,
                     avatarId = avatarId,
                     avatarUrl = avatarUrl,
                     profileBackgroundId = profileBackgroundId,
@@ -337,7 +351,7 @@ object ProfileRepository {
             }
         }
 
-        pushProfiles(allPayloads)
+        pushProfiles(allPayloads, profileIndex)
     }
 
     suspend fun deleteProfile(profileIndex: Int) {
@@ -357,11 +371,16 @@ object ProfileRepository {
             return
         }
         try {
-            val params = buildJsonObject {
-                put("p_profile_id", profileIndex)
-                putSyncOriginClientId()
+            if (usesNuvioApi) {
+                nuvioApi.delete(profileIndex)
+                ProfilePinCacheStorage.removePayload(profileIndex)
+            } else {
+                val params = buildJsonObject {
+                    put("p_profile_id", profileIndex)
+                    putSyncOriginClientId()
+                }
+                SupabaseProvider.client.postgrest.rpc("sync_delete_profile_data", params)
             }
-            SupabaseProvider.client.postgrest.rpc("sync_delete_profile_data", params)
             ServerRepository.removeProfile(profileIndex)
             UsenetRepository.removeProfile(profileIndex)
             pullProfiles()
@@ -377,18 +396,23 @@ object ProfileRepository {
         }
 
         return runCatching {
-            val params = buildJsonObject {
-                put("p_profile_id", profileIndex)
-                put("p_pin", pin)
-            }
-            val result = SupabaseProvider.client.postgrest.rpc("verify_profile_pin", params)
-            result.decodeSingle<PinVerifyResult>().also { verifyResult ->
-                if (verifyResult.unlocked) {
-                    pullProfiles()
-                    rememberVerifiedPin(profileIndex = profileIndex, pin = pin)
+            val result = if (usesNuvioApi) {
+                nuvioApi.verifyPin(profileIndex, pin)
+            } else {
+                val params = buildJsonObject {
+                    put("p_profile_id", profileIndex)
+                    put("p_pin", pin)
                 }
+                SupabaseProvider.client.postgrest.rpc("verify_profile_pin", params).decodeSingle<PinVerifyResult>()
             }
+            if (result.unlocked) {
+                pullProfiles()
+                rememberVerifiedPin(profileIndex = profileIndex, pin = pin)
+            }
+            result
         }.getOrElse { e ->
+            if (e is CancellationException) throw e
+            if (e is NuvioApiException) return PinVerifyResult(unlocked = false)
             log.e(e) { "Failed to verify pin" }
             verifyPinLocally(profileIndex, pin)
         }
@@ -400,12 +424,16 @@ object ProfileRepository {
         }
 
         return runCatching {
-            val params = buildJsonObject {
-                put("p_profile_id", profileIndex)
-                put("p_pin", pin)
-                currentPin?.let { put("p_current_pin", it) }
+            if (usesNuvioApi) {
+                nuvioApi.setPin(profileIndex, pin, currentPin)
+            } else {
+                val params = buildJsonObject {
+                    put("p_profile_id", profileIndex)
+                    put("p_pin", pin)
+                    currentPin?.let { put("p_current_pin", it) }
+                }
+                SupabaseProvider.client.postgrest.rpc("set_profile_pin", params)
             }
-            SupabaseProvider.client.postgrest.rpc("set_profile_pin", params)
             pullProfiles()
             rememberVerifiedPin(profileIndex = profileIndex, pin = pin)
             PinVerifyResult(unlocked = true)
@@ -422,11 +450,15 @@ object ProfileRepository {
         }
 
         return runCatching {
-            val params = buildJsonObject {
-                put("p_profile_id", profileIndex)
-                currentPin?.let { put("p_current_pin", it) }
+            if (usesNuvioApi) {
+                nuvioApi.clearPin(profileIndex, currentPin)
+            } else {
+                val params = buildJsonObject {
+                    put("p_profile_id", profileIndex)
+                    currentPin?.let { put("p_current_pin", it) }
+                }
+                SupabaseProvider.client.postgrest.rpc("clear_profile_pin", params)
             }
-            SupabaseProvider.client.postgrest.rpc("clear_profile_pin", params)
             pullProfiles()
             ProfilePinCacheStorage.removePayload(profileIndex)
             PinVerifyResult(unlocked = true)
@@ -439,11 +471,15 @@ object ProfileRepository {
 
     suspend fun clearPinWithPassword(profileIndex: Int, accountPassword: String) {
         runCatching {
-            val params = buildJsonObject {
-                put("p_account_password", accountPassword)
-                put("p_profile_id", profileIndex)
+            if (usesNuvioApi) {
+                nuvioApi.resetPin(profileIndex, accountPassword)
+            } else {
+                val params = buildJsonObject {
+                    put("p_account_password", accountPassword)
+                    put("p_profile_id", profileIndex)
+                }
+                SupabaseProvider.client.postgrest.rpc("clear_profile_pin_with_account_password", params)
             }
-            SupabaseProvider.client.postgrest.rpc("clear_profile_pin_with_account_password", params)
             pullProfiles()
             ProfilePinCacheStorage.removePayload(profileIndex)
         }.onFailure { e ->
@@ -453,8 +489,11 @@ object ProfileRepository {
 
     suspend fun pullProfileLocks(): List<ProfileLockState> {
         return runCatching {
-            val result = SupabaseProvider.client.postgrest.rpc("sync_pull_profile_locks")
-            result.decodeList<ProfileLockState>()
+            if (usesNuvioApi) {
+                nuvioApi.locks()
+            } else {
+                SupabaseProvider.client.postgrest.rpc("sync_pull_profile_locks").decodeList<ProfileLockState>()
+            }
         }.getOrElse { e ->
             log.e(e) { "Failed to pull profile locks" }
             emptyList()

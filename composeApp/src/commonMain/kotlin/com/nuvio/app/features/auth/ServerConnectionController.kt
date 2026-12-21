@@ -8,6 +8,7 @@ import com.nuvio.app.core.network.ServerDiscoveryException
 import com.nuvio.app.core.network.ServerDiscoveryFailure
 import com.nuvio.app.core.network.ServerDiscoveryService
 import com.nuvio.app.core.network.SupabaseProvider
+import com.nuvio.app.features.profiles.AvatarRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -118,6 +119,7 @@ object ServerConnectionController {
                 _state.value = ServerConnectionUiState(
                     activeServer = ServerConfigurationRepository.active.value,
                 )
+                scope.launch { AvatarRepository.refreshAvatars(force = true) }
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Throwable) {

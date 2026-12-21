@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.ProfileMeshBackground
 import com.nuvio.app.features.membership.MemberAccessRepository
@@ -33,6 +34,7 @@ fun ProfileBackgroundBackdrop(
         MemberAccessRepository.access
     }.collectAsStateWithLifecycle()
     val backgroundCatalog by ProfileBackgroundRepository.catalog.collectAsStateWithLifecycle()
+    val server by ServerConfigurationRepository.active.collectAsStateWithLifecycle()
     val profileColor = remember(profile?.avatarColorHex, colorOverride) {
         colorOverride ?: profile?.avatarColorHex?.let(::parseHexColor) ?: Color(0xFF1E88E5)
     }
@@ -40,13 +42,14 @@ fun ProfileBackgroundBackdrop(
         profile?.profileBackgroundId,
         profile?.profileBackgroundUrl,
         memberAccess.entitlements,
+        server.isNuvioApi,
     ) {
-        profile?.let { resolveProfileBackground(it, memberAccess.entitlements) }
+        profile?.let { resolveProfileBackground(it, memberAccess.entitlements, publicCatalog = server.isNuvioApi) }
     }
 
     BoxWithConstraints(modifier = modifier) {
         val isPortrait = maxHeight > maxWidth
-        LaunchedEffect(backgroundSelection, isPortrait) {
+        LaunchedEffect(backgroundSelection, isPortrait, server) {
             val selectedId = (backgroundSelection as? ProfileBackgroundSelection.Catalog)?.id
             if (selectedId != null) {
                 ProfileBackgroundRepository.loadSelectedAndPreload(selectedId, isPortrait)
@@ -56,7 +59,7 @@ fun ProfileBackgroundBackdrop(
             is ProfileBackgroundSelection.Catalog -> backgroundCatalog
                 .firstOrNull { it.id == backgroundSelection.id }
                 ?.let { background ->
-                    if (isPortrait) {
+                    background.publicImageUrl ?: if (isPortrait) {
                         background.portraitImageBytes ?: background.landscapeImageBytes
                     } else {
                         background.landscapeImageBytes
