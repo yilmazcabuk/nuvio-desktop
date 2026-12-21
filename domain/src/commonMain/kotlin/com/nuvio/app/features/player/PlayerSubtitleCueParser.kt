@@ -24,7 +24,7 @@ object PlayerSubtitleCueParser {
         }
     }
 
-    internal fun fileExtension(text: String, sourceUrl: String): String =
+    fun fileExtension(text: String, sourceUrl: String): String =
         when (detectSubtitleFormat(sourceUrl, cleanText(text))) {
             SubtitleFormatHint.Srt -> "srt"
             SubtitleFormatHint.WebVtt -> "vtt"

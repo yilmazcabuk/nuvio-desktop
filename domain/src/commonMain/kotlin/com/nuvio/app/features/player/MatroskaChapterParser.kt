@@ -4,7 +4,7 @@ package com.nuvio.app.features.player
  * Matroska layout and Chapters parsing over bytes already read; no I/O. ExoPlayer's Matroska
  * extractor skips chapters, so the Android ExoPlayer path reads them with this (mpv lists them).
  */
-internal object MatroskaChapterParser {
+object MatroskaChapterParser {
     const val ID_CHAPTERS = 0x1043A770L
     const val ID_SEGMENT = 0x18538067L
     const val ID_SEEK_HEAD = 0x114D9B74L
