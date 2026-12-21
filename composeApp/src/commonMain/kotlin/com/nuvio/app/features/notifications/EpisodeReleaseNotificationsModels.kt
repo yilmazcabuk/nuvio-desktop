@@ -11,13 +11,6 @@ import nuvio.composeapp.generated.resources.notifications_episode_release_body_g
 import nuvio.composeapp.generated.resources.notifications_episode_release_body_title
 import org.jetbrains.compose.resources.getString
 
-data class EpisodeReleaseNotificationsUiState(
-    val isEnabled: Boolean = false,
-    val isLoading: Boolean = false,
-    val permissionGranted: Boolean = false,
-    val errorMessage: String? = null,
-)
-
 @Serializable
 internal data class StoredEpisodeReleaseNotificationsPayload(
     val enabled: Boolean = false,
