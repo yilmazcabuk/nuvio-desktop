@@ -1,3 +1,8 @@
+@file:kotlinx.serialization.UseSerializers(
+    com.nuvio.app.features.streams.StreamBadgeFilterSerializer::class,
+    com.nuvio.app.features.streams.StreamBadgeGroupSerializer::class,
+)
+
 package com.nuvio.app.features.streams
 
 import com.nuvio.app.core.i18n.localizedBadgeEnterUrl
@@ -5,7 +10,6 @@ import com.nuvio.app.core.i18n.localizedBadgeImportFailed
 import com.nuvio.app.core.i18n.localizedBadgeImportLimit
 import com.nuvio.app.core.i18n.localizedBadgeUrlSchemeInvalid
 import com.nuvio.app.features.addons.httpGetText
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -93,37 +97,23 @@ object StreamBadgeSettingsRepository {
 
     suspend fun importStreamBadgeRulesFromUrl(url: String): StreamBadgeImportResult {
         ensureLoaded()
-        val normalizedUrl = url.trim()
-        if (normalizedUrl.isBlank()) {
-            return StreamBadgeImportResult.Error(localizedBadgeEnterUrl())
-        }
-        if (!normalizedUrl.startsWith("https://", ignoreCase = true) &&
-            !normalizedUrl.startsWith("http://", ignoreCase = true)
-        ) {
-            return StreamBadgeImportResult.Error(localizedBadgeUrlSchemeInvalid())
-        }
-
-        return try {
-            val currentRules = streamBadgeRules.normalized()
-            val isExistingImport = currentRules.imports.any { import ->
-                import.sourceUrl.equals(normalizedUrl, ignoreCase = true)
-            }
-            if (!isExistingImport && currentRules.imports.size >= STREAM_BADGE_IMPORT_LIMIT) {
-                return StreamBadgeImportResult.Error(localizedBadgeImportLimit(STREAM_BADGE_IMPORT_LIMIT))
-            }
-            val payload = httpGetText(normalizedUrl)
-            val parsedImport = StreamBadgeRulesParser.parse(
-                sourceUrl = normalizedUrl,
-                payload = payload,
-            )
-            streamBadgeRules = currentRules.upsert(parsedImport, activate = true)
-            saveStreamBadgeRules()
-            publish()
-            StreamBadgeImportResult.Success(streamBadgeRules)
-        } catch (error: Exception) {
-            if (error is CancellationException) throw error
-            StreamBadgeImportResult.Error(error.message ?: localizedBadgeImportFailed())
-        }
+        return importStreamBadges(
+            url, streamBadgeRules,
+            load = { source -> StreamBadgeRulesParser.parse(source, httpGetText(source)) },
+            save = { rules ->
+                streamBadgeRules = rules
+                saveStreamBadgeRules()
+                publish()
+            },
+            describe = { issue ->
+                when (issue) {
+                    BadgeSourceIssue.MISSING_URL -> localizedBadgeEnterUrl()
+                    BadgeSourceIssue.INVALID_SCHEME -> localizedBadgeUrlSchemeInvalid()
+                    BadgeSourceIssue.LIMIT_REACHED -> localizedBadgeImportLimit(STREAM_BADGE_IMPORT_LIMIT)
+                }
+            },
+            defaultError = { localizedBadgeImportFailed() },
+        )
     }
 
     fun setActiveStreamBadgeRulesSource(sourceUrl: String) {
@@ -239,7 +229,7 @@ object StreamBadgeSettingsRepository {
     private fun saveStreamBadgeRules() {
         val normalizedRules = streamBadgeRules.normalized()
         val payload = if (normalizedRules.hasImport) {
-            json.encodeToString(normalizedRules)
+            json.encodeToString(StreamBadgeRulesSerializer, normalizedRules)
         } else {
             ""
         }
@@ -249,7 +239,7 @@ object StreamBadgeSettingsRepository {
     private fun parseStreamBadgeRules(value: String?): StreamBadgeRules? {
         if (value.isNullOrBlank()) return null
         val decodedRules = try {
-            json.decodeFromString<StreamBadgeRules>(value).normalized()
+            json.decodeFromString(StreamBadgeRulesSerializer, value).normalized()
         } catch (_: SerializationException) {
             null
         } catch (_: IllegalArgumentException) {
