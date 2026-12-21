@@ -27,7 +27,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 @Serializable
-data class SyncCatalogItem(
+data class CatalogItemWire(
     @SerialName("addon_id") val addonId: String,
     val type: String,
     @SerialName("catalog_id") val catalogId: String,
@@ -40,10 +40,20 @@ data class SyncCatalogItem(
 )
 
 @Serializable
-data class SyncHomeCatalogPayload(
+data class HomeCatalogWire(
     @SerialName("show_catalog_type") val showCatalogType: Boolean = true,
     @SerialName("hide_unreleased_content") val hideUnreleasedContent: Boolean = false,
-    val items: List<SyncCatalogItem> = emptyList(),
+    val items: List<CatalogItemWire> = emptyList(),
+)
+
+private fun HomeCatalogWire.restore() = SyncHomeCatalogPayload(
+    showCatalogType, hideUnreleasedContent,
+    items.map { with(it) { SyncCatalogItem(addonId, type, catalogId, enabled, order, customTitle, isCollection, collectionId, key) } },
+)
+
+private fun SyncHomeCatalogPayload.wire() = HomeCatalogWire(
+    showCatalogType, hideUnreleasedContent,
+    items.map { with(it) { CatalogItemWire(addonId, type, catalogId, enabled, order, customTitle, isCollection, collectionId, key) } },
 )
 
 @Serializable
@@ -217,7 +227,7 @@ object HomeCatalogSettingsSyncService {
         settingsJson: JsonObject,
         localPayload: SyncHomeCatalogPayload,
     ): SyncHomeCatalogPayload? = runCatching {
-        val decoded = json.decodeFromJsonElement(SyncHomeCatalogPayload.serializer(), settingsJson)
+        val decoded = json.decodeFromJsonElement(HomeCatalogWire.serializer(), settingsJson).restore()
         decoded.copy(
             showCatalogType = if (settingsJson.containsKey(SHOW_CATALOG_TYPE_KEY)) {
                 decoded.showCatalogType
@@ -236,7 +246,7 @@ object HomeCatalogSettingsSyncService {
         token: PullToken,
         payload: SyncHomeCatalogPayload,
     ): JsonObject {
-        val localJson = json.encodeToJsonElement(SyncHomeCatalogPayload.serializer(), payload).jsonObject
+        val localJson = json.encodeToJsonElement(HomeCatalogWire.serializer(), payload.wire()).jsonObject
         val remoteJson = cachedSharedSettings
             ?.takeIf { cached -> cached.token == token }
             ?.settingsJson

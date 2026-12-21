@@ -1,28 +1,6 @@
 package com.nuvio.app.features.home
 
 import com.nuvio.app.features.addons.ManagedAddon
-import com.nuvio.app.features.catalog.CatalogTarget
-
-data class HomeCatalogSection(
-    val key: String,
-    val title: String,
-    val subtitle: String,
-    val addonName: String,
-    val target: CatalogTarget,
-    val items: List<MetaPreview>,
-    val availableItemCount: Int = items.size,
-    val hasMore: Boolean = false,
-)
-
-fun HomeCatalogSection.canOpenCatalog(previewLimit: Int): Boolean =
-    availableItemCount > previewLimit || hasMore
-
-data class HomeUiState(
-    val isLoading: Boolean = false,
-    val heroItems: List<MetaPreview> = emptyList(),
-    val sections: List<HomeCatalogSection> = emptyList(),
-    val errorMessage: String? = null,
-)
 
 internal fun shouldShowInitialHomeLoading(
     hasRenderableHomeRows: Boolean,

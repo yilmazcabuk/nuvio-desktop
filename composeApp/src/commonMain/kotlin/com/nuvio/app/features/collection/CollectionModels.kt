@@ -1,100 +1,40 @@
 package com.nuvio.app.features.collection
 
-import androidx.compose.runtime.Immutable
-import com.nuvio.app.features.home.PosterShape
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 
-@Immutable
 @Serializable
-data class CollectionCatalogSource(
+data class SupabaseCollectionBlob(
+    @SerialName("profile_id") val profileId: Int = 1,
+    @SerialName("collections_json") val collectionsJson: kotlinx.serialization.json.JsonElement = kotlinx.serialization.json.JsonArray(emptyList()),
+    @SerialName("updated_at") val updatedAt: String? = null,
+)
+
+
+@Serializable
+internal data class StoredCollectionCatalogSource(
     val addonId: String,
     val type: String,
     val catalogId: String,
     val genre: String? = null,
 )
 
-@Immutable
-@Serializable
-data class CollectionSource(
-    val provider: String = "addon",
-    override val addonId: String? = null,
-    override val type: String? = null,
-    override val catalogId: String? = null,
-    val genre: String? = null,
-    override val tmdbSourceType: String? = null,
-    val title: String? = null,
-    val tmdbId: Int? = null,
-    override val traktListId: Long? = null,
-    val mediaType: String? = null,
-    val sortBy: String? = null,
-    val sortHow: String? = null,
-    val filters: TmdbCollectionFilters? = null,
-) : SourceDefinition {
-    override val isTmdb: Boolean
-        get() = provider.equals("tmdb", ignoreCase = true)
+internal fun StoredCollectionCatalogSource.restore() = CollectionCatalogSource(
+    addonId = this.addonId,
+    type = this.type,
+    catalogId = this.catalogId,
+    genre = this.genre,
+)
 
-    override val isTrakt: Boolean
-        get() = provider.equals("trakt", ignoreCase = true)
-
-    fun addonCatalogSource(): CollectionCatalogSource? {
-        if (isTmdb || isTrakt) return null
-        val sourceAddonId = addonId?.takeIf { it.isNotBlank() } ?: return null
-        val sourceType = type?.takeIf { it.isNotBlank() } ?: return null
-        val sourceCatalogId = catalogId?.takeIf { it.isNotBlank() } ?: return null
-        return CollectionCatalogSource(
-            addonId = sourceAddonId,
-            type = sourceType,
-            catalogId = sourceCatalogId,
-            genre = genre.normalizedOptionalGenre(),
-        )
-    }
-}
-
-internal fun CollectionSource.catalogRouteKey(): String =
-    when {
-        isTmdb -> {
-            "tmdb_${tmdbSourceType}_${tmdbId}_${mediaType}_${sortBy}_${filters.hashCode()}"
-        }
-
-        isTrakt -> {
-            "trakt_${traktListId}_${mediaType}_${TraktListSort.normalize(sortBy)}_${TraktSortHow.normalize(sortHow)}"
-        }
-
-        else -> {
-            "addon_${addonId}_${type}_${catalogId}_${genre.orEmpty()}"
-        }
-    }
+internal fun CollectionCatalogSource.stored() = StoredCollectionCatalogSource(
+    addonId = this.addonId,
+    type = this.type,
+    catalogId = this.catalogId,
+    genre = this.genre,
+)
 
 @Serializable
-enum class TmdbCollectionSourceType {
-    LIST,
-    COLLECTION,
-    COMPANY,
-    NETWORK,
-    DISCOVER,
-    PERSON,
-    DIRECTOR,
-}
-
-@Serializable
-enum class TmdbCollectionMediaType(val value: String) {
-    MOVIE("movie"),
-    TV("tv");
-
-    companion object {
-        fun fromString(value: String?): TmdbCollectionMediaType =
-            when (value?.trim()?.lowercase()) {
-                "tv", "series" -> TV
-                else -> MOVIE
-            }
-    }
-}
-
-@Immutable
-@Serializable
-data class TmdbCollectionFilters(
+internal data class StoredTmdbCollectionFilters(
     val withGenres: String? = null,
     val withoutGenres: String? = null,
     val releaseDateGte: String? = null,
@@ -115,100 +55,173 @@ data class TmdbCollectionFilters(
     val withoutWatchProviders: String? = null,
 )
 
-data class TmdbSourceImportMetadata(
-    val title: String? = null,
-    val coverImageUrl: String? = null,
+internal fun StoredTmdbCollectionFilters.restore() = TmdbCollectionFilters(
+    withGenres = this.withGenres,
+    withoutGenres = this.withoutGenres,
+    releaseDateGte = this.releaseDateGte,
+    releaseDateLte = this.releaseDateLte,
+    voteAverageGte = this.voteAverageGte,
+    voteAverageLte = this.voteAverageLte,
+    voteCountGte = this.voteCountGte,
+    withOriginalLanguage = this.withOriginalLanguage,
+    withOriginCountry = this.withOriginCountry,
+    withKeywords = this.withKeywords,
+    withoutKeywords = this.withoutKeywords,
+    withCompanies = this.withCompanies,
+    withoutCompanies = this.withoutCompanies,
+    withNetworks = this.withNetworks,
+    year = this.year,
+    watchRegion = this.watchRegion,
+    withWatchProviders = this.withWatchProviders,
+    withoutWatchProviders = this.withoutWatchProviders,
 )
 
-data class TmdbPresetSource(
-    val label: String,
-    val source: CollectionSource,
+internal fun TmdbCollectionFilters.stored() = StoredTmdbCollectionFilters(
+    withGenres = this.withGenres,
+    withoutGenres = this.withoutGenres,
+    releaseDateGte = this.releaseDateGte,
+    releaseDateLte = this.releaseDateLte,
+    voteAverageGte = this.voteAverageGte,
+    voteAverageLte = this.voteAverageLte,
+    voteCountGte = this.voteCountGte,
+    withOriginalLanguage = this.withOriginalLanguage,
+    withOriginCountry = this.withOriginCountry,
+    withKeywords = this.withKeywords,
+    withoutKeywords = this.withoutKeywords,
+    withCompanies = this.withCompanies,
+    withoutCompanies = this.withoutCompanies,
+    withNetworks = this.withNetworks,
+    year = this.year,
+    watchRegion = this.watchRegion,
+    withWatchProviders = this.withWatchProviders,
+    withoutWatchProviders = this.withoutWatchProviders,
 )
 
-@Immutable
 @Serializable
-data class CollectionFolder(
-    override val id: String,
-    override val title: String,
+internal data class StoredCollectionSource(
+    val provider: String = "addon",
+    val addonId: String? = null,
+    val type: String? = null,
+    val catalogId: String? = null,
+    val genre: String? = null,
+    val tmdbSourceType: String? = null,
+    val title: String? = null,
+    val tmdbId: Int? = null,
+    val traktListId: Long? = null,
+    val mediaType: String? = null,
+    val sortBy: String? = null,
+    val sortHow: String? = null,
+    val filters: StoredTmdbCollectionFilters? = null,
+)
+
+internal fun StoredCollectionSource.restore() = CollectionSource(
+    provider = this.provider,
+    addonId = this.addonId,
+    type = this.type,
+    catalogId = this.catalogId,
+    genre = this.genre,
+    tmdbSourceType = this.tmdbSourceType,
+    title = this.title,
+    tmdbId = this.tmdbId,
+    traktListId = this.traktListId,
+    mediaType = this.mediaType,
+    sortBy = this.sortBy,
+    sortHow = this.sortHow,
+    filters = this.filters?.restore(),
+)
+
+internal fun CollectionSource.stored() = StoredCollectionSource(
+    provider = this.provider,
+    addonId = this.addonId,
+    type = this.type,
+    catalogId = this.catalogId,
+    genre = this.genre,
+    tmdbSourceType = this.tmdbSourceType,
+    title = this.title,
+    tmdbId = this.tmdbId,
+    traktListId = this.traktListId,
+    mediaType = this.mediaType,
+    sortBy = this.sortBy,
+    sortHow = this.sortHow,
+    filters = this.filters?.stored(),
+)
+
+@Serializable
+internal data class StoredCollectionFolder(
+    val id: String,
+    val title: String,
     val coverImageUrl: String? = null,
     val focusGifUrl: String? = null,
     val focusGifEnabled: Boolean = true,
-    @Transient
-    val mobileFocusGifEnabled: Boolean = true,
     val coverEmoji: String? = null,
     val tileShape: String = "poster",
     val hideTitle: Boolean = false,
-    val sources: List<CollectionSource> = emptyList(),
-    val catalogSources: List<CollectionCatalogSource> = emptyList(),
+    val sources: List<StoredCollectionSource> = emptyList(),
+    val catalogSources: List<StoredCollectionCatalogSource> = emptyList(),
     val heroBackdropUrl: String? = null,
     val heroVideoUrl: String? = null,
     val titleLogoUrl: String? = null,
-) : FolderDefinition {
-    val posterShape: PosterShape
-        get() = when (tileShape.lowercase()) {
-            "poster" -> PosterShape.Poster
-            "landscape", "wide" -> PosterShape.Landscape
-            "square" -> PosterShape.Square
-            else -> PosterShape.Poster
-        }
+)
 
-    override val resolvedSources: List<CollectionSource>
-        get() = sources.ifEmpty {
-            catalogSources.map { source ->
-                CollectionSource(
-                    provider = "addon",
-                    addonId = source.addonId,
-                    type = source.type,
-                    catalogId = source.catalogId,
-                    genre = source.genre.normalizedOptionalGenre(),
-                )
-            }
-        }
+internal fun StoredCollectionFolder.restore() = CollectionFolder(
+    id = this.id,
+    title = this.title,
+    coverImageUrl = this.coverImageUrl,
+    focusGifUrl = this.focusGifUrl,
+    focusGifEnabled = this.focusGifEnabled,
+    coverEmoji = this.coverEmoji,
+    tileShape = this.tileShape,
+    hideTitle = this.hideTitle,
+    sources = this.sources.map { it.restore() },
+    catalogSources = this.catalogSources.map { it.restore() },
+    heroBackdropUrl = this.heroBackdropUrl,
+    heroVideoUrl = this.heroVideoUrl,
+    titleLogoUrl = this.titleLogoUrl,
+)
 
-    val resolvedCatalogSources: List<CollectionCatalogSource>
-        get() = resolvedSources.mapNotNull { it.addonCatalogSource() }
-}
+internal fun CollectionFolder.stored() = StoredCollectionFolder(
+    id = this.id,
+    title = this.title,
+    coverImageUrl = this.coverImageUrl,
+    focusGifUrl = this.focusGifUrl,
+    focusGifEnabled = this.focusGifEnabled,
+    coverEmoji = this.coverEmoji,
+    tileShape = this.tileShape,
+    hideTitle = this.hideTitle,
+    sources = this.sources.map { it.stored() },
+    catalogSources = this.catalogSources.map { it.stored() },
+    heroBackdropUrl = this.heroBackdropUrl,
+    heroVideoUrl = this.heroVideoUrl,
+    titleLogoUrl = this.titleLogoUrl,
+)
 
-@Immutable
 @Serializable
-data class Collection(
-    override val id: String,
-    override val title: String,
+internal data class StoredCollection(
+    val id: String,
+    val title: String,
     val backdropImageUrl: String? = null,
     val pinToTop: Boolean = false,
     val viewMode: String = "TABBED_GRID",
     val showAllTab: Boolean = true,
-    override val folders: List<CollectionFolder> = emptyList(),
-) : CollectionDefinition {
-    val folderViewMode: FolderViewMode
-        get() = FolderViewMode.fromString(viewMode)
-}
-
-private fun String?.normalizedOptionalGenre(): String? =
-    this
-        ?.trim()
-        ?.takeIf { it.isNotEmpty() && !it.equals("none", ignoreCase = true) }
-
-data class AvailableCatalog(
-    val addonId: String,
-    val addonName: String,
-    val type: String,
-    val catalogId: String,
-    val catalogName: String,
-    val genreOptions: List<String> = emptyList(),
-    val genreRequired: Boolean = false,
+    val folders: List<StoredCollectionFolder> = emptyList(),
 )
 
-@Serializable
-data class SupabaseCollectionBlob(
-    @SerialName("profile_id") val profileId: Int = 1,
-    @SerialName("collections_json") val collectionsJson: kotlinx.serialization.json.JsonElement = kotlinx.serialization.json.JsonArray(emptyList()),
-    @SerialName("updated_at") val updatedAt: String? = null,
+internal fun StoredCollection.restore() = Collection(
+    id = this.id,
+    title = this.title,
+    backdropImageUrl = this.backdropImageUrl,
+    pinToTop = this.pinToTop,
+    viewMode = this.viewMode,
+    showAllTab = this.showAllTab,
+    folders = this.folders.map { it.restore() },
 )
 
-data class ValidationResult(
-    val valid: Boolean,
-    val error: String? = null,
-    val collectionCount: Int = 0,
-    val folderCount: Int = 0,
+internal fun Collection.stored() = StoredCollection(
+    id = this.id,
+    title = this.title,
+    backdropImageUrl = this.backdropImageUrl,
+    pinToTop = this.pinToTop,
+    viewMode = this.viewMode,
+    showAllTab = this.showAllTab,
+    folders = this.folders.map { it.stored() },
 )

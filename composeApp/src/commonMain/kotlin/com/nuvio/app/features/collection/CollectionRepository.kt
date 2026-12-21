@@ -3,6 +3,7 @@ package com.nuvio.app.features.collection
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.ManagedAddon
+import com.nuvio.app.features.addons.displayTitle
 import com.nuvio.app.features.addons.enabledAddons
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -56,7 +57,7 @@ object CollectionRepository {
         runCatching {
             val parsed = json.parseToJsonElement(payload)
             rawCollectionsJson = parsed
-            val decoded = json.decodeFromJsonElement<List<Collection>>(parsed)
+            val decoded = json.decodeFromJsonElement<List<StoredCollection>>(parsed).map { it.restore() }
             val normalized = normalizeCollections(decoded, source = "local storage")
             _collections.value = CollectionMobileSettingsRepository.applyToCollections(normalized)
             if (normalized.size != decoded.size) {
@@ -127,7 +128,7 @@ object CollectionRepository {
                 throw IllegalArgumentException(validation.error.orEmpty())
             }
             rawCollectionsJson = json.parseToJsonElement(jsonString)
-            val imported = json.decodeFromString<List<Collection>>(jsonString).deduplicatedById()
+            val imported = json.decodeFromString<List<StoredCollection>>(jsonString).map { it.restore() }.deduplicatedById()
             _collections.value = CollectionMobileSettingsRepository.applyToCollections(imported)
             persist()
             imported
@@ -142,7 +143,7 @@ object CollectionRepository {
             )
         }
         return try {
-            val collections = json.decodeFromString<List<Collection>>(jsonString)
+            val collections = json.decodeFromString<List<StoredCollection>>(jsonString).map { it.restore() }
             validateImportModel(collections)?.let { error ->
                 return ValidationResult(valid = false, error = error.localizedMessage())
             }

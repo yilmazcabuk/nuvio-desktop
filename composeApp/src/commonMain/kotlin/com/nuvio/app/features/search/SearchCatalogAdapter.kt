@@ -7,6 +7,7 @@ import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.core.poster.withCustomPosterUrls
 import com.nuvio.app.features.addons.AddonCatalog
 import com.nuvio.app.features.addons.ManagedAddon
+import com.nuvio.app.features.addons.displayTitle
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.addons.firstEnabledManifestError
 import com.nuvio.app.features.addons.hasPendingEnabledManifests

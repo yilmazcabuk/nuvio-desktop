@@ -123,7 +123,7 @@ object TmdbCollectionSourceResolver {
             endpoint = "search/company",
             apiKey = apiKey,
             query = mapOf("query" to trimmed),
-        )?.results.orEmpty()
+        )?.results.orEmpty().map { TmdbCompanySearchResult(it.id, it.name, it.originCountry) }
     }
 
     suspend fun searchCollections(query: String): List<TmdbCollectionSearchResult> = withContext(Dispatchers.Default) {
@@ -137,6 +137,7 @@ object TmdbCollectionSourceResolver {
             apiKey = apiKey,
             query = mapOf("query" to trimmed, "language" to language),
         )?.results.orEmpty()
+            .map { TmdbCollectionSearchResult(it.id, it.name, it.posterPath, it.backdropPath) }
     }
 
     suspend fun searchKeywords(query: String): Map<Int, String> = withContext(Dispatchers.Default) {
@@ -168,21 +169,6 @@ object TmdbCollectionSourceResolver {
             apiKey = apiKey,
             query = mapOf("language" to language),
         )?.genres.orEmpty().associate { it.id to it.name }
-    }
-
-    fun parseTmdbId(input: String): Int? {
-        val trimmed = input.trim()
-        trimmed.toIntOrNull()?.let { return it }
-        return Regex("""(?:list|collection|company|network|person)/(\d+)""")
-            .find(trimmed)
-            ?.groupValues
-            ?.getOrNull(1)
-            ?.toIntOrNull()
-            ?: Regex("""[?&]id=(\d+)""")
-                .find(trimmed)
-                ?.groupValues
-                ?.getOrNull(1)
-                ?.toIntOrNull()
     }
 
     fun presets(): List<TmdbPresetSource> = listOf(
@@ -599,7 +585,7 @@ private data class TmdbPersonResponse(
 )
 
 @Serializable
-data class TmdbCompanySearchResult(
+data class TmdbCompanySearchResultWire(
     val id: Int,
     val name: String? = null,
     @SerialName("origin_country") val originCountry: String? = null,
@@ -607,11 +593,11 @@ data class TmdbCompanySearchResult(
 
 @Serializable
 private data class TmdbCompanySearchResponse(
-    val results: List<TmdbCompanySearchResult>? = null,
+    val results: List<TmdbCompanySearchResultWire>? = null,
 )
 
 @Serializable
-data class TmdbCollectionSearchResult(
+data class TmdbCollectionSearchResultWire(
     val id: Int,
     val name: String? = null,
     @SerialName("poster_path") val posterPath: String? = null,
@@ -620,7 +606,7 @@ data class TmdbCollectionSearchResult(
 
 @Serializable
 private data class TmdbCollectionSearchResponse(
-    val results: List<TmdbCollectionSearchResult>? = null,
+    val results: List<TmdbCollectionSearchResultWire>? = null,
 )
 
 @Serializable

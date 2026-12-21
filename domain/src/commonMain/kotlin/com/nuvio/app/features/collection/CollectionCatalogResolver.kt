@@ -2,17 +2,16 @@ package com.nuvio.app.features.collection
 
 import com.nuvio.app.features.addons.AddonCatalog
 import com.nuvio.app.features.addons.ManagedAddon
-import com.nuvio.app.features.addons.enabledAddons
 
-internal data class ResolvedCollectionCatalog(
+data class ResolvedCollectionCatalog(
     val addon: ManagedAddon,
     val catalog: AddonCatalog,
 )
 
-internal fun List<ManagedAddon>.findCollectionCatalog(
+fun List<ManagedAddon>.findCollectionCatalog(
     source: CollectionCatalogSource,
 ): ResolvedCollectionCatalog? {
-    val activeAddons = enabledAddons()
+    val activeAddons = filter { it.enabled }
     val declaredAddon = activeAddons.firstOrNull { it.manifest?.id == source.addonId }
     val declaredCatalog = declaredAddon?.manifest?.catalogs?.findSourceCatalog(source)
     if (declaredAddon != null && declaredCatalog != null) {
@@ -27,7 +26,7 @@ internal fun List<ManagedAddon>.findCollectionCatalog(
     }
 }
 
-internal fun List<AvailableCatalog>.findAvailableCatalog(
+fun List<AvailableCatalog>.findAvailableCatalog(
     source: CollectionCatalogSource,
 ): AvailableCatalog? {
     val declaredCatalogs = filter { it.addonId == source.addonId }

@@ -77,7 +77,7 @@ object CollectionSyncService {
             }
 
             val remoteCollections = runCatching {
-                json.decodeFromString<List<Collection>>(remoteJson)
+                json.decodeFromString<List<StoredCollection>>(remoteJson).map { it.restore() }
             }.getOrNull()
 
             if (remoteCollections != null) {

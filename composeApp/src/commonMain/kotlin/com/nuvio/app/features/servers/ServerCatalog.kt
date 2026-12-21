@@ -17,7 +17,6 @@ import nuvio.composeapp.generated.resources.servers_resume_row
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 
-internal const val SERVER_CATALOG_PAGE_SIZE = 50
 private const val SERVER_SEARCH_LIMIT = 30
 
 internal fun ServerTitle.catalogPreview(manifests: List<AddonManifest>): MetaPreview {

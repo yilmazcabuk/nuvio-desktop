@@ -43,12 +43,12 @@ class CollectionSourceSerializationTest {
             ),
         )
 
-        val encoded = json.encodeToString(listOf(collection))
+        val encoded = json.encodeToString(listOf(collection.stored()))
         assertTrue(encoded.contains(""""provider":"trakt""""))
         assertTrue(encoded.contains(""""traktListId":123456"""))
         assertTrue(encoded.contains(""""sortHow":"desc""""))
 
-        val decoded = json.decodeFromString<List<Collection>>(encoded)
+        val decoded = json.decodeFromString<List<StoredCollection>>(encoded).map { it.restore() }
         val source = decoded.single().folders.single().resolvedSources.single()
         assertTrue(source.isTrakt)
         assertEquals(123456L, source.traktListId)
@@ -85,8 +85,8 @@ class CollectionSourceSerializationTest {
             ),
         )
 
-        val encoded = json.encodeToString(listOf(collection))
-        val decodedSource = json.decodeFromString<List<Collection>>(encoded)
+        val encoded = json.encodeToString(listOf(collection.stored()))
+        val decodedSource = json.decodeFromString<List<StoredCollection>>(encoded).map { it.restore() }
             .single()
             .folders
             .single()
@@ -136,7 +136,7 @@ class CollectionSourceSerializationTest {
             ]
         """.trimIndent()
 
-        val source = json.decodeFromString<List<Collection>>(payload)
+        val source = json.decodeFromString<List<StoredCollection>>(payload).map { it.restore() }
             .single()
             .folders
             .single()
@@ -206,7 +206,7 @@ class CollectionSourceSerializationTest {
             ]
         """.trimIndent()
 
-        val collection = json.decodeFromString<List<Collection>>(payload).single()
+        val collection = json.decodeFromString<List<StoredCollection>>(payload).map { it.restore() }.single()
         val source = collection.folders.single().resolvedSources.single()
         val addonSource = source.addonCatalogSource()
 
@@ -293,7 +293,7 @@ class CollectionSourceSerializationTest {
                 ]
             """.trimIndent(),
         )
-        val collection = json.decodeFromString<List<Collection>>(raw.toString()).single()
+        val collection = json.decodeFromString<List<StoredCollection>>(raw.toString()).map { it.restore() }.single()
         val mobileDisabled = collection.copy(
             folders = collection.folders.map { folder ->
                 folder.copy(mobileFocusGifEnabled = false)
@@ -331,7 +331,7 @@ class CollectionSourceSerializationTest {
             ]
         """.trimIndent()
 
-        val folder = json.decodeFromString<List<Collection>>(payload).single().folders.single()
+        val folder = json.decodeFromString<List<StoredCollection>>(payload).map { it.restore() }.single().folders.single()
 
         assertFalse(folder.focusGifEnabled)
         assertTrue(folder.mobileFocusGifEnabled)

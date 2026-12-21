@@ -35,7 +35,7 @@ internal object CollectionJsonPreserver {
         raw: JsonObject?,
         collection: Collection,
     ): JsonObject {
-        val encoded = json.encodeToJsonElement(Collection.serializer(), collection).jsonObject
+        val encoded = json.encodeToJsonElement(StoredCollection.serializer(), collection.stored()).jsonObject
         val rawFoldersById = raw?.get("folders").asObjectArrayById()
         val mergedFolders = buildJsonArray {
             collection.folders.forEach { folder ->
@@ -56,11 +56,11 @@ internal object CollectionJsonPreserver {
         raw: JsonObject?,
         folder: CollectionFolder,
     ): JsonObject {
-        val encoded = json.encodeToJsonElement(CollectionFolder.serializer(), folder).jsonObject
+        val encoded = json.encodeToJsonElement(StoredCollectionFolder.serializer(), folder.stored()).jsonObject
         val rawUnifiedSourcesByKey = raw?.get("sources").asObjectArrayByKey(::unifiedSourceKey)
         val mergedUnifiedSources = buildJsonArray {
             folder.resolvedSources.forEach { source ->
-                val sourceElement = json.encodeToJsonElement(CollectionSource.serializer(), source)
+                val sourceElement = json.encodeToJsonElement(StoredCollectionSource.serializer(), source.stored())
                 add(
                     mergeUnifiedSource(
                         json = json,
@@ -74,7 +74,7 @@ internal object CollectionJsonPreserver {
         val mergedSources = buildJsonArray {
             folder.resolvedCatalogSources.forEach { source ->
                 val sourceElement =
-                    json.encodeToJsonElement(CollectionCatalogSource.serializer(), source)
+                    json.encodeToJsonElement(StoredCollectionCatalogSource.serializer(), source.stored())
                 add(
                     mergeSource(
                         json = json,
@@ -99,7 +99,7 @@ internal object CollectionJsonPreserver {
         raw: JsonObject?,
         source: CollectionSource,
     ): JsonObject {
-        val encoded = json.encodeToJsonElement(CollectionSource.serializer(), source).jsonObject
+        val encoded = json.encodeToJsonElement(StoredCollectionSource.serializer(), source.stored()).jsonObject
         return mergeObjects(raw, encoded)
     }
 
@@ -108,7 +108,7 @@ internal object CollectionJsonPreserver {
         raw: JsonObject?,
         source: CollectionCatalogSource,
     ): JsonObject {
-        val encoded = json.encodeToJsonElement(CollectionCatalogSource.serializer(), source).jsonObject
+        val encoded = json.encodeToJsonElement(StoredCollectionCatalogSource.serializer(), source.stored()).jsonObject
         return mergeObjects(raw, encoded)
     }
 
