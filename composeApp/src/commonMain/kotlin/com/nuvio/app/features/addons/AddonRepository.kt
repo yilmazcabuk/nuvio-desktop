@@ -2,7 +2,6 @@ package com.nuvio.app.features.addons
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
-import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.NuvioApi
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.core.sync.putSyncOriginClientId
@@ -23,7 +22,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -55,9 +53,6 @@ private data class AddonPushItem(
 )
 
 private const val ADDON_PUSH_DEBOUNCE_MS = 500L
-
-internal fun shouldPushAddonsToServer(authState: AuthState): Boolean =
-    authState is AuthState.Authenticated && !authState.isAnonymous
 
 object AddonRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -195,51 +190,36 @@ object AddonRepository {
         _pendingTrackingConsent.value = null
     }
 
+    private val installAddon = InstallAddon(
+        canEdit = { !isUsingPrimaryAddonsFromSecondaryProfile() },
+        normalize = ::normalizeManifestUrl,
+        installed = { url -> _uiState.value.addons.any { it.manifestUrl == url } },
+        load = { url ->
+            withContext(Dispatchers.Default) {
+                AddonManifestParser.parse(manifestUrl = url, payload = fetchAddonResponseText(url))
+            }
+        },
+        save = ::installManifest,
+        message = { failure ->
+            getString(
+                when (failure) {
+                    InstallationFailure.PrimaryProfileRequired -> Res.string.profile_primary_addons_required
+                    InstallationFailure.InvalidUrl -> Res.string.addon_invalid_url
+                    InstallationFailure.AlreadyInstalled -> Res.string.addon_already_installed
+                    InstallationFailure.ManifestUnavailable -> Res.string.addon_load_manifest_failed
+                },
+            )
+        },
+    )
+
     suspend fun installWithTrackingConsent(manifest: AddonManifest): AddAddonResult {
         _pendingTrackingConsent.value = null
-        if (isUsingPrimaryAddonsFromSecondaryProfile()) {
-            return AddAddonResult.Error(getString(Res.string.profile_primary_addons_required))
-        }
-        if (_uiState.value.addons.any { it.manifestUrl == manifest.transportUrl }) {
-            return AddAddonResult.Error(getString(Res.string.addon_already_installed))
-        }
-        return installManifest(manifest.transportUrl, manifest)
+        return installAddon.confirmConsent(manifest)
     }
 
-    suspend fun addAddon(rawUrl: String): AddAddonResult {
-        if (isUsingPrimaryAddonsFromSecondaryProfile()) {
-            return AddAddonResult.Error(getString(Res.string.profile_primary_addons_required))
-        }
-        log.i { "addAddon() — rawUrl=$rawUrl" }
-        val manifestUrl = try {
-            normalizeManifestUrl(rawUrl)
-        } catch (error: IllegalArgumentException) {
-            return AddAddonResult.Error(error.message ?: getString(Res.string.addon_invalid_url))
-        }
+    suspend fun addAddon(rawUrl: String): AddAddonResult = installAddon(rawUrl)
 
-        if (_uiState.value.addons.any { it.manifestUrl == manifestUrl }) {
-            return AddAddonResult.Error(getString(Res.string.addon_already_installed))
-        }
-
-        val manifest = try {
-            withContext(Dispatchers.Default) {
-                val payload = fetchAddonResponseText(manifestUrl)
-                AddonManifestParser.parse(
-                    manifestUrl = manifestUrl,
-                    payload = payload,
-                )
-            }
-        } catch (error: Throwable) {
-            return AddAddonResult.Error(error.message ?: getString(Res.string.addon_load_manifest_failed))
-        }
-
-        if (manifest.isTrackingAddon) {
-            return AddAddonResult.TrackingConsentRequired(manifest)
-        }
-        return installManifest(manifestUrl, manifest)
-    }
-
-    private fun installManifest(manifestUrl: String, manifest: AddonManifest): AddAddonResult {
+    private fun installManifest(manifestUrl: String, manifest: AddonManifest) {
         _uiState.update { current ->
             current.copy(
                 addons = current.addons + ManagedAddon(
@@ -252,7 +232,6 @@ object AddonRepository {
         }
         persist()
         pushToServer()
-        return AddAddonResult.Success(manifest)
     }
 
     fun removeAddon(manifestUrl: String) {
@@ -474,32 +453,6 @@ object AddonRepository {
     private fun isUsingPrimaryAddonsFromSecondaryProfile(): Boolean {
         val active = ProfileRepository.state.value.activeProfile
         return active != null && active.profileIndex != 1 && active.usesPrimaryAddons
-    }
-}
-
-internal class AddonRefreshJobs {
-    private val active = MutableStateFlow<Map<String, Job>>(emptyMap())
-
-    fun start(manifestUrl: String, job: Job) {
-        val previous = active.getAndUpdate { jobs ->
-            if (manifestUrl in jobs) jobs else jobs + (manifestUrl to job)
-        }
-        if (manifestUrl in previous) {
-            job.cancel()
-            return
-        }
-
-        job.invokeOnCompletion {
-            active.update { jobs -> if (jobs[manifestUrl] === job) jobs - manifestUrl else jobs }
-        }
-        job.start()
-    }
-
-    fun isCurrent(manifestUrl: String, job: Job): Boolean = active.value[manifestUrl] === job
-
-    fun cancelAll() {
-        val previous = active.getAndUpdate { emptyMap() }
-        previous.values.forEach(Job::cancel)
     }
 }
 
