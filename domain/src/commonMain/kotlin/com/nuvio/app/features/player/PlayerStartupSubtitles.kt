@@ -2,7 +2,7 @@ package com.nuvio.app.features.player
 
 import com.nuvio.app.features.streams.StreamSubtitle
 
-internal fun String.isLocalSubtitleUri(): Boolean {
+fun String.isLocalSubtitleUri(): Boolean {
     val trimmed = trim()
     val scheme = trimmed.substringBefore(':', missingDelimiterValue = "")
         .lowercase()
@@ -13,7 +13,7 @@ internal fun String.isLocalSubtitleUri(): Boolean {
     }
 }
 
-internal fun StreamSubtitle.toAddonSubtitle(): AddonSubtitle = AddonSubtitle(
+fun StreamSubtitle.toAddonSubtitle(): AddonSubtitle = AddonSubtitle(
     id = url,
     url = url,
     language = language,
@@ -21,7 +21,7 @@ internal fun StreamSubtitle.toAddonSubtitle(): AddonSubtitle = AddonSubtitle(
     addonName = name,
 )
 
-internal fun mergeStreamAndAddonSubtitles(
+fun mergeStreamAndAddonSubtitles(
     addonSubtitles: List<AddonSubtitle>,
     streamSubtitles: List<StreamSubtitle>,
 ): List<AddonSubtitle> {

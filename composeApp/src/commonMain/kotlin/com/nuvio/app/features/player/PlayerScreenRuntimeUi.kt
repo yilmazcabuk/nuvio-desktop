@@ -1470,17 +1470,6 @@ private fun PlayerScreenRuntime.requestP2pConsentForPlayerControls(
     return true
 }
 
-internal fun shouldRequestP2pConsentForPlayerControls(
-    isP2pStream: Boolean,
-    shouldResolveToPlayableStream: Boolean,
-    p2pSettingsVisible: Boolean,
-    p2pEnabled: Boolean,
-): Boolean =
-    isP2pStream &&
-        !shouldResolveToPlayableStream &&
-        p2pSettingsVisible &&
-        !p2pEnabled
-
 private fun PlayerScreenRuntime.enableP2pForPlayerControls() {
     val pending = playerControlsPendingP2pSwitch ?: return
     playerControlsPendingP2pSwitch = null

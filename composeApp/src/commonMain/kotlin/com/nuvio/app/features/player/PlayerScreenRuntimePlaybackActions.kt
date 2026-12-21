@@ -334,16 +334,6 @@ internal fun PlayerScreenRuntime.emitStopScrobbleForCurrentProgress() {
     }
 }
 
-internal fun shouldSendStopScrobble(
-    hasActiveScrobble: Boolean,
-    progressPercent: Float,
-): Boolean = hasActiveScrobble || progressPercent >= 80f
-
-internal fun shouldUpdateTrackingScrobbleAfterSeek(
-    hasActiveScrobble: Boolean,
-    progressPercent: Float,
-): Boolean = hasActiveScrobble && progressPercent >= 1f && progressPercent < 80f
-
 internal fun PlayerScreenRuntime.emitTrackingSeekScrobbleStart() {
     if (isShortPlaceholderDuration(playbackSnapshot.durationMs)) return
     val mediaSnapshot = currentTrackingMedia

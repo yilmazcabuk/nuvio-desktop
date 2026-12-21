@@ -156,14 +156,6 @@ enum class PlayerResizeMode {
     Stretch,
 }
 
-enum class AndroidPlaybackEngine(
-    val label: String,
-) {
-    Auto("Auto"),
-    ExoPlayer("ExoPlayer"),
-    Libmpv("libmpv"),
-}
-
 enum class AndroidLibmpvVideoOutput(
     val mpvValue: String,
     val label: String,

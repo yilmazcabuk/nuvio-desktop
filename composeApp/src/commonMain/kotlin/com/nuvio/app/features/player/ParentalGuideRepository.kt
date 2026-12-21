@@ -11,14 +11,6 @@ import kotlinx.serialization.json.Json
 private const val PARENTAL_GUIDE_BASE_URL = "https://api.tiffara.com"
 private val imdbIdPattern = Regex("tt\\d+")
 
-data class ParentalGuideResult(
-    val nudity: String? = null,
-    val violence: String? = null,
-    val profanity: String? = null,
-    val alcohol: String? = null,
-    val frightening: String? = null,
-)
-
 data class ParentalWarning(
     val label: String,
     val severity: String,
@@ -88,37 +80,14 @@ internal fun mapParentalGuideCategoriesToResult(
     )
 }
 
-internal fun resolveParentalGuideSeverity(category: ImdbApiParentsGuideCategory?): String? {
-    val breakdowns = category?.severityBreakdowns ?: return null
-    val dominant = breakdowns
-        .filter { it.severityLevel.lowercase() != "none" }
-        .maxByOrNull { it.voteCount }
-    val noneVotes = breakdowns
-        .firstOrNull { it.severityLevel.lowercase() == "none" }
-        ?.voteCount ?: 0
-
-    if (dominant == null || dominant.voteCount <= noneVotes) return null
-    return dominant.severityLevel.lowercase()
-}
+internal fun resolveParentalGuideSeverity(category: ImdbApiParentsGuideCategory?): String? =
+    parentalSeverity(category?.severityBreakdowns.orEmpty().map { SeverityVotes(it.severityLevel, it.voteCount) })
 
 internal fun buildParentalWarnings(
     guide: ParentalGuideResult,
     labels: ParentalGuideLabels,
 ): List<ParentalWarning> {
-    val severityOrder = mapOf(
-        "severe" to 0,
-        "moderate" to 1,
-        "mild" to 2,
-    )
-
-    return listOfNotNull(
-        guide.nudity?.let { "nudity" to it },
-        guide.violence?.let { "violence" to it },
-        guide.profanity?.let { "profanity" to it },
-        guide.alcohol?.let { "alcohol" to it },
-        guide.frightening?.let { "frightening" to it },
-    )
-        .sortedBy { severityOrder[it.second.lowercase()] ?: 3 }
+    return guide.rankedWarnings()
         .map { (category, severity) ->
             ParentalWarning(
                 label = when (category) {

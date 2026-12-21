@@ -1,10 +1,14 @@
 package com.nuvio.app.features.player
 
-/**
- * Mirrors NuvioTV's `resolveAutoInternalPlayerEngine()`: anime goes to libmpv, everything else to
- * ExoPlayer, HDR/Dolby Vision takes precedence over anime.
- */
-internal fun resolveAutoPlaybackEngine(
+enum class AndroidPlaybackEngine(
+    val label: String,
+) {
+    Auto("Auto"),
+    ExoPlayer("ExoPlayer"),
+    Libmpv("libmpv"),
+}
+
+fun resolveAutoPlaybackEngine(
     playbackEngineSetting: AndroidPlaybackEngine,
     videoId: String?,
     streamFilename: String?,
