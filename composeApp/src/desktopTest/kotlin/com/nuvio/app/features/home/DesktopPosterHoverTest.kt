@@ -3,6 +3,7 @@ package com.nuvio.app.features.home
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,15 +16,57 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.controller.LocalIsControllerNavigationActive
 import com.nuvio.app.core.ui.LocalPosterCardStyleUiState
+import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.core.ui.PosterCardStyleUiState
+import com.nuvio.app.core.ui.desktopPosterHoverScale
 import com.nuvio.app.features.home.components.HomePosterHoverPreview
 import org.junit.Rule
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class DesktopPosterHoverTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun leavingAPosterReleasesTheTemporaryScaleLayer() {
+        var modifierSize = 0
+        compose.setContent {
+            val hover = Modifier.desktopPosterHoverScale()
+            SideEffect { modifierSize = hover.foldIn(0) { size, _ -> size + 1 } }
+            Box(hover.size(120.dp, 180.dp).testTag("poster"))
+        }
+        val poster = compose.onNodeWithTag("poster")
+        val idle = compose.runOnIdle { modifierSize }
+        poster.performMouseInput { enter(center) }
+        compose.runOnIdle { assertTrue(modifierSize > idle) }
+        poster.performMouseInput { exit() }
+        compose.runOnIdle { assertEquals(idle, modifierSize) }
+    }
+
+    @Test
+    fun inactiveTabsCannotKeepAPosterPreviewOpen() {
+        var active by mutableStateOf(true)
+        compose.setContent {
+            NuvioTheme {
+                CompositionLocalProvider(
+                    LocalScreenActive provides active,
+                    LocalPosterCardStyleUiState provides PosterCardStyleUiState(hoverPreviewOpenDelayMillis = 0),
+                ) {
+                    HomePosterHoverPreview(MetaPreview("local", "movie", "Preview"), false, null, null) {
+                        Box(it.size(120.dp, 180.dp).testTag("poster"))
+                    }
+                }
+            }
+        }
+        compose.onNodeWithTag("poster").performMouseInput { enter(center) }
+        val preview = compose.onNode(isPopup())
+        preview.assertExists()
+        compose.runOnIdle { active = false }
+        preview.assertDoesNotExist()
+    }
 
     @Test
     fun controllerNavigationDismissesAndBlocksPreviewsUntilMouseUse() {

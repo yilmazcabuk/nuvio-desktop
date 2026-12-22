@@ -955,21 +955,21 @@ internal fun Modifier.desktopPosterHoverScale(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     attachHoverable: Boolean = true,
 ): Modifier {
-    if (!enabled || !isDesktop || !LocalWindowsMotion.current.enabled) return this
+    if (!enabled || !isDesktop || !LocalWindowsMotion.current.enabled || !LocalScreenActive.current) return this
 
     val pointerOver by interactionSource.collectIsHoveredAsState()
     val hovered = pointerOver && !rememberIsControllerNavigationActive()
-    // Avoid creating 40+ idle GraphicsLayers and spring animations for cards that have never been
-    // hovered while scrolling through catalog shelves.
-    var everHovered by remember(interactionSource) { mutableStateOf(false) }
-    if (hovered) everHovered = true
+    // Cards pass under a stationary pointer while scrolling. Keep their layer only
+    // through the return spring, even if the row stays cached in the viewport.
+    var keepLayer by remember(interactionSource) { mutableStateOf(false) }
     val hoverModifier = if (attachHoverable) Modifier.hoverable(interactionSource) else Modifier
-    if (!everHovered) {
+    if (!hovered && !keepLayer) {
         return this.then(hoverModifier)
     }
 
     val scaleAnim = remember(interactionSource) { Animatable(1f) }
-    LaunchedEffect(hovered) {
+    LaunchedEffect(scaleAnim, hovered) {
+        if (hovered) keepLayer = true
         scaleAnim.animateTo(
             targetValue = if (hovered) DesktopPosterHoverScale else 1f,
             animationSpec = spring(
@@ -977,6 +977,7 @@ internal fun Modifier.desktopPosterHoverScale(
                 stiffness = Spring.StiffnessMediumLow,
             ),
         )
+        if (!hovered) keepLayer = false
     }
     val elevated by remember(interactionSource, hovered) {
         derivedStateOf { hovered || scaleAnim.value > 1.001f }
