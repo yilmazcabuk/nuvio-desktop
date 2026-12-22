@@ -61,6 +61,7 @@ import com.nuvio.app.core.ui.NuvioSectionLabel
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.windowsGroupReveal
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import com.nuvio.app.features.usenet.UsenetNoticeDialog
@@ -584,6 +585,7 @@ private fun InstalledAddonCard(
             AddonDragHandle(dragHandleScope)
             NuvioIconActionButton(
                 icon = Icons.Rounded.Refresh,
+                refreshing = addon.isRefreshing,
                 contentDescription = stringResource(Res.string.addons_refresh),
                 tint = MaterialTheme.colorScheme.primary,
                 onClick = onRefreshClick,
@@ -610,7 +612,8 @@ private fun InstalledAddonCard(
             Spacer(modifier = Modifier.height(18.dp))
 
             FlowRow(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth()
+                    .windowsGroupReveal(addon.isRefreshing to addon.enabled, animateInitial = false),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -646,6 +649,7 @@ private fun InstalledAddonCard(
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
                         text = error,
+                        modifier = Modifier.windowsGroupReveal(error),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -673,6 +677,7 @@ private fun InstalledAddonCard(
                         Spacer(modifier = Modifier.height(14.dp))
                         Text(
                             text = staleError,
+                            modifier = Modifier.windowsGroupReveal(staleError),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
                         )

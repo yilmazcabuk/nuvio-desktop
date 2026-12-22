@@ -42,6 +42,8 @@ import com.nuvio.app.core.ui.ThemeColors
 import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.labelRes
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.windowsGroupReveal
+import com.nuvio.app.core.ui.windowsMotionColor
 import com.nuvio.app.features.membership.MemberAccessRepository
 import com.nuvio.app.features.membership.availableAppThemes
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -129,9 +131,10 @@ private fun ThemeChip(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            modifier = Modifier.size(NuvioTokens.Space.s56).then(
-                if (isSelected) Modifier.border(tokens.borders.medium, palette.focusRing, CircleShape)
-                else Modifier,
+            modifier = Modifier.size(NuvioTokens.Space.s56).border(
+                tokens.borders.medium,
+                windowsMotionColor(palette.focusRing.copy(alpha = if (isSelected) 1f else 0f)),
+                CircleShape,
             ),
             contentAlignment = Alignment.Center,
         ) {
@@ -149,7 +152,7 @@ private fun ThemeChip(
                             if (isSelected) Res.string.cd_selected else Res.string.custom_theme_edit,
                         ),
                         tint = palette.onSecondary,
-                        modifier = Modifier.size(NuvioTokens.Space.s22),
+                        modifier = Modifier.size(NuvioTokens.Space.s22).windowsGroupReveal(isSelected),
                     )
                 }
             }
@@ -158,7 +161,7 @@ private fun ThemeChip(
         Text(
             text = stringResource(theme.labelRes),
             style = MaterialTheme.typography.labelMedium,
-            color = if (isSelected) tokens.colors.textPrimary else tokens.colors.textSecondary,
+            color = windowsMotionColor(if (isSelected) tokens.colors.textPrimary else tokens.colors.textSecondary),
             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
             textAlign = TextAlign.Center,
             maxLines = 2,

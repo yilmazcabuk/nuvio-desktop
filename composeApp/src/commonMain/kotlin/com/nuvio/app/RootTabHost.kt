@@ -19,11 +19,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.compose.rememberLifecycleOwner
 import com.nuvio.app.core.ui.LocalScreenActive
+import com.nuvio.app.core.ui.windowsGroupReveal
 
 @Composable
 internal fun RootTabHost(
@@ -47,7 +49,8 @@ internal fun RootTabHost(
         SideEffect { visitedTabs += selectedTab }
 
         Layout(
-            modifier = modifier.fillMaxSize(),
+            modifier = modifier.fillMaxSize()
+                .windowsGroupReveal(selectedTab, enabled = hostActive, animateInitial = false, offsetY = 5.dp),
             content = {
                 displayedTabs.forEach { tab ->
                     key(tab) {

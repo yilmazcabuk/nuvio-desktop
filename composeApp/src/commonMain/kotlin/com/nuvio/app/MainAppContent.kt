@@ -530,8 +530,18 @@ internal fun MainAppContent(
     }
 
     var profileSwitchLoading by remember { mutableStateOf(false) }
+    var switchedProfileIndex by remember { mutableStateOf<Int?>(null) }
 
     val rootContentReady = !ownsAppRuntime || (initialHomeReady && !profileSwitchLoading)
+    LaunchedEffect(rootContentReady, switchedProfileIndex) {
+        val expected = switchedProfileIndex ?: return@LaunchedEffect
+        if (!rootContentReady) return@LaunchedEffect
+        val profile = ProfileRepository.state.value.activeProfile
+        if (profile != null && profile.profileIndex == expected) {
+            NuvioToastController.show(getString(Res.string.profile_switched_to, profile.name))
+        }
+        switchedProfileIndex = null
+    }
 
     LaunchedEffect(
         rootContentReady,
@@ -1595,12 +1605,14 @@ internal fun MainAppContent(
                         onTabSelected = ::handleRootTabClick,
                         onProfileSelected = { profile ->
                             profileSwitchLoading = true
+                            switchedProfileIndex = null
                             NativeTabBridge.publishTabBarVisible(false)
                             activateTab(AppScreenTab.Home)
                             coroutineScope.launch {
                                 try {
                                     openProfiles(coroutineScope).select(profile.profileIndex, syncOnEnter = true)
                                     delay(300)
+                                    if (isWindows) switchedProfileIndex = profile.profileIndex
                                 } finally {
                                     profileSwitchLoading = false
                                 }

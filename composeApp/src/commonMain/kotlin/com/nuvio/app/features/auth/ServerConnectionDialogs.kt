@@ -51,6 +51,7 @@ import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.windowsGroupReveal
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.server_connect_action
@@ -209,6 +210,7 @@ internal fun ServerConnectionSheet(
                 Spacer(modifier = Modifier.height(NuvioTokens.Space.s10))
                 Text(
                     text = error,
+                    modifier = Modifier.windowsGroupReveal(error),
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.colors.danger,
                 )
@@ -310,6 +312,7 @@ internal fun ServerTrustDialog(
         if (switchFailure != null) {
             Text(
                 text = serverSwitchError(switchFailure),
+                modifier = Modifier.windowsGroupReveal(switchFailure),
                 style = MaterialTheme.typography.bodySmall,
                 color = tokens.colors.danger,
             )
@@ -344,6 +347,7 @@ internal fun OfficialServerDialog(
         if (switchFailure != null) {
             Text(
                 text = serverSwitchError(switchFailure),
+                modifier = Modifier.windowsGroupReveal(switchFailure),
                 style = MaterialTheme.typography.bodySmall,
                 color = tokens.colors.danger,
             )

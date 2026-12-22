@@ -90,7 +90,7 @@ internal fun LazyListScope.homescreenSettingsContent(
             title = stringResource(Res.string.settings_homescreen_section_hero),
             isTablet = isTablet,
         ) {
-            SettingsGroup(isTablet = isTablet) {
+            SettingsGroup(isTablet = isTablet, expandable = true) {
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_homescreen_show_hero),
                     description = stringResource(Res.string.settings_homescreen_show_hero_description),

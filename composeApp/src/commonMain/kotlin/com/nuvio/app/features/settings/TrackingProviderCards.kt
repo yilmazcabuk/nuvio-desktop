@@ -58,6 +58,7 @@ import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.windowsGroupReveal
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.simkl.SimklAuthError
 import com.nuvio.app.features.simkl.SimklAuthRepository
@@ -408,6 +409,7 @@ internal fun TrackingProviderCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .windowsGroupReveal(mode, animateInitial = false)
                 .padding(if (mode == TrackingConnectionCardMode.CONNECTED) 20.dp else 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -695,7 +697,7 @@ private fun TrackingBrandMessage(
     isError: Boolean,
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().windowsGroupReveal(text),
         color = if (isError) TrackingErrorColor.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.1f),
         shape = RoundedCornerShape(NuvioTokens.Radius.md),
     ) {

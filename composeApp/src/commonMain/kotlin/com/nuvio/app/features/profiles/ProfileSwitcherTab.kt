@@ -89,11 +89,13 @@ import com.nuvio.app.controller.ControllerManager
 import com.nuvio.app.controller.RegisterControllerHandler
 import com.nuvio.app.controller.controllerFocusable
 import dev.chrisbanes.haze.hazeEffect
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.NuvioDesktopAnimation
 import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.platformTouchScroll
+import com.nuvio.app.core.ui.windowsGroupReveal
 import dev.chrisbanes.haze.HazeState
 import com.nuvio.app.isIos
 import kotlinx.coroutines.delay
@@ -199,8 +201,20 @@ fun ProfileSwitcherTab(
     val popupAlpha = remember { Animatable(0f) }
     val popupScale = remember { Animatable(0.96f) }
 
-    LaunchedEffect(showPopup) {
+    val motionEnabled = LocalWindowsMotion.current.enabled
+    LaunchedEffect(showPopup, motionEnabled) {
         onPopupStateChanged?.invoke(showPopup)
+        if (!motionEnabled) {
+            popupVisible = showPopup
+            popupAlpha.snapTo(if (showPopup) 1f else 0f)
+            popupScale.snapTo(1f)
+            if (!showPopup) {
+                ProfileHoverHapticFeedback.release()
+                pinProfile = null
+                dragTargetProfileIndex = null
+            }
+            return@LaunchedEffect
+        }
         if (showPopup) {
             popupVisible = true
             launch { popupAlpha.animateTo(1f, tween(180, easing = FastOutSlowInEasing)) }
@@ -396,7 +410,7 @@ fun SidebarProfileSwitcherStack(
         ControllerFocusEngine.requestFocus(targetId, triggerScroll = false)
     }
 
-    Box(modifier = modifier) {
+    Box(modifier = modifier.windowsGroupReveal(pinProfile?.profileIndex, animateInitial = false)) {
         if (pinProfile == null) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(4.dp),

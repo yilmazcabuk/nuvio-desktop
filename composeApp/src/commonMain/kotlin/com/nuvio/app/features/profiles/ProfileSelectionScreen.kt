@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.isDesktop
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.NuvioDesktopAnimation
 import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import com.nuvio.app.core.ui.NuvioBackButton
@@ -97,9 +98,10 @@ fun ProfileSelectionScreen(
         }
     }
 
-    val titleAlpha = remember { Animatable(0f) }
-    val titleOffset = remember { Animatable(20f) }
-    val manageAlpha = remember { Animatable(0f) }
+    val motionEnabled = LocalWindowsMotion.current.enabled
+    val titleAlpha = remember(motionEnabled) { Animatable(if (motionEnabled) 0f else 1f) }
+    val titleOffset = remember(motionEnabled) { Animatable(if (motionEnabled) 20f else 0f) }
+    val manageAlpha = remember(motionEnabled) { Animatable(if (motionEnabled) 0f else 1f) }
     val onProfileClick: (NuvioProfile) -> Unit = { profile ->
         if (interactionEnabled) {
             routeProfileSelection(
@@ -118,7 +120,8 @@ fun ProfileSelectionScreen(
         AvatarRepository.refreshAvatars()
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(motionEnabled) {
+        if (!motionEnabled) return@LaunchedEffect
         launch { titleAlpha.animateTo(1f, tween(600, easing = FastOutSlowInEasing)) }
         launch { titleOffset.animateTo(0f, tween(600, easing = FastOutSlowInEasing)) }
         delay(300)
@@ -374,22 +377,10 @@ private fun ProfileAvatarCard(
         profileAvatarImageUrl(profile, avatarItem)
     }
 
-    val animAlpha = remember { Animatable(0f) }
-    val animScale = remember { Animatable(0.85f) }
-    val animOffset = remember { Animatable(30f) }
-
-    LaunchedEffect(Unit) {
-        delay(animDelay.toLong() + 150)
-        launch { animAlpha.animateTo(1f, tween(450, easing = FastOutSlowInEasing)) }
-        launch { animScale.animateTo(1f, tween(500, easing = FastOutSlowInEasing)) }
-        launch { animOffset.animateTo(0f, tween(500, easing = FastOutSlowInEasing)) }
-    }
-
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
     val currentOnHoverChange = rememberUpdatedState(onHoverChange)
-    val pressScale = if (isPressed) 0.95f else 1f
 
     LaunchedEffect(isHovered, profile.profileIndex) {
         if (isDesktop) {
@@ -411,12 +402,7 @@ private fun ProfileAvatarCard(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .width(150.dp)
-            .graphicsLayer {
-                alpha = animAlpha.value
-                scaleX = animScale.value * pressScale
-                scaleY = animScale.value * pressScale
-                translationY = animOffset.value
-            }
+            .profileCardMotion(animDelay, isPressed)
             .clip(profileShape)
             .then(
                 if (isDesktop) {
@@ -551,20 +537,8 @@ private fun AddProfileCard(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val animAlpha = remember { Animatable(0f) }
-    val animScale = remember { Animatable(0.85f) }
-    val animOffset = remember { Animatable(30f) }
-
-    LaunchedEffect(Unit) {
-        delay(animDelay.toLong() + 150)
-        launch { animAlpha.animateTo(1f, tween(450, easing = FastOutSlowInEasing)) }
-        launch { animScale.animateTo(1f, tween(500, easing = FastOutSlowInEasing)) }
-        launch { animOffset.animateTo(0f, tween(500, easing = FastOutSlowInEasing)) }
-    }
-
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val pressScale = if (isPressed) 0.95f else 1f
 
     val addProfileShape = RoundedCornerShape(20.dp)
 
@@ -572,12 +546,7 @@ private fun AddProfileCard(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .width(150.dp)
-            .graphicsLayer {
-                alpha = animAlpha.value
-                scaleX = animScale.value * pressScale
-                scaleY = animScale.value * pressScale
-                translationY = animOffset.value
-            }
+            .profileCardMotion(animDelay, isPressed)
             .clip(addProfileShape)
             .nuvioFocusBorder(addProfileShape)
             .clickable(
@@ -622,5 +591,28 @@ private fun AddProfileCard(
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+@Composable
+private fun Modifier.profileCardMotion(animDelay: Int, pressed: Boolean): Modifier {
+    if (!LocalWindowsMotion.current.enabled) return this
+    val animAlpha = remember { Animatable(0f) }
+    val animScale = remember { Animatable(0.85f) }
+    val animOffset = remember { Animatable(30f) }
+
+    LaunchedEffect(Unit) {
+        delay(animDelay.toLong() + 150)
+        launch { animAlpha.animateTo(1f, tween(450, easing = FastOutSlowInEasing)) }
+        launch { animScale.animateTo(1f, tween(500, easing = FastOutSlowInEasing)) }
+        launch { animOffset.animateTo(0f, tween(500, easing = FastOutSlowInEasing)) }
+    }
+
+    val pressScale = if (pressed) 0.95f else 1f
+    return graphicsLayer {
+        alpha = animAlpha.value
+        scaleX = animScale.value * pressScale
+        scaleY = animScale.value * pressScale
+        translationY = animOffset.value
     }
 }

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.auth.DeviceLinkAuthFailure
 import com.nuvio.app.core.auth.DeviceLinkAuthState
+import com.nuvio.app.core.ui.windowsGroupReveal
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_auth_link_cancel
 import nuvio.composeapp.generated.resources.compose_auth_link_code_expired
@@ -74,7 +75,7 @@ internal fun DeviceLinkAuthSection(
         }
         is DeviceLinkAuthState.Waiting -> {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().windowsGroupReveal(state.isCompleting),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(

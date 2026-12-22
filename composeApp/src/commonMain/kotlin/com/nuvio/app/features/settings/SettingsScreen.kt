@@ -79,6 +79,7 @@ import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsUiState
 import com.nuvio.app.core.ui.PosterCardStyleRepository
 import com.nuvio.app.core.ui.PosterCardStyleUiState
+import com.nuvio.app.core.ui.windowsGroupReveal
 import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.addons.firstEnabledManifestError
@@ -611,6 +612,7 @@ private fun MobileSettingsScreen(
     onWatchPartyClick: () -> Unit = {},
 ) {
     val saveableStateHolder = rememberSaveableStateHolder()
+    val pageMotion = Modifier.windowsGroupReveal(page, animateInitial = false, offsetX = 6.dp)
     saveableStateHolder.SaveableStateProvider(page.name) {
         var rootSearchVisible by rememberSaveable { mutableStateOf(isDesktop) }
         var rootSearchRevealAnimating by rememberSaveable { mutableStateOf(false) }
@@ -676,7 +678,7 @@ private fun MobileSettingsScreen(
 
         val watchPartyRowClick = watchPartyRow(onWatchPartyClick)
         NuvioScreen(
-            modifier = Modifier.nestedScroll(rootSearchRevealConnection),
+            modifier = pageMotion.nestedScroll(rootSearchRevealConnection),
             topPadding = if (topChromePadding != null) 0.dp else null,
             listState = listState,
             onReorder = ::moveSettingsListRow,
@@ -1004,6 +1006,7 @@ private fun TabletSettingsScreen(
 
     val saveableStateHolder = rememberSaveableStateHolder()
     val categoryEntryRequester = remember { FocusRequester() }
+    val paneMotion = Modifier.windowsGroupReveal(page to activeCategory, animateInitial = false, offsetX = 6.dp)
 
     Row(modifier = Modifier.fillMaxSize()) {
         Surface(
@@ -1112,7 +1115,7 @@ private fun TabletSettingsScreen(
                 }
             }
             val watchPartyRowClick = watchPartyRow(onWatchPartyClick)
-            Box(modifier = Modifier.fillMaxSize().nuvioContentEntry()) {
+            Box(modifier = paneMotion.fillMaxSize().nuvioContentEntry()) {
                 NuvioReorderableLazyColumn(
                     state = listState,
                     onReorder = ::moveSettingsListRow,

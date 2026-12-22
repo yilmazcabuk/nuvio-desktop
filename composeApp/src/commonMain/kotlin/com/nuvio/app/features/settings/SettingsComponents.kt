@@ -1,6 +1,8 @@
 package com.nuvio.app.features.settings
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -69,6 +71,8 @@ import com.nuvio.app.core.ui.NuvioSectionLabel
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioConsumePointerEvents
 import com.nuvio.app.core.ui.nuvioFocusBorder
+import com.nuvio.app.core.ui.rememberWindowsMotionEnabled
+import com.nuvio.app.core.ui.windowsMotionColor
 import com.nuvio.app.features.home.HomeCatalogSettingsItem
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.settings_homescreen_collection_with_addon
@@ -107,13 +111,17 @@ private fun SettingsCard(
 internal fun SettingsGroup(
     isTablet: Boolean,
     modifier: Modifier = Modifier,
+    expandable: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     SettingsCard(
         isTablet = isTablet,
         modifier = modifier,
     ) {
-        Column(content = content)
+        val groupSize = if (expandable && rememberWindowsMotionEnabled()) {
+            Modifier.animateContentSize(tween(NuvioTokens.Motion.normalMillis, easing = NuvioTokens.Motion.standard))
+        } else Modifier
+        Column(modifier = groupSize, content = content)
     }
 }
 
@@ -237,9 +245,9 @@ internal fun SettingsSidebarItem(
 ) {
     val tokens = MaterialTheme.nuvio
     val primary = tokens.colors.accent
-    val background = if (selected) primary.copy(alpha = tokens.opacity.hover) else Color.Transparent
-    val iconChip = if (selected) primary.copy(alpha = tokens.opacity.selected) else Color.Transparent
-    val contentColor = if (selected) tokens.colors.textPrimary else tokens.colors.textMuted
+    val background = windowsMotionColor(if (selected) primary.copy(alpha = tokens.opacity.hover) else Color.Transparent)
+    val iconChip = windowsMotionColor(if (selected) primary.copy(alpha = tokens.opacity.selected) else Color.Transparent)
+    val contentColor = windowsMotionColor(if (selected) tokens.colors.textPrimary else tokens.colors.textMuted)
 
     val sidebarItemShape = RoundedCornerShape(NuvioTokens.Space.s10)
     Row(
@@ -265,7 +273,7 @@ internal fun SettingsSidebarItem(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (selected) primary else contentColor,
+                    tint = windowsMotionColor(if (selected) primary else tokens.colors.textMuted),
                 )
             }
         }

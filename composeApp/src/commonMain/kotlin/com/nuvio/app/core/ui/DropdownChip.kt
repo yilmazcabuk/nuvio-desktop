@@ -101,7 +101,8 @@ fun NuvioDropdownChip(
                 color = if (enabled) tokens.colors.textPrimary else tokens.colors.textDisabled,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = if (fillWidth) Modifier.weight(1f) else Modifier,
+                modifier = (if (fillWidth) Modifier.weight(1f) else Modifier)
+                    .windowsGroupReveal(selectedKey, animateInitial = false),
             )
             Icon(
                 imageVector = Icons.Rounded.KeyboardArrowDown,

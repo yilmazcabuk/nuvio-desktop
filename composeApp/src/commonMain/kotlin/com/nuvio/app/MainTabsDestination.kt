@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
 import com.nuvio.app.core.ui.LocalNuvioNavBarScrollState
 import com.nuvio.app.core.ui.LocalVerticalBarWidth
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.NuvioNavBarScrollState
 import com.nuvio.app.core.ui.NuvioClassicNavigationBar
 import com.nuvio.app.core.ui.DesktopNavigationBar
@@ -353,7 +354,7 @@ private fun DesktopHoverSidebarHost(
 
     val expansion by animateFloatAsState(
         targetValue = if (isSidebarExpanded) 1f else 0f,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        animationSpec = tween(if (LocalWindowsMotion.current.enabled) 200 else 0, easing = FastOutSlowInEasing),
         label = "desktop_sidebar_expansion",
     )
 

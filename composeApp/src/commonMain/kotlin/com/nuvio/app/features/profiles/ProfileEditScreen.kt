@@ -51,6 +51,8 @@ import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.core.ui.themePalette
+import com.nuvio.app.core.ui.windowsGroupReveal
+import com.nuvio.app.core.ui.windowsMotionColor
 import com.nuvio.app.features.membership.canUseProfileBackgrounds
 import com.nuvio.app.features.membership.hasPublicBackgroundCatalog
 import com.nuvio.app.features.membership.MemberAccessRepository
@@ -173,6 +175,7 @@ fun ProfileEditScreen(
                     if (avatarUrlIsInvalid) {
                         Text(
                             text = stringResource(Res.string.profile_avatar_url_invalid),
+                            modifier = Modifier.windowsGroupReveal(Unit),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
@@ -281,6 +284,7 @@ fun ProfileEditScreen(
             createError?.let { error ->
                 Text(
                     text = stringResource(error),
+                    modifier = Modifier.windowsGroupReveal(error),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -421,7 +425,8 @@ private fun ProfileIdentityCard(
     NuvioSurfaceCard {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth()
+                    .windowsGroupReveal(selectedAvatar?.id to (customAvatarUrl != null), animateInitial = false),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -430,11 +435,10 @@ private fun ProfileIdentityCard(
                         .size(88.dp)
                         .clip(CircleShape)
                         .background(
-                            if (selectedAvatar != null || customAvatarUrl != null) {
-                                accentColor
-                            } else {
-                                accentColor.copy(alpha = 0.18f)
-                            },
+                            windowsMotionColor(
+                                if (selectedAvatar != null || customAvatarUrl != null) accentColor
+                                else accentColor.copy(alpha = 0.18f),
+                            ),
                         )
                         .border(
                             width = 2.dp,

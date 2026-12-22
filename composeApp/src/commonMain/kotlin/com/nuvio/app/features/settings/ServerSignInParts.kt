@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.windowsGroupReveal
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_back
 import nuvio.composeapp.generated.resources.servers_code_copied
@@ -141,6 +142,7 @@ internal fun SignInPinStep(
 internal fun SignInStatusLine(text: String, loading: Boolean = false, error: Boolean = false) {
     val tokens = MaterialTheme.nuvio
     Row(
+        modifier = Modifier.windowsGroupReveal(text),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -157,7 +159,12 @@ internal fun SignInStatusLine(text: String, loading: Boolean = false, error: Boo
 internal fun SignInErrorText(text: String?) {
     text ?: return
     Spacer(modifier = Modifier.height(NuvioTokens.Space.s10))
-    Text(text = text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.nuvio.colors.danger)
+    Text(
+        text = text,
+        modifier = Modifier.windowsGroupReveal(text),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.nuvio.colors.danger,
+    )
 }
 
 @Composable

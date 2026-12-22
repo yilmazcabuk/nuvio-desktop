@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
+import com.nuvio.app.core.ui.windowsGroupReveal
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -766,6 +767,7 @@ private fun AuthForm(
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = errorText,
+                modifier = Modifier.windowsGroupReveal(errorText),
                 style = MaterialTheme.typography.bodyMedium.copy(
                     color = MaterialTheme.colorScheme.error,
                     fontSize = (13f * scale).sp,

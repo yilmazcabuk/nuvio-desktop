@@ -311,7 +311,7 @@ internal fun LazyListScope.usenetSettingsContent(
 
         Spacer(modifier = Modifier.height(NuvioTokens.Space.s16))
         SettingsSection(title = stringResource(Res.string.usenet_section_playback), isTablet = isTablet) {
-            SettingsGroup(isTablet = isTablet) {
+            SettingsGroup(isTablet = isTablet, expandable = true) {
                 Switch(stringResource(Res.string.usenet_fallback), stringResource(Res.string.usenet_fallback_description),
                     engine.fallbackEnabled, isTablet) { value -> UsenetRepository.updateEngineSettings { it.copy(fallbackEnabled = value) } }
                 if (engine.fallbackEnabled) {

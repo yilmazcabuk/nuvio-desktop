@@ -26,19 +26,19 @@ fun Chip(
         modifier = modifier,
         enabled = enabled,
         shape = RoundedCornerShape(NuvioTokens.Radius.md),
-        color = if (selected) tokens.colors.overlaySelected else Color.Transparent,
-        contentColor = when {
+        color = windowsMotionColor(if (selected) tokens.colors.overlaySelected else Color.Transparent),
+        contentColor = windowsMotionColor(when {
             !enabled -> tokens.colors.textDisabled
             selected -> tokens.colors.textPrimary
             else -> tokens.colors.textMuted
-        },
+        }),
         border = BorderStroke(
             width = tokens.borders.thin,
-            color = when {
+            color = windowsMotionColor(when {
                 selected -> tokens.colors.borderSelected
                 enabled -> tokens.colors.borderStrong
                 else -> tokens.colors.borderDefault
-            },
+            }),
         ),
     ) {
         Text(

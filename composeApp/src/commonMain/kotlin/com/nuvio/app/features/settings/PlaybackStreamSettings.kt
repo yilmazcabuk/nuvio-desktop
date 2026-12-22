@@ -74,7 +74,7 @@ internal fun PlaybackStreamSettings(
             title = stringResource(Res.string.settings_playback_section_stream_selection),
             isTablet = isTablet,
         ) {
-            SettingsGroup(isTablet = isTablet) {
+            SettingsGroup(isTablet = isTablet, expandable = true) {
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_playback_reuse_last_link),
                     description = stringResource(Res.string.settings_playback_reuse_last_link_description),
@@ -98,7 +98,7 @@ internal fun PlaybackStreamSettings(
             title = stringResource(Res.string.settings_playback_section_stream_auto_play),
             isTablet = isTablet,
         ) {
-            SettingsGroup(isTablet = isTablet) {
+            SettingsGroup(isTablet = isTablet, expandable = true) {
                 SettingsNavigationRow(
                     title = stringResource(Res.string.settings_playback_stream_selection_mode),
                     description = stringResource(settings.streamAutoPlayMode.labelRes),

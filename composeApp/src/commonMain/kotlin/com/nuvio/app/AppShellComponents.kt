@@ -1,6 +1,8 @@
 package com.nuvio.app
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -67,11 +69,15 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.DisintegrationRequest
 import com.nuvio.app.core.ui.LocalNuvioNavBarScrollState
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.NuvioNavBarScrollState
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioFocusBorder
 import com.nuvio.app.core.ui.nuvioTrackTopBarFocus
+import com.nuvio.app.core.ui.rememberWindowsMotionEnabled
+import com.nuvio.app.core.ui.windowsGroupReveal
+import com.nuvio.app.core.ui.windowsMotionColor
 import com.nuvio.app.controller.ControllerFocusZone
 import com.nuvio.app.controller.controllerFocusable
 import com.nuvio.app.features.cloud.CloudLibraryContentType
@@ -769,7 +775,7 @@ internal fun DesktopHoverSidebar(
                 .coerceIn(0.dp, availableNavOffset)
             val animatedNavColumnOffset by animateDpAsState(
                 targetValue = navColumnOffset,
-                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                animationSpec = tween(if (LocalWindowsMotion.current.enabled) 200 else 0, easing = FastOutSlowInEasing),
                 label = "desktop_sidebar_nav_offset",
             )
 
@@ -812,10 +818,30 @@ internal fun DesktopHoverSidebar(
                         .align(Alignment.TopCenter)
                         .padding(top = profileStackTop)
                         .width(DesktopSidebarExpandedContentWidth)
+                        .windowsGroupReveal(Unit, offsetY = (-4).dp)
                         .zIndex(NuvioTokens.Z.sheet),
                 )
             }
 
+            if (rememberWindowsMotionEnabled()) {
+                val selectionTop by animateDpAsState(
+                    targetValue = DesktopSidebarItemHeight * selectedTab.ordinal,
+                    animationSpec = tween(NuvioTokens.Motion.fastMillis, easing = NuvioTokens.Motion.standard),
+                    label = "sidebar_selection",
+                )
+                // One marker behind the icon slots. Navigation and hit testing stay stationary.
+                Box(
+                    Modifier.align(Alignment.CenterStart)
+                        .height(navColumnHeight)
+                        .offset(x = 15.dp, y = animatedNavColumnOffset + selectionTop)
+                        .padding(top = (DesktopSidebarItemHeight - DesktopSidebarIconSlotSize) / 2),
+                ) {
+                    Spacer(
+                        Modifier.size(DesktopSidebarIconSlotSize)
+                            .background(windowsMotionColor(tokens.colors.accent), RoundedCornerShape(14.dp)),
+                    )
+                }
+            }
             Column(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -915,32 +941,38 @@ private fun DesktopSidebarProfileTrigger(
                     size = 32,
                 )
             }
-            AnimatedVisibility(
-                visible = expanded,
-                enter = fadeIn(animationSpec = tween(160)) + expandHorizontally(
-                    expandFrom = Alignment.Start,
-                    animationSpec = tween(200, easing = FastOutSlowInEasing),
-                ),
-                exit = shrinkHorizontally(
-                    shrinkTowards = Alignment.Start,
-                    animationSpec = tween(200, easing = FastOutSlowInEasing),
-                ) + fadeOut(
-                    animationSpec = tween(80, delayMillis = 120),
-                ),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = tokens.colors.textPrimary,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Clip,
-                    )
-                }
-            }
+            DesktopSidebarLabel(label, expanded, tokens.colors.textPrimary)
         }
+    }
+}
+
+@Composable
+private fun DesktopSidebarLabel(label: String, expanded: Boolean, color: Color) {
+    val animate = LocalWindowsMotion.current.enabled
+    AnimatedVisibility(
+        visible = expanded,
+        enter = if (animate) {
+            fadeIn(tween(160)) + expandHorizontally(
+                expandFrom = Alignment.Start,
+                animationSpec = tween(200, easing = FastOutSlowInEasing),
+            )
+        } else EnterTransition.None,
+        exit = if (animate) {
+            shrinkHorizontally(
+                shrinkTowards = Alignment.Start,
+                animationSpec = tween(200, easing = FastOutSlowInEasing),
+            ) + fadeOut(tween(80, delayMillis = 120))
+        } else ExitTransition.None,
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.padding(start = 10.dp),
+            style = MaterialTheme.typography.titleMedium,
+            color = color,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip,
+        )
     }
 }
 
@@ -954,8 +986,8 @@ private fun DesktopSidebarItem(
     icon: @Composable (Color) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val contentColor = if (selected) tokens.colors.textPrimary else tokens.colors.textMuted
-    val iconColor = if (selected) tokens.colors.onAccent else contentColor
+    val contentColor = windowsMotionColor(if (selected) tokens.colors.textPrimary else tokens.colors.textMuted)
+    val iconColor = windowsMotionColor(if (selected) tokens.colors.onAccent else tokens.colors.textMuted)
 
     Surface(
         onClick = onClick,
@@ -984,7 +1016,7 @@ private fun DesktopSidebarItem(
         ) {
             Surface(
                 modifier = Modifier.size(DesktopSidebarIconSlotSize),
-                color = if (selected) tokens.colors.accent else Color.Transparent,
+                color = if (selected && !rememberWindowsMotionEnabled()) tokens.colors.accent else Color.Transparent,
                 shape = RoundedCornerShape(14.dp),
             ) {
                 Box(
@@ -994,31 +1026,7 @@ private fun DesktopSidebarItem(
                     icon(iconColor)
                 }
             }
-            AnimatedVisibility(
-                visible = expanded,
-                enter = fadeIn(animationSpec = tween(160)) + expandHorizontally(
-                    expandFrom = Alignment.Start,
-                    animationSpec = tween(200, easing = FastOutSlowInEasing),
-                ),
-                exit = shrinkHorizontally(
-                    shrinkTowards = Alignment.Start,
-                    animationSpec = tween(200, easing = FastOutSlowInEasing),
-                ) + fadeOut(
-                    animationSpec = tween(80, delayMillis = 120),
-                ),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = contentColor,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Clip,
-                    )
-                }
-            }
+            DesktopSidebarLabel(label, expanded, contentColor)
         }
     }
 }

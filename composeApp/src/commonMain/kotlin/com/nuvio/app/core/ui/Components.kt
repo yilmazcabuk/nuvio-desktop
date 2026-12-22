@@ -289,6 +289,7 @@ fun NuvioIconActionButton(
     contentDescription: String,
     modifier: Modifier = Modifier,
     tint: Color = MaterialTheme.nuvio.colors.textPrimary,
+    refreshing: Boolean = false,
     onClick: () -> Unit = {},
 ) {
     val tokens = MaterialTheme.nuvio
@@ -306,6 +307,7 @@ fun NuvioIconActionButton(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
+            modifier = Modifier.windowsRefreshRotation(refreshing),
             tint = tint,
         )
     }
@@ -486,7 +488,7 @@ fun NuvioStatusModal(
                 onDismiss?.invoke() ?: onConfirm()
             }
         },
-        modifier = modifier,
+        modifier = modifier.windowsGroupReveal(isBusy to title, animateInitial = false),
         title = title,
         message = message,
     ) {

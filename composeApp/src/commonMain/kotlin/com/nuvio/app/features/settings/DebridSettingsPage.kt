@@ -354,7 +354,7 @@ internal fun LazyListScope.debridSettingsContent(
             title = stringResource(Res.string.settings_debrid_section_instant_playback),
             isTablet = isTablet,
         ) {
-            SettingsGroup(isTablet = isTablet) {
+            SettingsGroup(isTablet = isTablet, expandable = true) {
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_debrid_prepare_instant_playback),
                     description = stringResource(Res.string.settings_debrid_prepare_instant_playback_description),
