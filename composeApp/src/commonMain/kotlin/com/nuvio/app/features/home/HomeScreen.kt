@@ -1,11 +1,13 @@
 package com.nuvio.app.features.home
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -31,6 +33,8 @@ import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
 import com.nuvio.app.core.ui.LocalNuvioNavBarScrollState
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
+import com.nuvio.app.core.ui.LocalWindowsMotion
+import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.ScreenActivityEffect
 import com.nuvio.app.core.ui.NuvioScreen
@@ -39,6 +43,7 @@ import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.heroStretchOverscroll
 import com.nuvio.app.core.ui.rememberHeroStretchState
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
+import com.nuvio.app.core.ui.rememberWindowsMotionEnabled
 import com.nuvio.app.core.ui.verticalBarWidth
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.core.ui.collectMappedAsState
@@ -167,10 +172,11 @@ fun HomeScreen(
     val navBarScrollState = LocalNuvioNavBarScrollState.current
     var observedOfflineState by remember { mutableStateOf(false) }
 
-    ScreenActivityEffect(scrollToTopRequests) { active ->
+    val allowMotion = LocalWindowsMotion.current.enabled
+    ScreenActivityEffect(scrollToTopRequests, allowMotion) { active ->
         if (!active) return@ScreenActivityEffect
         scrollToTopRequests.collect {
-            homeListState.animateScrollToItem(0)
+            if (allowMotion) homeListState.animateScrollToItem(0) else homeListState.scrollToItem(0)
             navBarScrollState?.expand()
         }
     }
@@ -796,7 +802,8 @@ fun HomeScreen(
             val platformContext = coil3.compose.LocalPlatformContext.current
             val isLandscapeMode = posterCardStyle.catalogLandscapeModeEnabled
             val alwaysShowLandscapeClearlogo = posterCardStyle.alwaysShowLandscapeClearlogo
-            val animatedPrefetch = posterCardStyle.animatedArtworkMode != com.nuvio.app.core.ui.AnimatedArtworkMode.Off
+            val animatedPrefetch = allowMotion &&
+                posterCardStyle.animatedArtworkMode != com.nuvio.app.core.ui.AnimatedArtworkMode.Off
             val orderedHomeRows = remember(keyedEnabledHomeItems, sectionsMap, collectionsMap) {
                 keyedEnabledHomeItems.mapNotNull { keyedItem ->
                     val settingsItem = keyedItem.value
@@ -889,7 +896,8 @@ fun HomeScreen(
         }
 
         val heroStretchState = rememberHeroStretchState(homeListState)
-        val heroStretchModifier = if (showHeroSlot) {
+        val windowsMotion = rememberWindowsMotionEnabled()
+        val heroStretchModifier = if (showHeroSlot && allowMotion) {
             Modifier.heroStretchOverscroll(heroStretchState)
         } else {
             Modifier
@@ -941,7 +949,7 @@ fun HomeScreen(
                                 mobileBelowSectionHeightHint = mobileHeroBelowSectionHeightHint,
                                 sectionPadding = if (isDesktop) homeSectionPadding else null,
                                 listState = homeListState,
-                                stretchPx = { heroStretchState.stretchPx },
+                                stretchPx = { if (allowMotion) heroStretchState.stretchPx else 0f },
                                 showImdbRating = homeHeroState.showImdbRating,
                                 showMdbListRatings = homeHeroState.showMdbListRatings,
                                 onItemClick = onPosterClick,
@@ -1107,9 +1115,9 @@ fun HomeScreen(
                                 item(key = keyedSettingsItem.lazyKey, contentType = "collection") {
                                     HomeCollectionRowSection(
                                         collection = collection,
-                                        modifier = Modifier.padding(bottom = 12.dp),
+                                        modifier = homeShelfModifier(windowsMotion),
                                         sectionPadding = homeSectionPadding,
-                                        animateGifs = animateCollectionGifs,
+                                        animateGifs = animateCollectionGifs && allowMotion,
                                         onFolderClick = onFolderClick,
                                     )
                                 }
@@ -1134,7 +1142,7 @@ fun HomeScreen(
                                         } else {
                                             section.items.take(homeCatalogPreviewLimit)
                                         },
-                                        modifier = Modifier.padding(bottom = 12.dp),
+                                        modifier = homeShelfModifier(windowsMotion),
                                         sectionPadding = homeSectionPadding,
                                         onViewAllClick = viewAllClick,
                                         watchedKeys = watchedUiState.watchedKeys,
@@ -1158,6 +1166,19 @@ fun HomeScreen(
             }
         }
     }
+}
+
+// Animate an inserted shelf as one lazy item. The existing keys keep the
+// animation from replaying as a row scrolls back into the viewport.
+private fun LazyItemScope.homeShelfModifier(animate: Boolean): Modifier {
+    val shelf = if (animate) {
+        Modifier.animateItem(
+            fadeInSpec = tween(NuvioTokens.Motion.fastMillis, easing = NuvioTokens.Motion.standard),
+            placementSpec = null,
+            fadeOutSpec = null,
+        )
+    } else Modifier
+    return shelf.padding(bottom = 12.dp)
 }
 
 private fun LazyListScope.homeContinueWatchingSections(

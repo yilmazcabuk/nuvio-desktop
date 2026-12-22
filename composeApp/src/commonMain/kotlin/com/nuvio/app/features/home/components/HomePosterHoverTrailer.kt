@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.components.HeroTrailerPlayerSurface
 import com.nuvio.app.features.details.selectHeroTrailer
@@ -35,15 +36,16 @@ internal fun HomePosterHoverTrailer(
     var playerMounted by remember(playbackSource?.videoUrl, playbackSource?.audioUrl) {
         mutableStateOf(playbackSource != null)
     }
+    val fadeMillis = if (LocalWindowsMotion.current.enabled) HoverTrailerFadeDurationMillis else 0
     val trailerAlpha by animateFloatAsState(
         targetValue = if (trailerReady && !trailerFinished) 1f else 0f,
-        animationSpec = tween(durationMillis = HoverTrailerFadeDurationMillis),
+        animationSpec = tween(durationMillis = fadeMillis),
         label = "poster_hover_trailer_alpha",
     )
 
     LaunchedEffect(trailerFinished, playbackSource) {
         if (trailerFinished && playbackSource != null) {
-            delay(HoverTrailerFadeDurationMillis.toLong())
+            delay(fadeMillis.toLong())
             playerMounted = false
             onFinished()
         }

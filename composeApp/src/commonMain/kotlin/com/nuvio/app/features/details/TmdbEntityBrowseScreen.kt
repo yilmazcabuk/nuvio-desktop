@@ -1,9 +1,11 @@
 package com.nuvio.app.features.details
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.nuvioDesktopDragScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -114,6 +116,7 @@ fun TmdbEntityBrowseScreen(
     Box(modifier = modifier.fillMaxSize()) {
         Crossfade(
             targetState = uiState,
+            animationSpec = if (LocalWindowsMotion.current.enabled) tween() else tween(0),
             label = "EntityBrowseCrossfade",
         ) { state ->
             when (state) {

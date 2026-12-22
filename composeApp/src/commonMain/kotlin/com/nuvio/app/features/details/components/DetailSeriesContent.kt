@@ -1,8 +1,11 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.rememberAnimatedArtworkAnimation
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -77,6 +80,7 @@ import com.nuvio.app.core.ui.nuvioFocusBorder
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.posterCardClickable
 import com.nuvio.app.core.ui.secondaryClick
+import com.nuvio.app.core.ui.windowsMotionColor
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.isDesktop
 import com.nuvio.app.features.details.EpisodeRatingsVisibility
@@ -200,9 +204,13 @@ fun DetailSeriesContent(
                 onLongPress = onSeasonLongPress,
             )
 
+            val allowMotion = LocalWindowsMotion.current.enabled
             AnimatedContent(
                 targetState = currentSeason,
                 transitionSpec = {
+                    if (!allowMotion) {
+                        return@AnimatedContent (EnterTransition.None togetherWith ExitTransition.None).using(null)
+                    }
                     val fromIdx = seasons.indexOf(initialState).takeIf { it >= 0 } ?: 0
                     val toIdx = seasons.indexOf(targetState).takeIf { it >= 0 } ?: 0
                     val dir = if (toIdx >= fromIdx) 1 else -1
@@ -390,8 +398,9 @@ private fun SeriesSeasonSelector(
             meta = meta,
         ) != null
     }
+    val duration = if (LocalWindowsMotion.current.enabled) 280 else 0
     Column(
-        modifier = Modifier.animateContentSize(animationSpec = tween(280)),
+        modifier = Modifier.animateContentSize(animationSpec = tween(duration)),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
@@ -425,7 +434,7 @@ private fun SeriesSeasonSelector(
         if (hasSeasonPosters) {
             Crossfade(
                 targetState = seasonViewMode,
-                animationSpec = tween(280),
+                animationSpec = tween(duration),
                 label = "season_selector_layout",
             ) { mode ->
                 when (mode) {
@@ -509,11 +518,12 @@ private fun SeasonTextChipScrollRow(
 ) {
     val seasonListState = rememberLazyListState()
     var hasPositionedSeasonRow by remember(seasons) { mutableStateOf(false) }
+    val allowMotion = LocalWindowsMotion.current.enabled
 
-    LaunchedEffect(seasons, currentSeason) {
+    LaunchedEffect(seasons, currentSeason, allowMotion) {
         val currentIndex = seasons.indexOf(currentSeason)
         if (currentIndex >= 0) {
-            if (hasPositionedSeasonRow) {
+            if (hasPositionedSeasonRow && allowMotion) {
                 seasonListState.animateScrollToItem(currentIndex)
             } else {
                 seasonListState.scrollToItem(currentIndex)
@@ -538,13 +548,13 @@ private fun SeasonTextChipScrollRow(
             Box(
                 modifier = Modifier
                     .clip(chipShape)
-                    .background(
+                    .background(windowsMotionColor(
                         if (isSelected) {
                             backdropControlColor(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
                         } else {
                             Color.Transparent
                         },
-                    )
+                    ))
                     .nuvioFocusBorder(chipShape)
                     .combinedClickable(
                         onClick = { onSelect(season) },
@@ -587,11 +597,12 @@ private fun SeasonPosterScrollRow(
 ) {
     val seasonListState = rememberLazyListState()
     var hasPositionedSeasonRow by remember(seasons) { mutableStateOf(false) }
+    val allowMotion = LocalWindowsMotion.current.enabled
 
-    LaunchedEffect(seasons, currentSeason) {
+    LaunchedEffect(seasons, currentSeason, allowMotion) {
         val currentIndex = seasons.indexOf(currentSeason)
         if (currentIndex >= 0) {
-            if (hasPositionedSeasonRow) {
+            if (hasPositionedSeasonRow && allowMotion) {
                 seasonListState.animateScrollToItem(currentIndex)
             } else {
                 seasonListState.scrollToItem(currentIndex)
@@ -663,11 +674,11 @@ private fun SeasonPosterButton(
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                 .border(
                     width = if (isSelected) 2.dp else 1.dp,
-                    color = if (isSelected) {
+                    color = windowsMotionColor(if (isSelected) {
                         MaterialTheme.colorScheme.primary
                     } else {
                         Color.White.copy(alpha = 0.1f)
-                    },
+                    }),
                     shape = RoundedCornerShape(sizing.seasonPosterRadius),
                 )
                 .nuvioFocusBorder(RoundedCornerShape(sizing.seasonPosterRadius), focused),
@@ -739,15 +750,16 @@ private fun EpisodeHorizontalRow(
     val rowMetrics = rememberEpisodeHorizontalCardMetrics(maxWidthDp)
     val listState = rememberLazyListState()
     var hasPositioned by remember(episodes) { mutableStateOf(false) }
+    val allowMotion = LocalWindowsMotion.current.enabled
 
     val targetIndex = when {
         focusedEpisode != null -> episodes.indexOf(focusedEpisode)
         preferredEpisodeNumber != null -> episodes.indexOfFirst { it.episode == preferredEpisodeNumber }
         else -> -1
     }
-    LaunchedEffect(episodes, targetIndex) {
+    LaunchedEffect(episodes, targetIndex, allowMotion) {
         if (targetIndex >= 0) {
-            if (hasPositioned) {
+            if (hasPositioned && allowMotion) {
                 listState.animateScrollToItem(targetIndex)
             } else {
                 listState.scrollToItem(targetIndex)
@@ -982,6 +994,7 @@ private fun EpisodeHorizontalCard(
         visibleProgressEntry?.let { entry ->
             NuvioProgressBar(
                 progress = entry.progressFraction,
+                resumeVideoId = entry.videoId,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
@@ -1382,6 +1395,7 @@ private fun EpisodeListCard(
             ?.let { entry ->
                 NuvioProgressBar(
                     progress = entry.progressFraction,
+                    resumeVideoId = entry.videoId,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .width(sizing.imageWidth - 24.dp)

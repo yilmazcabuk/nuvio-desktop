@@ -1,5 +1,6 @@
 package com.nuvio.app.features.catalog
 
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.nuvioDesktopDragScroll
 import com.nuvio.app.core.ui.nuvioFocusBorder
 import androidx.compose.foundation.gestures.Orientation
@@ -74,6 +75,7 @@ import com.nuvio.app.core.ui.SkeletonPoster
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.posterCardClickable
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
+import com.nuvio.app.core.ui.windowsGroupReveal
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.isDesktop
 import com.nuvio.app.features.home.MetaPreview
@@ -227,7 +229,7 @@ fun CatalogScreen(
             val platformContext = coil3.compose.LocalPlatformContext.current
             val isLandscapeMode = posterCardStyle.catalogLandscapeModeEnabled
             val alwaysShowLandscapeClearlogo = posterCardStyle.alwaysShowLandscapeClearlogo
-            val animatedPrefetch = posterCardStyle.animatedArtworkMode != AnimatedArtworkMode.Off
+            val animatedPrefetch = LocalWindowsMotion.current.enabled && posterCardStyle.animatedArtworkMode != AnimatedArtworkMode.Off
             val prefetchAheadCount = (effectiveColumns * 3).coerceAtLeast(18)
             val prefetchBehindCount = effectiveColumns.coerceAtLeast(6)
             LaunchedEffect(
@@ -287,6 +289,10 @@ fun CatalogScreen(
                 columns = gridCells,
                 state = gridState,
                 modifier = Modifier.fillMaxSize()
+                    .windowsGroupReveal(
+                        key = uiState.items.isNotEmpty(),
+                        enabled = uiState.items.isNotEmpty() || !uiState.isLoading,
+                    )
                     .then(scrollViewportModifier)
                     .nuvioDesktopDragScroll(gridState, Orientation.Vertical),
                 contentPadding = PaddingValues(

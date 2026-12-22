@@ -23,7 +23,11 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.DesktopSidebarCollapsedWidth
 import com.nuvio.app.core.ui.LocalVerticalBarWidth
+import com.nuvio.app.core.ui.LocalWindowsMotion
+import com.nuvio.app.core.ui.WindowsMotionSettings
 import com.nuvio.app.features.home.components.HomeHeroSection
+import com.nuvio.app.isWindows
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -95,13 +99,27 @@ class HomeHeroPagerTest {
         assertSettledHero(expectedIndex = 0)
     }
 
-    private fun showHero() {
+    @Test
+    fun reducedMotionKeepsTheCurrentTitleUntilTheViewerChangesIt() {
+        assumeTrue(isWindows)
+        showHero(reduced = true)
+        compose.mainClock.advanceTimeBy(9_000L)
+        assertSettledHero(expectedIndex = 0)
+        swipeRight()
+        assertSettledHero(expectedIndex = 7)
+        compose.mainClock.advanceTimeBy(9_000L)
+        assertSettledHero(expectedIndex = 7)
+    }
+
+    private fun showHero(reduced: Boolean = false) {
         compose.setContent {
             MaterialTheme {
-                HomeHeroSection(
-                    items = items,
-                    modifier = Modifier.width(960.dp).testTag("hero"),
-                )
+                CompositionLocalProvider(LocalWindowsMotion provides WindowsMotionSettings(reduced = reduced)) {
+                    HomeHeroSection(
+                        items = items,
+                        modifier = Modifier.width(960.dp).testTag("hero"),
+                    )
+                }
             }
         }
         compose.onNodeWithText("Hero 0").assertIsDisplayed()

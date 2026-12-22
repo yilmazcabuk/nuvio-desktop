@@ -1,6 +1,8 @@
 package com.nuvio.app.features.details.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -40,6 +42,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.nuvioDesktopDragScroll
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.isDesktop
@@ -81,10 +84,11 @@ fun DetailMetaInfo(
     showOverallRatings: Boolean = true,
     isMdbListActive: Boolean = false,
 ) {
+    val allowMotion = LocalWindowsMotion.current.enabled
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize(),
+            .then(if (allowMotion) Modifier.animateContentSize() else Modifier),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val releaseLine = formatMetaReleaseLineForDetails(meta)
@@ -156,8 +160,8 @@ fun DetailMetaInfo(
 
         AnimatedVisibility(
             visible = isMdbListActive && meta.externalRatings.isNotEmpty(),
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically(),
+            enter = if (allowMotion) fadeIn() + expandVertically() else EnterTransition.None,
+            exit = if (allowMotion) fadeOut() + shrinkVertically() else ExitTransition.None,
         ) {
             DetailRatingsRow(
                 ratings = meta.externalRatings,

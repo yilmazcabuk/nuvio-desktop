@@ -837,26 +837,19 @@ private fun ContinueWatchingCard(
             )
         }
         if (item.progressFraction > 0f) {
-            Box(
+            NuvioProgressBar(
+                progress = item.progressFraction,
+                resumeVideoId = item.videoId,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(
                         horizontal = cardMetrics.progressHorizontalPadding,
                         vertical = cardMetrics.progressBottomPadding,
-                    )
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(999.dp))
-                    .height(cardMetrics.progressHeight)
-                    .background(Color.Black.copy(alpha = 0.30f)),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(item.progressFraction.coerceIn(0f, 1f))
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(MaterialTheme.colorScheme.primary),
-                )
-            }
+                    ),
+                height = cardMetrics.progressHeight,
+                trackColor = Color.Black.copy(alpha = 0.30f),
+                fillColor = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }
@@ -1015,6 +1008,7 @@ private fun ContinueWatchingWideCard(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     NuvioProgressBar(
                         progress = item.progressFraction,
+                        resumeVideoId = item.videoId,
                         modifier = Modifier.fillMaxWidth(),
                         height = layout.progressHeight,
                         trackColor = Color.White.copy(alpha = 0.10f),
@@ -1130,6 +1124,7 @@ private fun ContinueWatchingPosterCard(
                 ) {
                     NuvioProgressBar(
                         progress = item.progressFraction,
+                        resumeVideoId = item.videoId,
                         modifier = Modifier.width(layout.posterCardWidth - 32.dp),
                         height = layout.progressHeight,
                         trackColor = MaterialTheme.colorScheme.surfaceTint.copy(alpha = 0.16f),

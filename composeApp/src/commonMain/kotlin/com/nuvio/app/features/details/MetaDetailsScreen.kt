@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.nuvio.app.core.media.isEpisodicType
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -101,6 +102,7 @@ import com.nuvio.app.core.ui.LocalOnBackdrop
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
+import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.verticalBarWidth
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.core.ui.NuvioPosterZoomActionOverlay
@@ -196,6 +198,8 @@ import com.nuvio.app.isDesktop
 import com.kmpalette.rememberDominantColorState
 import com.kmpalette.extensions.painter.rememberPainterDominantColorState
 import com.nuvio.app.core.ui.platformPhysicalTopInset
+import com.nuvio.app.core.ui.windowsGroupReveal
+import com.nuvio.app.core.ui.windowsMotionColor
 import com.nuvio.app.navigation.DetailEpisodeFocus
 import com.nuvio.app.navigation.LocalUseNativeNavigation
 import kotlinx.coroutines.delay
@@ -1052,6 +1056,8 @@ fun MetaDetailsScreen(
                 }
                 val listState = rememberLazyListState()
                 val heroStretchState = rememberHeroStretchState(listState)
+                val allowMotion = LocalWindowsMotion.current.enabled
+                val stretchPx = { if (allowMotion) heroStretchState.stretchPx else 0f }
                 val density = LocalDensity.current
                 val safeAreaTopPx = with(density) {
                     WindowInsets.statusBars
@@ -1070,8 +1076,8 @@ fun MetaDetailsScreen(
                         }
                     }
                 }
-                val heroScrollOffset = remember(detailScrollOffsetPx) {
-                    { detailScrollOffsetPx().toInt() }
+                val heroScrollOffset = remember(detailScrollOffsetPx, allowMotion) {
+                    { if (allowMotion) detailScrollOffsetPx().toInt() else 0 }
                 }
                 val isHeroCollapsed = remember(listState, heroHeightPx, safeAreaTopPx) {
                     derivedStateOf {
@@ -1220,6 +1226,18 @@ fun MetaDetailsScreen(
                     var dominantBackdropImageBitmap by remember(meta.id, backdropUrl) {
                         mutableStateOf<ImageBitmap?>(null)
                     }
+                    // Keep the reveal above the lazy items. Scrolling, provider updates
+                    // and resizing the window must not replay the opening transition.
+                    val backdropReveal = Modifier.windowsGroupReveal(
+                        key = meta.id,
+                        enabled = dominantBackdropPainter != null || backdropUrl.isNullOrBlank(),
+                        durationMillis = NuvioTokens.Motion.normalMillis,
+                    )
+                    val metadataReveal = Modifier.windowsGroupReveal(key = meta.id)
+                    val episodeListReveal = Modifier.windowsGroupReveal(
+                        key = currentEpisodeListSeason,
+                        animateInitial = false,
+                    )
                     val dominantImageBitmapColorState = rememberDominantColorState(
                         defaultColor = colorScheme.background,
                         defaultOnColor = colorScheme.onBackground,
@@ -1257,7 +1275,7 @@ fun MetaDetailsScreen(
                     val dominantBackdropColor by animateColorAsState(
                         targetValue = dominantBackdropTargetColor,
                         animationSpec = tween(
-                            durationMillis = 320,
+                            durationMillis = if (allowMotion) 320 else 0,
                             easing = LinearOutSlowInEasing,
                         ),
                         label = "detail_dominant_backdrop_color",
@@ -1309,6 +1327,7 @@ fun MetaDetailsScreen(
                         if (useDesktopDetailLayout || desktopCinematic) {
                             DesktopDetailBackdrop(
                                 meta = meta,
+                                modifier = backdropReveal,
                                 viewportHeight = viewportHeight,
                                 heroTrailerSourceUrl = heroTrailerSourceUrl,
                                 heroTrailerSourceAudioUrl = heroTrailerSourceAudioUrl,
@@ -1318,7 +1337,7 @@ fun MetaDetailsScreen(
                                 cinematic = desktopCinematic,
                                 heroHeightPx = heroHeightPx.intValue,
                                 listState = listState,
-                                stretchPx = { heroStretchState.stretchPx },
+                                stretchPx = stretchPx,
                                 heroGradientColor = dominantBackdropColor.takeIf { dominantColorEnabled },
                                 onBackdropLoaded = { dominantBackdropPainter = it },
                                 onCinematicColor = { cinematicColor = it },
@@ -1361,7 +1380,7 @@ fun MetaDetailsScreen(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .then(episodeFocusScroll?.let { Modifier.nestedScroll(it) } ?: Modifier)
-                                    .heroStretchOverscroll(heroStretchState)
+                                    .then(if (allowMotion) Modifier.heroStretchOverscroll(heroStretchState) else Modifier)
                                     .nuvioDesktopDragScroll(listState, Orientation.Vertical)
                                     .zIndex(1f),
                             ) {
@@ -1372,6 +1391,7 @@ fun MetaDetailsScreen(
                                     ) {
                                         DesktopDetailHero(
                                             meta = meta,
+                                            metadataModifier = metadataReveal,
                                             showOverallRatings = metaScreenSettingsUiState.showOverallRatings,
                                             isMdbListActive = mdbListSettings.isActive,
                                             playButtonLabel = playButtonLabel,
@@ -1394,7 +1414,7 @@ fun MetaDetailsScreen(
                                             onWatchedClick = toggleWatched,
                                             onSaveClick = toggleSaved,
                                             onSaveLongClick = openLibraryListPicker,
-                                            stretchPx = { heroStretchState.stretchPx },
+                                            stretchPx = stretchPx,
                                         )
                                     }
                                     configuredMetaSectionItems(
@@ -1439,6 +1459,7 @@ fun MetaDetailsScreen(
                                         episodeListGroupedEpisodes = episodeListGroupedEpisodes,
                                         episodeListSeasons = episodeListSeasons,
                                         episodeListCurrentSeason = currentEpisodeListSeason,
+                                        episodeListReveal = episodeListReveal,
                                         onEpisodeListSeasonSelect = { selectedEpisodeListSeason = it },
                                         onRetryComments = {
                                             detailsScope.launch {
@@ -1529,11 +1550,12 @@ fun MetaDetailsScreen(
                                         } else {
                                             DetailHero(
                                             meta = meta,
+                                            backdropModifier = backdropReveal,
                                             isTablet = isTablet,
                                             contentMaxWidth = contentMaxWidth,
                                             viewportHeight = viewportHeight,
                                             scrollOffset = heroScrollOffset,
-                                            stretchPx = { heroStretchState.stretchPx },
+                                            stretchPx = stretchPx,
                                             onHeightChanged = { heroHeightPx.intValue = it },
                                             heroTrailerSourceUrl = heroTrailerSourceUrl,
                                             heroTrailerSourceAudioUrl = heroTrailerSourceAudioUrl,
@@ -1608,6 +1630,7 @@ fun MetaDetailsScreen(
                                         episodeListGroupedEpisodes = episodeListGroupedEpisodes,
                                         episodeListSeasons = episodeListSeasons,
                                         episodeListCurrentSeason = currentEpisodeListSeason,
+                                        episodeListReveal = episodeListReveal,
                                         onEpisodeListSeasonSelect = { selectedEpisodeListSeason = it },
                                         onRetryComments = {
                                             detailsScope.launch {
@@ -2380,6 +2403,7 @@ private fun LazyListScope.configuredMetaSectionItems(
     episodeListGroupedEpisodes: Map<Int, List<MetaVideo>>,
     episodeListSeasons: List<Int>,
     episodeListCurrentSeason: Int?,
+    episodeListReveal: Modifier,
     onEpisodeListSeasonSelect: (Int) -> Unit,
     onRetryComments: () -> Unit,
     onLoadMoreComments: () -> Unit,
@@ -2500,6 +2524,7 @@ private fun LazyListScope.configuredMetaSectionItems(
             ) {
                 DetailSeriesListEpisode(
                     meta = meta,
+                    modifier = episodeListReveal,
                     episode = episode,
                     progressByVideoId = progressByVideoId,
                     watchedKeys = watchedKeys,
@@ -2822,11 +2847,7 @@ private fun TabbedSectionGroup(
                     Text(
                         text = title,
                         style = headerStyle,
-                        color = if (index == selectedIndex) {
-                            headerColor
-                        } else {
-                            headerColor.copy(alpha = 0.55f)
-                        },
+                        color = windowsMotionColor(if (index == selectedIndex) headerColor else headerColor.copy(alpha = 0.55f)),
                         maxLines = 1,
                         modifier = Modifier
                             .clickable(
@@ -2841,7 +2862,7 @@ private fun TabbedSectionGroup(
         // Content with crossfade
         Crossfade(
             targetState = tabs[selectedIndex].first,
-            animationSpec = tween(durationMillis = 200),
+            animationSpec = tween(durationMillis = if (LocalWindowsMotion.current.enabled) 200 else 0),
             label = "tabbedSectionCrossfade",
         ) { activeKey ->
             content(activeKey)

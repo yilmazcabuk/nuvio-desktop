@@ -12,7 +12,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.time.isEpisodeReleaseAired
+import com.nuvio.app.core.ui.AnimatedPosterBadge
 import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.isWindows
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.episodes_unavailable
 import org.jetbrains.compose.resources.stringResource
@@ -22,8 +24,16 @@ internal fun EpisodeAvailabilityBadge(
     video: MetaVideo,
     modifier: Modifier = Modifier,
 ) {
-    if (video.available && isEpisodeReleaseAired(video.released) != false) return
+    val unavailable = !video.available || isEpisodeReleaseAired(video.released) == false
+    if (isWindows) {
+        AnimatedPosterBadge(unavailable, modifier) { UnavailableLabel(Modifier) }
+    } else if (unavailable) {
+        UnavailableLabel(modifier)
+    }
+}
 
+@Composable
+private fun UnavailableLabel(modifier: Modifier) {
     Text(
         text = stringResource(Res.string.episodes_unavailable).uppercase(),
         modifier = modifier

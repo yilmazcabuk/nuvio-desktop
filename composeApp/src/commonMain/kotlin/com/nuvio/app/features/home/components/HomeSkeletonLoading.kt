@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.isDesktop
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.SkeletonBlock
 import com.nuvio.app.core.ui.SkeletonPosterRow
 import com.nuvio.app.core.ui.desktopCatalogShelfPosterBaseWidthDp
@@ -43,9 +44,10 @@ internal fun HomeHeroTransition(
     content: @Composable (Boolean) -> Unit,
 ) {
     if (isDesktop) {
+        val duration = if (LocalWindowsMotion.current.enabled) 320 else 0
         Box(modifier) {
             if (!loading) content(false)
-            AnimatedVisibility(visible = loading, enter = fadeIn(tween(320)), exit = fadeOut(tween(320))) {
+            AnimatedVisibility(visible = loading, enter = fadeIn(tween(duration)), exit = fadeOut(tween(duration))) {
                 content(true)
             }
         }

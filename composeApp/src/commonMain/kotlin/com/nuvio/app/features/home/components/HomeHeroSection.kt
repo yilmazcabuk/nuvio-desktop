@@ -3,6 +3,7 @@ package com.nuvio.app.features.home.components
 import androidx.compose.animation.animateContentSize
 import com.nuvio.app.controller.ControllerFocusZone
 import com.nuvio.app.controller.controllerFocusable
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.NuvioDesktopAnimation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -164,8 +165,9 @@ internal fun HomeHeroSection(
     var pagerDragActive by remember { mutableStateOf(false) }
     var heroTrailerActive by remember { mutableStateOf(false) }
     val autoScrollPage = pagerState.settledPage
+    val allowMotion = LocalWindowsMotion.current.enabled
 
-    LaunchedEffect(pagerState) {
+    LaunchedEffect(pagerState, allowMotion) {
         pagerState.scrollToPage(pagerState.currentPage)
     }
 
@@ -176,9 +178,9 @@ internal fun HomeHeroSection(
         }
     }
 
-    ScreenActivityEffect(autoScrollPage, items.size, heroTrailerActive) { active ->
+    ScreenActivityEffect(autoScrollPage, items.size, heroTrailerActive, allowMotion) { active ->
         // The banner stays on its title while that title's trailer is loading or playing.
-        if (!active || items.size <= 1 || heroTrailerActive) return@ScreenActivityEffect
+        if (!allowMotion || !active || items.size <= 1 || heroTrailerActive) return@ScreenActivityEffect
         delay(HERO_AUTO_SCROLL_INTERVAL_MS)
         while (
             pagerState.isScrollInProgress ||
@@ -199,6 +201,7 @@ internal fun HomeHeroSection(
                 pagerState = pagerState,
                 itemCount = items.size,
                 coroutineScope = coroutineScope,
+                animateSettle = allowMotion,
                 onDragActiveChange = { pagerDragActive = it },
             )
             .then(
@@ -237,8 +240,8 @@ internal fun HomeHeroSection(
                     pagerState = pagerState,
                     backdrop = backdrop,
                     listState = listState,
-                    layout = layout,
-                    heroWidthPx = heroWidthPx,
+                    layout = if (allowMotion) layout else layout.copy(backgroundMotionStrength = 0f),
+                    heroWidthPx = if (allowMotion) heroWidthPx else 0f,
                     heroHeightPx = heroHeightPx,
                     stretchPx = stretchPx,
                     includePagerNeighbors = pagerDragActive,
@@ -932,6 +935,7 @@ private fun HeroPageIndicatorRow(
     modifier: Modifier = Modifier,
 ) {
     if (itemCount <= 1) return
+    val allowMotion = LocalWindowsMotion.current.enabled
 
     Row(
         modifier = modifier,
@@ -946,7 +950,8 @@ private fun HeroPageIndicatorRow(
                     .nuvioFocusBorder(CircleShape, borderWidth = 2.dp)
                     .clickable {
                         coroutineScope.launch {
-                            pagerState.animateScrollToPage(heroPageForItem(pagerState.currentPage, index, itemCount))
+                            val target = heroPageForItem(pagerState.currentPage, index, itemCount)
+                            if (allowMotion) pagerState.animateScrollToPage(target) else pagerState.scrollToPage(target)
                         }
                     }
                     .clip(CircleShape)
@@ -1390,11 +1395,12 @@ private fun Modifier.homeHeroPagerGesture(
     pagerState: PagerState,
     itemCount: Int,
     coroutineScope: CoroutineScope,
+    animateSettle: Boolean,
     onDragActiveChange: (Boolean) -> Unit,
 ): Modifier {
     if (itemCount <= 1) return this
 
-    return pointerInput(pagerState, itemCount) {
+    return pointerInput(pagerState, itemCount, animateSettle) {
         awaitEachGesture {
             val down = awaitFirstDown(pass = PointerEventPass.Initial)
             val widthPx = size.width.toFloat().takeIf { it > 0f } ?: return@awaitEachGesture
@@ -1425,7 +1431,8 @@ private fun Modifier.homeHeroPagerGesture(
                             settleAnimationStarted = true
                             coroutineScope.launch {
                                 try {
-                                    pagerState.animateScrollToPage(targetPage)
+                                    if (animateSettle) pagerState.animateScrollToPage(targetPage)
+                                    else pagerState.scrollToPage(targetPage)
                                 } finally {
                                     onDragActiveChange(false)
                                 }

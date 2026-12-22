@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.NuvioDesktopAnimation
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -90,6 +91,7 @@ import com.nuvio.app.core.ui.fullscreenActionHorizontalInsetForWidth
 import com.nuvio.app.core.ui.expandingWideArtworkWidthDp
 import com.nuvio.app.core.ui.isFullscreenActionSupported
 import com.nuvio.app.core.ui.WideDesktopViewportAspectRatio
+import com.nuvio.app.core.ui.windowsGroupReveal
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.formatRuntimeForDisplay
 import com.nuvio.app.features.tmdb.originalTmdbImageUrl
@@ -145,14 +147,16 @@ fun DesktopDetailBackdrop(
         heroGradientColor ?: colorScheme.background
     }
     val opacity = NuvioTokens.Opacity
+    val allowMotion = LocalWindowsMotion.current.enabled
+    val fadeMillis = if (allowMotion) NuvioTokens.Motion.sheetEnterMillis else 0
     val trailerAlpha by animateFloatAsState(
         targetValue = if (heroTrailerReady) 1f else 0f,
-        animationSpec = tween(durationMillis = NuvioTokens.Motion.sheetEnterMillis),
+        animationSpec = tween(durationMillis = fadeMillis),
         label = "desktop_detail_hero_trailer_alpha",
     )
     val gradientIntensity by animateFloatAsState(
         targetValue = if (heroTrailerReady) 0.3f else 1f,
-        animationSpec = tween(durationMillis = NuvioTokens.Motion.sheetEnterMillis),
+        animationSpec = tween(durationMillis = fadeMillis),
         label = "desktop_detail_hero_gradient_intensity",
     )
     val heroHeight = with(LocalDensity.current) { heroHeightPx.toDp() }
@@ -185,7 +189,7 @@ fun DesktopDetailBackdrop(
             .width(backdropWidth)
             .fillMaxHeight()
         val artworkModifier = if (cinematic) {
-            val motion = 1f - ultrawideViewportProgress(maxWidth.value, viewportHeight.value)
+            val motion = if (allowMotion) 1f - ultrawideViewportProgress(maxWidth.value, viewportHeight.value) else 0f
             backdropModifier
                 .heroStretchZoom { stretchPx() * motion }
                 .graphicsLayer {
@@ -285,12 +289,13 @@ fun DesktopDetailHero(
     onSaveClick: () -> Unit,
     onSaveLongClick: (() -> Unit)?,
     stretchPx: () -> Float = { 0f },
+    metadataModifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val space = NuvioTokens.Space
     val trailerAlpha by animateFloatAsState(
         targetValue = if (heroTrailerReady) 1f else 0f,
-        animationSpec = tween(durationMillis = NuvioTokens.Motion.sheetEnterMillis),
+        animationSpec = tween(durationMillis = if (LocalWindowsMotion.current.enabled) NuvioTokens.Motion.sheetEnterMillis else 0),
         label = "desktop_detail_hero_controls_alpha",
     )
     var logoLoadError by remember(meta.id, meta.logo) { mutableStateOf(false) }
@@ -346,13 +351,17 @@ fun DesktopDetailHero(
                 )
             }
             Spacer(modifier = Modifier.height(space.s20))
-            DesktopHeroMetaRow(meta = meta, showOverallRatings = showOverallRatings && !isMdbListActive)
-            if (isMdbListActive && meta.externalRatings.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(space.s12))
-                DetailRatingsRow(
-                    ratings = meta.externalRatings,
-                    modifier = Modifier.widthIn(max = 520.dp),
-                )
+            Column(modifier = metadataModifier) {
+                DesktopHeroMetaRow(meta = meta, showOverallRatings = showOverallRatings && !isMdbListActive)
+                val showRatings = isMdbListActive && meta.externalRatings.isNotEmpty()
+                val ratingsReveal = Modifier.windowsGroupReveal(key = showRatings, animateInitial = false)
+                if (showRatings) {
+                    Spacer(modifier = Modifier.height(space.s12))
+                    DetailRatingsRow(
+                        ratings = meta.externalRatings,
+                        modifier = ratingsReveal.widthIn(max = 520.dp),
+                    )
+                }
             }
             if (meta.genres.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(space.s12))

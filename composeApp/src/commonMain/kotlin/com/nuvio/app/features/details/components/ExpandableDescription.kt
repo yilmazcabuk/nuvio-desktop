@@ -1,6 +1,8 @@
 package com.nuvio.app.features.details.components
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,9 +27,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.rememberWindowsMotionEnabled
+import com.nuvio.app.isWindows
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.details_show_less
 import nuvio.composeapp.generated.resources.details_show_more
@@ -43,11 +49,17 @@ internal fun ExpandableDescription(
 ) {
     var expanded by remember(text) { mutableStateOf(false) }
     var canExpand by remember(text) { mutableStateOf(false) }
+    val animate = rememberWindowsMotionEnabled()
+    val resize = when {
+        !isWindows -> Modifier.animateContentSize()
+        animate -> Modifier.animateContentSize(tween(NuvioTokens.Motion.normalMillis, easing = NuvioTokens.Motion.standard))
+        else -> Modifier
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize()
+            .then(resize)
             .clickable(enabled = canExpand) { expanded = !expanded },
     ) {
         Text(
@@ -87,11 +99,17 @@ internal fun ExpandableDescription(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 4.dp),
                 )
+                val rotation = if (animate) animateFloatAsState(
+                    targetValue = if (expanded) 180f else 0f,
+                    animationSpec = tween(NuvioTokens.Motion.normalMillis, easing = NuvioTokens.Motion.standard),
+                    label = "detail_overview_toggle",
+                ) else null
                 Icon(
-                    imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                    imageVector = if (!animate && expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(20.dp)
+                        .then(if (rotation == null) Modifier else Modifier.graphicsLayer { rotationZ = rotation.value }),
                 )
             }
         }

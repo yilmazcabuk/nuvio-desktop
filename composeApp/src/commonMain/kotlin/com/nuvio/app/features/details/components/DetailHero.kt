@@ -1,7 +1,10 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.NuvioDesktopAnimation
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -86,6 +89,7 @@ fun DetailHero(
     onHeroTrailerEnded: () -> Unit = {},
     onHeroTrailerError: () -> Unit = {},
     modifier: Modifier = Modifier,
+    backdropModifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth(),
@@ -98,9 +102,10 @@ fun DetailHero(
         } else {
             18.dp
         }
+        val allowMotion = LocalWindowsMotion.current.enabled
         val trailerAlpha by animateFloatAsState(
             targetValue = if (heroTrailerReady) 1f else 0f,
-            animationSpec = tween(durationMillis = 300),
+            animationSpec = tween(durationMillis = if (allowMotion) 300 else 0),
             label = "detail_hero_trailer_alpha",
         )
         val muteIconSize = if (isTablet) 20.dp else 22.dp
@@ -148,7 +153,7 @@ fun DetailHero(
                 contentAlignment = Alignment.BottomCenter,
             ) {
                 if (!separateBackdrop) Box(
-                    modifier = Modifier
+                    modifier = backdropModifier
                         .fillMaxSize()
                         .then(if (cinematicBackground) Modifier.featherArtwork() else Modifier),
                 ) {
@@ -233,6 +238,9 @@ fun DetailHero(
                                 alpha = trailerAlpha * 0.72f
                             },
                         transitionSpec = {
+                            if (!allowMotion) {
+                                return@AnimatedContent (EnterTransition.None togetherWith ExitTransition.None).using(null)
+                            }
                             (fadeIn(animationSpec = tween(120)) + scaleIn(
                                 initialScale = 0.82f,
                                 animationSpec = tween(160),

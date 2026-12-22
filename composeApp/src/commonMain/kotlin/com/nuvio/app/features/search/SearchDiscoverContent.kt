@@ -32,7 +32,8 @@ import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.discoverContent(
     state: DiscoverUiState,
-    isSourceLoading: Boolean,
+    loading: Boolean,
+    resultsModifier: Modifier,
     columns: Int,
     networkCondition: NetworkCondition,
     onTypeSelected: (String) -> Unit,
@@ -75,7 +76,7 @@ internal fun LazyListScope.discoverContent(
     }
 
     when {
-        (state.isLoading || isSourceLoading) && state.items.isEmpty() -> {
+        loading -> {
             items(2) {
                 PosterGridSkeletonRow(
                     columns = columns,
@@ -91,7 +92,7 @@ internal fun LazyListScope.discoverContent(
                     errorMessage = state.errorMessage,
                     networkCondition = networkCondition,
                     onRetry = onRetry,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = resultsModifier.padding(horizontal = 16.dp),
                 )
             }
         }
@@ -102,7 +103,7 @@ internal fun LazyListScope.discoverContent(
                 PosterGridRow(
                     items = state.items.subList(firstIndex, minOf(firstIndex + columns, state.items.size)),
                     columns = columns,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = resultsModifier.padding(horizontal = 16.dp),
                     watchedKeys = watchedKeys,
                     fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                     onPosterClick = onPosterClick,

@@ -1,7 +1,13 @@
 package com.nuvio.app.features.details.components
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
@@ -18,6 +24,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -30,23 +37,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.controller.rememberIsControllerNavigationActive
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import com.nuvio.app.core.ui.Menu
 import com.nuvio.app.core.ui.MenuItem
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
+import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.backdropControlColor
 import com.nuvio.app.core.ui.nuvioFocusBorder
 import com.nuvio.app.core.ui.nuvioCardDepth
 import com.nuvio.app.core.ui.ShelfRow
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
+import com.nuvio.app.core.ui.rememberWindowsMotionEnabled
 import com.nuvio.app.features.details.MetaTrailer
 import nuvio.composeapp.generated.resources.*
 import nuvio.composeapp.generated.resources.detail_tab_trailer
@@ -208,6 +219,7 @@ private fun TrailerCard(
     metaFontSize: androidx.compose.ui.unit.TextUnit,
     onClick: () -> Unit,
 ) {
+    val interaction = remember { MutableInteractionSource() }
     Column(
         modifier = Modifier.width(cardWidth),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -221,7 +233,7 @@ private fun TrailerCard(
                     surface = NuvioCardDepthSurface.Trailers,
                 )
                 .nuvioFocusBorder(RoundedCornerShape(cornerRadius))
-                .clickable(onClick = onClick),
+                .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick),
         ) {
             AsyncImage(
                 model = if (trailer.url != null) {
@@ -243,6 +255,24 @@ private fun TrailerCard(
                     .matchParentSize()
                     .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.2f))
             )
+            if (rememberWindowsMotionEnabled()) {
+                val hovered by interaction.collectIsHoveredAsState()
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = hovered && !rememberIsControllerNavigationActive(),
+                    modifier = Modifier.align(Alignment.Center),
+                    enter = fadeIn(tween(NuvioTokens.Motion.fastMillis)),
+                    exit = fadeOut(tween(NuvioTokens.Motion.fastMillis)),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(42.dp)
+                            .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(50))
+                            .padding(8.dp),
+                    )
+                }
+            }
         }
 
         Text(

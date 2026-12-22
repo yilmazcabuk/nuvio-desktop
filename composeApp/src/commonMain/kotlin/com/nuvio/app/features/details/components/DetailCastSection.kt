@@ -34,14 +34,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
+import com.nuvio.app.core.ui.desktopPosterHoverScale
 import com.nuvio.app.core.ui.nuvioFocusBorder
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.nuvioCardDepth
 import com.nuvio.app.core.ui.ShelfRow
+import com.nuvio.app.core.ui.rememberWindowsMotionEnabled
 import com.nuvio.app.features.details.MetaPerson
 import com.nuvio.app.features.details.castAvatarSharedTransitionKey
 import nuvio.composeapp.generated.resources.*
@@ -129,7 +132,8 @@ private fun CastItem(
     }
 
     val avatarSharedElementModifier = if (
-        sharedTransitionScope != null &&
+        LocalWindowsMotion.current.enabled &&
+            sharedTransitionScope != null &&
             animatedVisibilityScope != null &&
             !sharedTransitionKey.isNullOrBlank()
     ) {
@@ -169,6 +173,11 @@ private fun CastItem(
             modifier = Modifier
                 .then(avatarSharedElementModifier)
                 .size(sizing.avatarSize)
+                .desktopPosterHoverScale(
+                    enabled = onClick != null && rememberWindowsMotionEnabled(),
+                    interactionSource = clickInteractionSource,
+                    attachHoverable = false,
+                )
                 .clip(CircleShape)
                 .background(
                     color = MaterialTheme.colorScheme.surfaceVariant,

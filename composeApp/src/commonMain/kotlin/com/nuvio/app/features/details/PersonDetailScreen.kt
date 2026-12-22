@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.nuvioDesktopDragScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -110,6 +111,7 @@ fun PersonDetailScreen(
     }.collectAsStateWithLifecycle()
     val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
     val resolvedAvatarTransitionKey = avatarTransitionKey ?: castAvatarSharedTransitionKey(personId)
+    val avatarScope = if (LocalWindowsMotion.current.enabled) sharedTransitionScope else null
 
     var retry by remember(personId, preferCrew) { mutableStateOf(0) }
     LaunchedEffect(personId, preferCrew, retry) {
@@ -133,7 +135,7 @@ fun PersonDetailScreen(
                 personName = personName,
                 profilePhoto = initialProfilePhoto,
                 avatarTransitionKey = resolvedAvatarTransitionKey,
-                sharedTransitionScope = sharedTransitionScope,
+                sharedTransitionScope = avatarScope,
                 animatedVisibilityScope = animatedVisibilityScope,
             )
             is PersonDetailUiState.Error -> PersonDetailError(
@@ -147,7 +149,7 @@ fun PersonDetailScreen(
                 onOpenMeta = onOpenMeta,
                 initialProfilePhoto = initialProfilePhoto,
                 avatarTransitionKey = resolvedAvatarTransitionKey,
-                sharedTransitionScope = sharedTransitionScope,
+                sharedTransitionScope = avatarScope,
                 animatedVisibilityScope = animatedVisibilityScope,
             )
             }
@@ -298,7 +300,7 @@ private fun PersonDetailContent(
                         ) {
                             HeroSection(
                                 person = person,
-                                collapseProgress = collapseProgress,
+                                collapseProgress = if (LocalWindowsMotion.current.enabled) collapseProgress else 0f,
                                 fallbackProfilePhoto = initialProfilePhoto,
                                 avatarTransitionKey = avatarTransitionKey,
                                 sharedTransitionScope = sharedTransitionScope,

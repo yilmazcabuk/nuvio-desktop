@@ -55,10 +55,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.controller.rememberIsControllerNavigationActive
 import com.nuvio.app.core.ui.AppIconResource
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.appIconPainter
 import com.nuvio.app.core.ui.nuvioFocusBorder
 import com.nuvio.app.core.ui.secondaryClick
 import com.nuvio.app.core.ui.backdropControlColor
+import com.nuvio.app.core.ui.windowsGroupReveal
+import com.nuvio.app.core.ui.windowsMotionColor
 import com.nuvio.app.isDesktop
 import kotlinx.coroutines.delay
 import nuvio.composeapp.generated.resources.Res
@@ -102,7 +105,7 @@ fun DetailActionButtons(
     var actionsExpanded by remember { mutableStateOf(false) }
     val menuProgress by animateFloatAsState(
         targetValue = if (actionsExpanded) 1f else 0f,
-        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = if (LocalWindowsMotion.current.enabled) 240 else 0, easing = FastOutSlowInEasing),
         label = "detail_action_menu_progress",
     )
     val hasSecondaryActions = secondaryActions.isNotEmpty()
@@ -336,16 +339,16 @@ internal fun DetailIconAction(
                 scaleY = 0.86f + (0.14f * progress)
             },
             shape = CircleShape,
-            color = if (active) {
+            color = windowsMotionColor(if (active) {
                 MaterialTheme.colorScheme.onBackground
             } else {
                 backdropControlColor(MaterialTheme.colorScheme.surfaceVariant)
-            },
-            contentColor = if (active) {
+            }),
+            contentColor = windowsMotionColor(if (active) {
                 MaterialTheme.colorScheme.background
             } else {
                 MaterialTheme.colorScheme.onSurface
-            },
+            }),
             tonalElevation = 6.dp,
         ) {
             Box(
@@ -363,7 +366,7 @@ internal fun DetailIconAction(
                 Icon(
                     imageVector = icon,
                     contentDescription = label,
-                    modifier = Modifier.size(21.dp),
+                    modifier = Modifier.size(21.dp).windowsGroupReveal(key = active, animateInitial = false),
                 )
             }
         }

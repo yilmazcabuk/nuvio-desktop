@@ -16,6 +16,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.nuvio.app.core.poster.CustomPosterFallbackInterceptor
 import com.nuvio.app.core.ui.AnimatedArtworkMode
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.NuvioViewAllPillSize
 import com.nuvio.app.core.ui.applyDesktopCardPrefetchOptions
@@ -89,7 +90,7 @@ private fun HomeCatalogRowSectionContent(
         val platformContext = LocalPlatformContext.current
         val isLandscapeMode = posterCardStyle.catalogLandscapeModeEnabled
         val alwaysShowLandscapeClearlogo = posterCardStyle.alwaysShowLandscapeClearlogo
-        val animatedPrefetch = posterCardStyle.animatedArtworkMode != AnimatedArtworkMode.Off
+        val animatedPrefetch = LocalWindowsMotion.current.enabled && posterCardStyle.animatedArtworkMode != AnimatedArtworkMode.Off
         LaunchedEffect(rowState, section.key, entries, isLandscapeMode, alwaysShowLandscapeClearlogo, animatedPrefetch) {
             // Give fast vertical flings a brief settle window before enqueuing off-screen row decodes.
             delay(DesktopRowPrefetchSettleDelayMs)

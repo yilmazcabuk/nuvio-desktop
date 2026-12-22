@@ -2,6 +2,7 @@ package com.nuvio.app.core.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -21,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
+import com.nuvio.app.isWindows
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.cd_in_library
 import nuvio.composeapp.generated.resources.episodes_cd_watched
@@ -66,18 +68,22 @@ fun NuvioAnimatedWatchedBadge(
 }
 
 @Composable
-private fun AnimatedPosterBadge(
+internal fun AnimatedPosterBadge(
     isVisible: Boolean,
     modifier: Modifier,
     content: @Composable () -> Unit,
 ) {
+    if (isWindows && !rememberWindowsMotionEnabled()) {
+        if (isVisible) Box(modifier) { content() }
+        return
+    }
     val visibleState = remember { MutableTransitionState(initialState = isVisible) }
     visibleState.targetState = isVisible
     if (!visibleState.currentState && !visibleState.targetState) return
     AnimatedVisibility(
         visibleState = visibleState,
-        enter = fadeIn(),
-        exit = fadeOut(),
+        enter = if (isWindows) fadeIn(tween(NuvioTokens.Motion.fastMillis)) else fadeIn(),
+        exit = if (isWindows) fadeOut(tween(NuvioTokens.Motion.fastMillis)) else fadeOut(),
         modifier = modifier,
     ) {
         content()

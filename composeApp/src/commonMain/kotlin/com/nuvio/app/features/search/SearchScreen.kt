@@ -49,6 +49,7 @@ import com.nuvio.app.controller.ControllerManager
 import com.nuvio.app.controller.controllerFocusable
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.NuvioScreen
@@ -56,6 +57,7 @@ import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.nuvioConsumePointerEvents
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
+import com.nuvio.app.core.ui.windowsGroupReveal
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.core.ui.ScreenActivityEffect
 import com.nuvio.app.features.addons.AddonRepository
@@ -144,10 +146,11 @@ fun SearchScreen(
         }
     }
 
-    ScreenActivityEffect(scrollToTopRequests) { screenActive ->
+    val allowMotion = LocalWindowsMotion.current.enabled
+    ScreenActivityEffect(scrollToTopRequests, allowMotion) { screenActive ->
         if (!screenActive) return@ScreenActivityEffect
         scrollToTopRequests.collect {
-            listState.animateScrollToItem(0)
+            if (allowMotion) listState.animateScrollToItem(0) else listState.scrollToItem(0)
         }
     }
 
@@ -253,6 +256,26 @@ fun SearchScreen(
             else -> stringResource(Res.string.compose_nav_search)
         }
 
+        // One clock for all visible result rows. Editing the query, scrolling and
+        // appending provider results must not restart the animation.
+        val normalizedQuery = query.trim()
+        val isWaitingForSearch = normalizedQuery.isNotBlank() && lastRequestedQuery != normalizedQuery
+        val searchLoading = isWaitingForSearch ||
+            ((uiState.isLoading || addonManifestsLoading) && uiState.sections.isEmpty())
+        val results = Modifier.windowsGroupReveal(
+            key = lastRequestedQuery to uiState.sections.isNotEmpty(),
+            enabled = normalizedQuery.isNotEmpty() && !searchLoading,
+        )
+        val discoverLoading = (discoverUiState.isLoading || addonManifestsLoading) && discoverUiState.items.isEmpty()
+        val discoverResults = Modifier.windowsGroupReveal(
+            key = Triple(discoverUiState.selectedType, discoverUiState.selectedCatalogKey, discoverUiState.selectedGenre),
+            enabled = normalizedQuery.isEmpty() && !discoverLoading,
+        )
+        val recent = Modifier.windowsGroupReveal(
+            key = Unit,
+            enabled = query.isBlank() && isSearchFocused && recentSearches.isNotEmpty(),
+        )
+
         NuvioScreen(
             horizontalPadding = 0.dp,
             topPadding = if (topChromePadding != null) 0.dp else null,
@@ -339,6 +362,7 @@ fun SearchScreen(
                 item(key = "recent_searches") {
                     SearchRecentSection(
                         recentSearches = recentSearches,
+                        modifier = recent,
                         onSearchPress = { recentQuery -> query = recentQuery },
                         onRemoveSearch = SearchHistoryRepository::removeSearch,
                     )
@@ -346,7 +370,8 @@ fun SearchScreen(
             }
                 discoverContent(
                     state = discoverUiState,
-                    isSourceLoading = addonManifestsLoading,
+                    loading = discoverLoading,
+                    resultsModifier = discoverResults,
                     columns = discoverColumns,
                     networkCondition = networkStatusUiState.condition,
                     onTypeSelected = SearchRepository::selectDiscoverType,
@@ -369,18 +394,8 @@ fun SearchScreen(
                     onPosterLongClick = onPosterLongClick,
                 )
             } else {
-                val normalizedQuery = query.trim()
-                val isWaitingForSearch = normalizedQuery.isNotBlank() && lastRequestedQuery != normalizedQuery
                 when {
-                    isWaitingForSearch -> {
-                        items(2) {
-                            HomeSkeletonRow(
-                                horizontalPadding = homeSectionPadding,
-                            )
-                        }
-                    }
-
-                    (uiState.isLoading || addonManifestsLoading) && uiState.sections.isEmpty() -> {
+                    searchLoading -> {
                         items(2) {
                             HomeSkeletonRow(
                                 horizontalPadding = homeSectionPadding,
@@ -408,7 +423,7 @@ fun SearchScreen(
                                         }
                                     }
                                 },
-                                modifier = Modifier.padding(horizontal = homeSectionPadding),
+                                modifier = results.padding(horizontal = homeSectionPadding),
                             )
                         }
                     }
@@ -421,7 +436,7 @@ fun SearchScreen(
                             val section = keyedSection.value
                             HomeCatalogRowSection(
                                 section = section,
-                                modifier = Modifier.padding(bottom = 12.dp),
+                                modifier = results.padding(bottom = 12.dp),
                                 watchedKeys = watchedUiState.watchedKeys,
                                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                                 onPosterClick = onPosterClick,

@@ -1,8 +1,11 @@
 package com.nuvio.app.features.home.components
 
 import com.nuvio.app.controller.rememberIsControllerNavigationActive
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.NuvioDesktopAnimation
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -202,6 +205,7 @@ private fun HomePosterHoverPreviewActiveHost(
     onLongClick: (() -> Unit)?,
 ) {
     val previewInteractionSource = remember { MutableInteractionSource() }
+    val allowMotion = LocalWindowsMotion.current.enabled
     val previewHovered by previewInteractionSource.collectIsHoveredAsState()
     var previewVisible by remember(item.type, item.id) { mutableStateOf(false) }
     var trailerRequestId by remember(item.type, item.id) { mutableIntStateOf(0) }
@@ -226,6 +230,7 @@ private fun HomePosterHoverPreviewActiveHost(
         previewHovered,
         openDelayMillis,
         previewDismissedByScroll,
+        allowMotion,
     ) {
         if (previewDismissedByScroll) {
             if (!anchorHovered && !previewHovered) {
@@ -243,7 +248,7 @@ private fun HomePosterHoverPreviewActiveHost(
         } else if (popupMounted) {
             delay(HoverPreviewCloseDelayMillis)
             previewVisible = false
-            delay(HoverPreviewExitDurationMillis.toLong())
+            if (allowMotion) delay(HoverPreviewExitDurationMillis.toLong())
             onPopupMountedChange(false)
         }
     }
@@ -344,7 +349,7 @@ private fun HomePosterHoverPreviewActiveHost(
         ) {
             AnimatedVisibility(
                 visible = previewVisible,
-                enter = fadeIn(
+                enter = if (!allowMotion) EnterTransition.None else fadeIn(
                     animationSpec = tween(
                         durationMillis = HoverPreviewEnterDurationMillis,
                         easing = NuvioTokens.Motion.decelerate,
@@ -362,7 +367,7 @@ private fun HomePosterHoverPreviewActiveHost(
                     ),
                     initialOffsetY = { height -> height / 18 },
                 ),
-                exit = fadeOut(
+                exit = if (!allowMotion) ExitTransition.None else fadeOut(
                     animationSpec = tween(HoverPreviewExitDurationMillis),
                 ) + scaleOut(
                     animationSpec = tween(HoverPreviewExitDurationMillis),
