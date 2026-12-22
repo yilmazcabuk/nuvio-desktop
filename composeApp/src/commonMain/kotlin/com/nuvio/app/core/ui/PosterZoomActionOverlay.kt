@@ -192,6 +192,7 @@ fun NuvioPosterZoomActionOverlay(
     // repository updates mid-animation relabel or reorder the rows.
     val frozenActions = remember { actions }
 
+    val allowMotion = LocalWindowsMotion.current.enabled
     val zoom = remember { Animatable(0f) }
     val scrim = remember { Animatable(0f) }
     val menu = remember { Animatable(0f) }
@@ -225,7 +226,7 @@ fun NuvioPosterZoomActionOverlay(
         onDispose { source?.land() }
     }
 
-    LaunchedEffect(slotBounds != null, phase, source) {
+    LaunchedEffect(slotBounds != null, phase, source, allowMotion) {
         if (slotBounds == null || phase != PosterZoomPhase.Open) return@LaunchedEffect
         if (source != null && !source.isLiftCaptureReady) {
             withTimeoutOrNull(120L) {
@@ -234,6 +235,12 @@ fun NuvioPosterZoomActionOverlay(
         }
         lifted = source?.lift() == true
         showFallback = !lifted
+        if (!allowMotion) {
+            scrim.snapTo(1f)
+            zoom.snapTo(1f)
+            menu.snapTo(1f)
+            return@LaunchedEffect
+        }
         launch { scrim.animateTo(1f, tween(durationMillis = 260, easing = NuvioTokens.Motion.standard)) }
         launch { zoom.animateTo(1f, PosterZoomExpandSpring) }
         launch {
@@ -246,6 +253,11 @@ fun NuvioPosterZoomActionOverlay(
         if (phase != PosterZoomPhase.Open) return
         returnBounds = source?.bounds
         phase = PosterZoomPhase.Closing
+        if (!allowMotion) {
+            currentOnDismissed()
+            afterClose?.invoke()
+            return
+        }
         scope.launch {
             coroutineScope {
                 launch { menu.animateTo(0f, tween(durationMillis = 140)) }
@@ -262,7 +274,7 @@ fun NuvioPosterZoomActionOverlay(
 
     fun select(action: PosterZoomOverlayAction) {
         if (phase != PosterZoomPhase.Open) return
-        if (action.exitAnimation == PosterZoomOverlayExitAnimation.DISINTEGRATE) {
+        if (allowMotion && action.exitAnimation == PosterZoomOverlayExitAnimation.DISINTEGRATE) {
             phase = PosterZoomPhase.Disintegrating
             destructiveAction = action
             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)

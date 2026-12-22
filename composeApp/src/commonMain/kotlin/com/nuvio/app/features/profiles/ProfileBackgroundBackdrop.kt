@@ -16,6 +16,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.network.ServerConfigurationRepository
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.ProfileMeshBackground
 import com.nuvio.app.features.membership.MemberAccessRepository
@@ -76,7 +77,7 @@ fun ProfileBackgroundBackdrop(
         )
         Crossfade(
             targetState = backgroundModel,
-            animationSpec = tween(NuvioTokens.Motion.slowMillis),
+            animationSpec = tween(if (LocalWindowsMotion.current.enabled) NuvioTokens.Motion.slowMillis else 0),
             modifier = Modifier.fillMaxSize(),
             label = "profile_background",
         ) { model ->

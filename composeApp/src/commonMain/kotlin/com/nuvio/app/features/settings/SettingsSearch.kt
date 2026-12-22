@@ -40,6 +40,7 @@ import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.isDesktop
 import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.isIos
+import com.nuvio.app.isWindows
 import com.nuvio.app.supportsPosterNavigationMotion
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -394,6 +395,16 @@ internal fun settingsSearchEntries(
         pageLabel = appearancePage,
         section = stringResource(Res.string.settings_appearance_section_display),
     )
+    if (isWindows) {
+        addRow(
+            page = SettingsPage.Appearance,
+            key = "reduce-motion",
+            title = stringResource(Res.string.settings_appearance_reduce_motion),
+            description = stringResource(Res.string.settings_appearance_reduce_motion_description),
+            pageLabel = appearancePage,
+            section = stringResource(Res.string.settings_appearance_section_display),
+        )
+    }
     if (liquidGlassNativeTabBarSupported) {
         addRow(
             page = SettingsPage.Layout,

@@ -24,7 +24,7 @@ internal data class JellyFrame(
 )
 
 @Stable
-internal class JellyMotion(initialIndex: Int, count: Int) {
+internal class JellyMotion(initialIndex: Int, count: Int, private val animated: Boolean = true) {
     private val position = JellySpring(initialIndex.coerceAtLeast(0).toDouble(), 1000.0, 1.0)
     private val velocity = JellySpring(0.0, 300.0, 0.5)
     private val press = JellySpring(0.0, 1000.0, 1.0)
@@ -75,7 +75,11 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
         releasePending = true
         pressTarget = 0.0
         shapeTarget = 1.0
-        running = true
+        startMotion()
+    }
+
+    private fun startMotion() {
+        if (animated) running = true else publish()
     }
 
     fun begin(x: Float, y: Float) {
@@ -92,7 +96,7 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
         pressTarget = 1.0
         shapeTarget = 1.3
         panel.velocity = 0.0
-        running = true
+        startMotion()
     }
 
     fun drag(x: Float, y: Float) {
@@ -115,7 +119,7 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
         panel.velocity = 0.0
         target = index.toDouble()
         releasePending = true
-        running = true
+        startMotion()
         return index
     }
 
@@ -156,6 +160,10 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
     private fun indexAt(x: Double): Int = floor((x - 4) / tabWidth).toInt().coerceIn(0, maxIndex)
 
     private fun publish() {
+        if (!animated) {
+            frame = JellyFrame(position = target.toFloat())
+            return
+        }
         val speed = velocity.value / 10
         frame = JellyFrame(
             position = position.value.toFloat(),

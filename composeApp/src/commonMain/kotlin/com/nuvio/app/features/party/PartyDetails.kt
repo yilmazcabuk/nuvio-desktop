@@ -63,6 +63,7 @@ import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.NuvioIconActionButton
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.ui.allowRepeatingMotion
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.player.formatPlaybackTime
 import com.nuvio.app.features.settings.SettingsSwitchRow
@@ -379,12 +380,13 @@ private fun SeatDots(filled: Int, total: Int) {
 @Composable
 private fun PulsingDot() {
     val tokens = MaterialTheme.nuvio
-    val transition = rememberInfiniteTransition()
-    val alpha by transition.animateFloat(
-        initialValue = 1f,
-        targetValue = 0.25f,
-        animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
-    )
+    val alpha = if (allowRepeatingMotion()) {
+        rememberInfiniteTransition().animateFloat(
+            initialValue = 1f,
+            targetValue = 0.25f,
+            animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
+        ).value
+    } else 1f
     Box(
         modifier = Modifier
             .size(8.dp)

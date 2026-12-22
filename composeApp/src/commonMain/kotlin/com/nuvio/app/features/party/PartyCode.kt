@@ -51,6 +51,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.allowRepeatingMotion
 import com.nuvio.app.core.ui.nuvio
 
 @Composable
@@ -179,12 +180,13 @@ private fun CodeSlot(
 @Composable
 private fun Caret() {
     val tokens = MaterialTheme.nuvio
-    val transition = rememberInfiniteTransition()
-    val alpha by transition.animateFloat(
-        initialValue = 1f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(tween(520), RepeatMode.Reverse),
-    )
+    val alpha = if (allowRepeatingMotion()) {
+        rememberInfiniteTransition().animateFloat(
+            initialValue = 1f,
+            targetValue = 0f,
+            animationSpec = infiniteRepeatable(tween(520), RepeatMode.Reverse),
+        ).value
+    } else 1f
     Box(
         modifier = Modifier
             .width(2.dp)

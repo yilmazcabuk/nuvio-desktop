@@ -2,6 +2,7 @@ package com.nuvio.app.features.settings
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,9 +19,13 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.app.controller.controllerInputEnabled
 import com.nuvio.app.core.storage.DesktopStorage
 import com.nuvio.app.core.ui.DesktopEscapeShortcut
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.NuvioTheme
+import com.nuvio.app.core.ui.WindowsMotionSettings
+import com.nuvio.app.isWindows
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.settings_advanced_controller_input
+import nuvio.composeapp.generated.resources.settings_appearance_reduce_motion
 import nuvio.composeapp.generated.resources.settings_playback_decoder_priority
 import org.jetbrains.compose.resources.stringResource
 import org.junit.Rule
@@ -32,6 +37,29 @@ import kotlin.test.assertNull
 class DesktopSettingsSearchTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun windowsMotionSettingIsSearchableAndAppliesImmediately() {
+        if (!isWindows) return
+        var reduced by mutableStateOf(false)
+        lateinit var title: String
+        compose.setContent {
+            val motion = WindowsMotionSettings(reduced = reduced, setReduced = { reduced = it })
+            CompositionLocalProvider(LocalWindowsMotion provides motion) {
+                NuvioTheme {
+                    title = stringResource(Res.string.settings_appearance_reduce_motion)
+                    SettingsScreen()
+                }
+            }
+        }
+        compose.onNode(hasSetTextAction()).performTextInput(title)
+        val row = compose.onNode(hasText(title) and !hasSetTextAction())
+        row.performClick()
+        row.performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(true, reduced) }
+        row.performClick()
+        compose.runOnIdle { assertEquals(false, reduced) }
+    }
 
     @Test
     fun searchFindsTheControllerSwitchAndSavesChanges() {

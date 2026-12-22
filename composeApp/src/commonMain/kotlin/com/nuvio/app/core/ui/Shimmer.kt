@@ -45,9 +45,10 @@ private val LocalSkeletonAnimation = staticCompositionLocalOf<SkeletonAnimation?
 
 @Composable
 internal fun SkeletonAnimationProvider(content: @Composable () -> Unit) {
+    val motionEnabled = LocalWindowsMotion.current.enabled
     val animation = remember { SkeletonAnimation() }
     val isActive by remember { derivedStateOf { animation.consumers > 0 } }
-    if (isActive) {
+    if (isActive && motionEnabled) {
         LaunchedEffect(animation) {
             animation.progress.snapTo(0f)
             animation.progress.animateTo(
@@ -56,7 +57,7 @@ internal fun SkeletonAnimationProvider(content: @Composable () -> Unit) {
             )
         }
     }
-    CompositionLocalProvider(LocalSkeletonAnimation provides animation, content = content)
+    CompositionLocalProvider(LocalSkeletonAnimation provides animation.takeIf { motionEnabled }, content = content)
 }
 
 @Composable

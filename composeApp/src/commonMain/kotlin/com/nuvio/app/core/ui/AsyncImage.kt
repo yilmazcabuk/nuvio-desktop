@@ -76,7 +76,9 @@ internal fun NuvioAsyncImage(
     desktopAnimation: NuvioDesktopAnimation = NuvioDesktopAnimation.Off,
 ) {
     // Hover tracking only exists for On hover, so the common case pays nothing for it.
-    val animation = if (isDesktop) desktopAnimation else NuvioDesktopAnimation.Off
+    val animation = if (isDesktop && desktopAnimation != NuvioDesktopAnimation.Off && LocalWindowsMotion.current.enabled) {
+        desktopAnimation
+    } else NuvioDesktopAnimation.Off
     val hoverSource = if (animation == NuvioDesktopAnimation.OnHover) {
         remember { MutableInteractionSource() }
     } else {

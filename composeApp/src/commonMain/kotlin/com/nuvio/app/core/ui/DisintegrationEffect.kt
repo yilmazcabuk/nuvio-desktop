@@ -46,6 +46,17 @@ fun DisintegratingContainer(
         return
     }
 
+    // Latch once per removal. Changing preferences mid-flight must not repeat the action.
+    val motionEnabled = LocalWindowsMotion.current.enabled
+    if (!remember { motionEnabled }) {
+        LaunchedEffect(Unit) {
+            onDisintegrationStarted()
+            onDisintegrated()
+        }
+        Box(modifier = modifier) { content() }
+        return
+    }
+
     val graphicsLayer = rememberGraphicsLayer()
     val progress = remember { Animatable(0f) }
     var field by remember { mutableStateOf<AshField?>(null) }

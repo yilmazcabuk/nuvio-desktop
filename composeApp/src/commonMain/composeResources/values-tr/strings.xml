@@ -648,6 +648,9 @@
     <string name="settings_account_status_anonymous">Anonim</string>
     <string name="settings_account_status_signed_in">Giriş yapıldı</string>
     <string name="settings_appearance_amoled_black">AMOLED siyah</string>
+    <string name="settings_appearance_reduce_motion">Hareketi azalt</string>
+    <string name="settings_appearance_reduce_motion_description">Bu cihazdaki geçişleri ve hareketleri sınırla. Windows animasyon tercihleri de geçerlidir.</string>
+    <string name="settings_appearance_motion_system">Windows animasyon efektleri kapalı.</string>
     <string name="settings_appearance_amoled_description">OLED ekranlar için saf siyah arka planlar kullan.</string>
     <string name="settings_appearance_app_icon">Uygulama Simgesi</string>
     <string name="settings_appearance_app_icon_arctic_blue">Kutup Mavisi</string>
@@ -2587,6 +2590,7 @@ Bu özelliği tamamen kendi sorumluluğunuzda kullanırsınız. P2P istediğiniz
     </plurals>
     <string name="home_load_failed_title">Ana Sayfa yüklenemedi</string>
     <string name="profile_already_active">Zaten "%1$s" profilindesiniz</string>
+    <string name="profile_switched_to">%1$s profiline geçildi</string>
     <string name="playback_unavailable">Oynatma kullanılamıyor</string>
     <string name="playback_unavailable_message">Mevcut kurulumunuzla bu içerik oynatılamıyor.</string>
     <string name="playback_show_loading_status">Yükleme durumunu göster</string>

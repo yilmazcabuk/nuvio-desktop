@@ -74,7 +74,9 @@ fun NuvioLoadingIndicator(
 
 @Composable
 internal fun rememberLoadingIndicatorFrame(active: Boolean): State<Float> =
-    if (active) {
+    if (active && !LocalWindowsMotion.current.enabled) {
+        remember { mutableFloatStateOf(25f) }
+    } else if (active) {
         rememberInfiniteTransition(label = "loading_indicator").animateFloat(
             initialValue = 0f,
             targetValue = 60f,

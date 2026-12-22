@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.FloatingNavigationItem
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.detectJellyTabGestures
 import com.nuvio.app.core.ui.nuvio
@@ -52,14 +53,15 @@ internal fun JellyNavigationBar(
     val isRtl = layoutDirection == LayoutDirection.Rtl
     val selectedIndex = items.indexOfFirst { it.selected }
     val visualSelectedIndex = visualNavIndex(selectedIndex, items.size, isRtl)
-    val motion = remember(items.size, isRtl) { JellyMotion(visualSelectedIndex, items.size) }
+    val animated = LocalWindowsMotion.current.enabled
+    val motion = remember(items.size, isRtl, animated) { JellyMotion(visualSelectedIndex, items.size, animated) }
     val density = LocalDensity.current
     val labelHeight = jellyTabLabelHeight(items, compactSize)
     val currentIsRtl by rememberUpdatedState(isRtl)
-    LaunchedEffect(visualSelectedIndex, items.size) {
+    LaunchedEffect(visualSelectedIndex, motion) {
         motion.select(visualSelectedIndex)
     }
-    LaunchedEffect(motion.running) {
+    LaunchedEffect(motion, motion.running) {
         if (!motion.running) return@LaunchedEffect
         var previous = withFrameNanos { it }
         while (motion.running) {

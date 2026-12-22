@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.allowRepeatingMotion
 import com.nuvio.app.core.ui.nuvio
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -155,7 +156,7 @@ internal fun AutoSyncStatusIndicator(subtitleUrl: String?, modifier: Modifier = 
                 .background(color.copy(alpha = 0.18f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            if (state == AutoSyncState.IN_PROGRESS) {
+            if (state == AutoSyncState.IN_PROGRESS && allowRepeatingMotion()) {
                 SpinningStatusIcon(icon, color)
             } else {
                 Icon(

@@ -36,6 +36,7 @@ import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.auth.DeviceSessionRegistration
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.NativeProfileSwitcherController
 import com.nuvio.app.core.ui.NativeTabBridge
 import com.nuvio.app.core.ui.NuvioTokens
@@ -174,9 +175,10 @@ internal fun AppGate(
     var renderedContentReady by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val profilesWorkflow = remember(scope) { openProfiles(scope) }
+    val motionEnabled = LocalWindowsMotion.current.enabled
     var introPending by rememberSaveable {
         mutableStateOf(
-            ownsAppRuntime && wordmark == launchIcon.wordmarkResource &&
+            motionEnabled && ownsAppRuntime && wordmark == launchIcon.wordmarkResource &&
                 scope.coroutineContext[MotionDurationScale]?.scaleFactor != 0f,
         )
     }
@@ -414,12 +416,12 @@ internal fun AppGate(
             targetState = if (introPending && showAuth) AppGateScreen.Loading.name else gateScreen,
             label = "app_gate",
             transitionSpec = {
-                val enter = if (targetState == AppGateScreen.Main.name) {
+                val enter = if (!motionEnabled || targetState == AppGateScreen.Main.name) {
                     EnterTransition.None
                 } else {
                     fadeIn(tween(400)) + scaleIn(tween(400), initialScale = 0.94f)
                 }
-                enter.togetherWith(fadeOut(tween(250)))
+                enter.togetherWith(fadeOut(tween(if (motionEnabled) 250 else 0)))
             },
         ) { currentGate ->
             when (currentGate) {
@@ -492,13 +494,13 @@ internal fun AppGate(
 
         androidx.compose.animation.AnimatedVisibility(
             visibleState = launchScreenState,
-            enter = if (skipProfileSelectionEnterAnimation) {
+            enter = if (!motionEnabled || skipProfileSelectionEnterAnimation) {
                 EnterTransition.None
             } else {
                 fadeIn(tween(400))
             },
             exit = fadeOut(
-                tween(if (showAuth) NuvioTokens.Motion.fastMillis else NuvioTokens.Motion.slowMillis),
+                tween(if (!motionEnabled) 0 else if (showAuth) NuvioTokens.Motion.fastMillis else NuvioTokens.Motion.slowMillis),
             ),
             modifier = Modifier
                 .fillMaxSize()

@@ -43,6 +43,7 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.network.ServerConfigurationRepository
+import com.nuvio.app.core.ui.allowRepeatingMotion
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.profiles.AvatarRepository
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -157,7 +158,7 @@ private fun PresenceDot(
 ) {
     val tokens = MaterialTheme.nuvio
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        if (state == PartyPresenceState.Busy) {
+        if (state == PartyPresenceState.Busy && allowRepeatingMotion()) {
             val transition = rememberInfiniteTransition()
             val pulse by transition.animateFloat(
                 initialValue = 0f,

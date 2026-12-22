@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.nuvio.app.controller.audio.ControllerSoundPlayer
 import com.nuvio.app.core.ui.LocalScreenActive
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.focusRingBrush
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.themePalette
@@ -2691,22 +2692,23 @@ fun Modifier.controllerFocusable(
             effectiveGroupKey != null &&
             ControllerFocusEngine.focusedNodeSnapshot.value?.groupKey == effectiveGroupKey,
     )
+    val motionEnabled = LocalWindowsMotion.current.enabled
     val targetAlpha = if (isSiblingActiveInGroup) 0.82f else 1f
     val animatedAlpha by animateFloatAsState(
         targetValue = targetAlpha,
-        animationSpec = tween(durationMillis = 150),
+        animationSpec = tween(durationMillis = if (motionEnabled) 150 else 0),
         label = "controller_sibling_alpha",
     )
 
     val scale by animateFloatAsState(
-        targetValue = if (isFocused) effectiveFocusScale else 1f,
-        animationSpec = tween(durationMillis = 150),
+        targetValue = if (motionEnabled && isFocused) effectiveFocusScale else 1f,
+        animationSpec = tween(durationMillis = if (motionEnabled) 150 else 0),
         label = "controller_focus_scale",
     )
 
     val sheenProgress by animateFloatAsState(
         targetValue = if (isFocused && !hideFocusRing) 1f else 0f,
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = tween(durationMillis = if (motionEnabled) 180 else 0),
         label = "controller_focus_sheen",
     )
     val ringBrush = MaterialTheme.themePalette.focusRingBrush()

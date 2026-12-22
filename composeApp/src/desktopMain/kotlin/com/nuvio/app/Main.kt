@@ -33,6 +33,7 @@ import com.nuvio.app.core.network.DesktopDevelopmentServer
 import com.nuvio.app.core.storage.DesktopJnaBootstrap
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.core.ui.ProvideDesktopWindowInsets
+import com.nuvio.app.core.ui.ProvideWindowsMotion
 import com.nuvio.app.core.ui.platformTouchScroll
 import com.nuvio.app.features.discordrpc.DiscordPresenceManager
 import com.nuvio.app.features.p2p.P2pStreamingEngine
@@ -305,7 +306,7 @@ fun main(args: Array<String>) {
                             LocalLaunchIcon provides appIconState.selected,
                             LocalAppIconPreview provides ::windowsIconPreview,
                         ) {
-                            MiddleClickAutoscroll { App() }
+                            ProvideWindowsMotion { MiddleClickAutoscroll { App() } }
                         }
                     }
                 }

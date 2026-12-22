@@ -955,7 +955,7 @@ internal fun Modifier.desktopPosterHoverScale(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     attachHoverable: Boolean = true,
 ): Modifier {
-    if (!enabled || !isDesktop) return this
+    if (!enabled || !isDesktop || !LocalWindowsMotion.current.enabled) return this
 
     val pointerOver by interactionSource.collectIsHoveredAsState()
     val hovered = pointerOver && !rememberIsControllerNavigationActive()

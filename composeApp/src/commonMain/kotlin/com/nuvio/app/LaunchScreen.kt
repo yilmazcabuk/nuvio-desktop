@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
@@ -49,6 +50,7 @@ internal fun LaunchScreen(
     backdropColor: Color? = null,
     profiles: @Composable () -> Unit,
 ) {
+    val motionEnabled = LocalWindowsMotion.current.enabled
     val contentTransition = updateTransition(showProfiles, label = "launch_screen")
     val currentOnLoadingShown by rememberUpdatedState(onLoadingShown)
     LaunchedEffect(contentTransition.currentState, contentTransition.isRunning) {
@@ -60,8 +62,8 @@ internal fun LaunchScreen(
     Box(modifier = modifier) {
         AnimatedVisibility(
             visible = backdropVisible,
-            enter = fadeIn(tween(NuvioTokens.Motion.cinematicMillis)),
-            exit = fadeOut(tween(NuvioTokens.Motion.slowMillis)),
+            enter = fadeIn(tween(if (motionEnabled) NuvioTokens.Motion.cinematicMillis else 0)),
+            exit = fadeOut(tween(if (motionEnabled) NuvioTokens.Motion.slowMillis else 0)),
             modifier = Modifier.fillMaxSize(),
         ) {
             ProfileBackgroundBackdrop(
@@ -73,8 +75,8 @@ internal fun LaunchScreen(
         contentTransition.AnimatedContent(
             modifier = Modifier.fillMaxSize(),
             transitionSpec = {
-                fadeIn(tween(NuvioTokens.Motion.slowMillis))
-                    .togetherWith(fadeOut(tween(NuvioTokens.Motion.fastMillis)))
+                fadeIn(tween(if (motionEnabled) NuvioTokens.Motion.slowMillis else 0))
+                    .togetherWith(fadeOut(tween(if (motionEnabled) NuvioTokens.Motion.fastMillis else 0)))
             },
         ) { profilesVisible ->
             if (profilesVisible) {
@@ -88,6 +90,7 @@ internal fun LaunchScreen(
 
 @Composable
 private fun LoadingContent(playIntro: Boolean, onIntroFinished: () -> Unit) {
+    val motionEnabled = LocalWindowsMotion.current.enabled
     val initialLaunch = remember { playIntro }
     val wordmarkHeight = 49.dp
     val indicatorSize = NuvioTokens.Space.s40
@@ -113,8 +116,8 @@ private fun LoadingContent(playIntro: Boolean, onIntroFinished: () -> Unit) {
             modifier = Modifier.offset(y = (wordmarkHeight + indicatorSize) / 2 + MaterialTheme.nuvio.spacing.sectionGap),
             enter = fadeIn(
                 tween(
-                    durationMillis = NuvioTokens.Motion.sheetEnterMillis,
-                    delayMillis = NuvioTokens.Motion.cinematicMillis,
+                    durationMillis = if (motionEnabled) NuvioTokens.Motion.sheetEnterMillis else 0,
+                    delayMillis = if (motionEnabled) NuvioTokens.Motion.cinematicMillis else 0,
                 ),
             ),
         ) {
