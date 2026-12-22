@@ -1866,13 +1866,13 @@ private:
                 setMpvOptionStringLocked("vf", appliedVideoFilter.c_str());
             }
             setMpvOptionStringLocked("target-colorspace-hint", "yes");
-            if (decoderPriority == 0) {
-                setMpvOptionStringLocked("vd-lavc-software-fallback", "no");
-            } else if (decoderPriority == 2) {
+            if (decoderPriority == 2) {
                 setMpvOptionStringLocked("hwdec", "no");
-                setMpvOptionStringLocked("vd-lavc-software-fallback", "yes");
-            } else {
-                setMpvOptionStringLocked("vd-lavc-software-fallback", "yes");
+            }
+            const char *softwareFallback = decoderPriority == 0 ? "no" : "yes";
+            if (mpvApi().setOptionString(mpv, "hwdec-software-fallback", softwareFallback) < 0) {
+                // Older, manually supplied libmpv runtimes use the previous option name.
+                setMpvOptionStringLocked("vd-lavc-software-fallback", softwareFallback);
             }
             setMpvOptionStringLocked("vd-lavc-threads", "4");
             setMpvOptionStringLocked("tone-mapping", "bt.2390");

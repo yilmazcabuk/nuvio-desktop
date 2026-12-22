@@ -892,6 +892,7 @@ val windowsPlayerBridgeCommand = if (missingWindowsPlayerBridgeInputs.isNotEmpty
 }
 val buildWindowsPlayerBridge = tasks.register<Exec>("buildWindowsPlayerBridge") {
     val bridge = windowsPlayerBridgeOutput
+    val hasBridgeInputs = missingWindowsPlayerBridgeInputs.isEmpty()
     enabled = isWindowsHost
     inputs.file(windowsPlayerBridgeSource)
     if (windowsWebView2IncludeDir.exists()) {
@@ -903,7 +904,8 @@ val buildWindowsPlayerBridge = tasks.register<Exec>("buildWindowsPlayerBridge") 
     outputs.file(bridge)
     outputs.file(windowsPlayerBridgeImportLib)
     outputs.file(windowsPlayerBridgePdb)
-    onlyIf { !bridge.get().asFile.exists() }
+    // Let Gradle track source changes. Keep a prebuilt bridge usable without the WebView2 SDK.
+    onlyIf { hasBridgeInputs || !bridge.get().asFile.exists() }
     commandLine(windowsPlayerBridgeCommand)
 }
 
@@ -1136,6 +1138,11 @@ abstract class DownloadAudioSyncRuntimeTask : DefaultTask() {
     @TaskAction
     fun download() {
         val aar = outputFile.get().asFile
+        // A running Windows client can hold the runtime JAR open during another build.
+        // Reuse it only if its bytes still match the pinned release.
+        fun matchesRelease(file: File): Boolean = MessageDigest.getInstance("SHA-256")
+            .digest(file.readBytes()).joinToString("") { "%02x".format(it) } == sha256.get()
+        if (aar.isFile && matchesRelease(aar)) return
         aar.parentFile.mkdirs()
         val partial = File(aar.path + ".part")
         val url = URI("https://github.com/k2-fsa/sherpa-onnx/releases/download/v${version.get()}/${fileName.get()}")
@@ -1144,9 +1151,7 @@ abstract class DownloadAudioSyncRuntimeTask : DefaultTask() {
                 connectTimeout = 30_000
                 readTimeout = 60_000
             }.getInputStream().use { input -> partial.outputStream().use { input.copyTo(it) } }
-            val digest = MessageDigest.getInstance("SHA-256")
-                .digest(partial.readBytes()).joinToString("") { "%02x".format(it) }
-            check(digest == sha256.get()) { "Checksum mismatch for $url" }
+            check(matchesRelease(partial)) { "Checksum mismatch for $url" }
             Files.move(partial.toPath(), aar.toPath(), StandardCopyOption.REPLACE_EXISTING)
         } finally {
             partial.delete()
