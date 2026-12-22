@@ -25,9 +25,11 @@ import com.nuvio.app.core.poster.withCustomPosterUrl
 import com.nuvio.app.core.ui.NuvioDropdownChip
 import com.nuvio.app.core.ui.NuvioDropdownOption
 import com.nuvio.app.core.ui.nuvioDesktopDragScroll
+import com.nuvio.app.core.ui.windowsItemMotion
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.PosterGridRow
 import com.nuvio.app.features.home.components.PosterGridSkeletonRow
+import com.nuvio.app.isWindows
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.library_filter_all_types
 import nuvio.composeapp.generated.resources.library_filter_genre
@@ -186,6 +188,7 @@ internal fun LibrarySavedControls(
 
 internal fun LazyListScope.libraryVerticalContent(
     projection: LibraryVerticalProjection,
+    filterReveal: Modifier,
     columns: Int,
     watchedKeys: Set<String>,
     fullyWatchedSeriesKeys: Set<String>,
@@ -212,6 +215,7 @@ internal fun LazyListScope.libraryVerticalContent(
                 items = resolvedItems,
                 columns = columns,
                 modifier = libraryContentTransitionModifier()
+                    .then(filterReveal)
                     .padding(horizontal = 16.dp),
                 watchedKeys = watchedKeys,
                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
@@ -241,8 +245,9 @@ internal fun LazyListScope.libraryVerticalSkeletonItems(columns: Int) {
     }
 }
 
+@Composable
 internal fun LazyItemScope.libraryContentTransitionModifier(): Modifier =
-    Modifier.animateItem(
+    if (isWindows) windowsItemMotion() else Modifier.animateItem(
         fadeInSpec = tween(durationMillis = 160),
         placementSpec = tween(durationMillis = 180),
         fadeOutSpec = tween(durationMillis = 90),

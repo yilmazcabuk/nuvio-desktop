@@ -22,7 +22,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,7 +41,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.Chip
+import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.rememberWindowsMotionEnabled
+import com.nuvio.app.core.ui.windowsGroupReveal
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.calendar_next_month
 import nuvio.composeapp.generated.resources.calendar_previous_month
@@ -114,7 +119,7 @@ internal fun MonthDays(
                 onDayClick = onDayClick,
             )
         } else {
-            BoxWithConstraints(modifier = Modifier.weight(1f)) {
+            BoxWithConstraints(modifier = Modifier.weight(1f).monthGridMotion(month)) {
                 val cellWidth = (maxWidth - GridGap * 6) / 7
                 val cellHeight = (maxHeight - GridGap * (weeks.size - 1)) / weeks.size
                 MonthGrid(
@@ -127,6 +132,21 @@ internal fun MonthDays(
             }
         }
     }
+}
+
+@Composable
+private fun Modifier.monthGridMotion(month: CalendarMonth): Modifier {
+    if (!rememberWindowsMotionEnabled()) return this
+    val previous = remember { mutableStateOf(month) }
+    val fromLeft = remember(month) { month < previous.value }
+    SideEffect { previous.value = month }
+    // Only move the incoming grid. Keep navigation and weekdays fixed during rapid month changes.
+    return windowsGroupReveal(
+        key = month,
+        animateInitial = false,
+        offsetX = if (fromLeft) (-12).dp else 12.dp,
+        durationMillis = NuvioTokens.Motion.normalMillis,
+    )
 }
 
 @Composable

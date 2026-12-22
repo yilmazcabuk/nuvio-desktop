@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.windowsItemMotion
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomeCatalogRowSection
@@ -55,11 +56,13 @@ internal fun LazyListScope.serverLibraryContent(
     onRetry: () -> Unit,
 ) {
     when {
-        shelves == null -> items(3) { HomeSkeletonRow(horizontalPadding = 16.dp) }
+        shelves == null -> items(3, key = { "server-shelf-skeleton:$it" }) {
+            HomeSkeletonRow(modifier = windowsItemMotion(), horizontalPadding = 16.dp)
+        }
 
-        shelves.isEmpty() -> item {
+        shelves.isEmpty() -> item(key = "server-shelves-empty") {
             HomeEmptyStateCard(
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = windowsItemMotion().padding(horizontal = 16.dp),
                 title = stringResource(Res.string.library_servers_empty_title),
                 message = stringResource(Res.string.library_servers_empty_message),
             )
@@ -70,6 +73,7 @@ internal fun LazyListScope.serverLibraryContent(
             if (section != null && section.items.isNotEmpty()) {
                 item(key = "server-shelf:${section.key}") {
                     HomeCatalogRowSection(
+                        modifier = windowsItemMotion(),
                         section = section,
                         watchedKeys = watchedKeys,
                         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
@@ -81,7 +85,7 @@ internal fun LazyListScope.serverLibraryContent(
             } else if (shelf.failure != null) {
                 item(key = "server-shelf-error:${shelf.ref.connection.id}:${shelf.ref.library.id}") {
                     HomeEmptyStateCard(
-                        modifier = Modifier.padding(horizontal = 16.dp),
+                        modifier = windowsItemMotion().padding(horizontal = 16.dp),
                         title = stringResource(Res.string.library_server_load_failed, shelf.ref.title),
                         message = stringResource(shelf.failure.message()),
                         actionLabel = stringResource(Res.string.action_retry),

@@ -1,6 +1,8 @@
 package com.nuvio.app.features.downloads
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,21 +24,28 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextOverflow
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.gradientMask
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioTypeScale
+import com.nuvio.app.core.ui.rememberWindowsMotionEnabled
 import com.nuvio.app.core.ui.themePalette
 import com.nuvio.app.features.p2p.P2pDownloadStreamStats
+import com.nuvio.app.isWindows
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_resume
 import nuvio.composeapp.generated.resources.action_retry
@@ -65,12 +74,18 @@ internal fun ActiveDownloadRow(
     inShowPage: Boolean,
     onToggle: () -> Unit,
     onOpenActions: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.nuvio
-    val progress by animateFloatAsState(targetValue = item.progressFraction, label = "downloadProgress")
+    val progress = if (isWindows && !rememberWindowsMotionEnabled()) {
+        item.progressFraction
+    } else {
+        animateFloatAsState(targetValue = item.progressFraction, label = "downloadProgress").value
+    }
     val torrentStats by DownloadTorrentStatsStore.stats.collectAsState()
     val queuedTorrents by DownloadTorrentStatsStore.queued.collectAsState()
     DownloadRow(
+        modifier = modifier,
         artwork = {
             DownloadThumbnail(imageUrl = item.landscapeArtwork())
         },
@@ -109,8 +124,10 @@ internal fun DownloadedMovieRow(
     watchStatus: DownloadWatchStatus,
     onPlay: () -> Unit,
     onOpenActions: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     DownloadRow(
+        modifier = modifier,
         artwork = {
             DownloadPoster(item = item)
         },
@@ -137,13 +154,16 @@ internal fun DownloadedShowRow(
     sizeBytes: Long,
     downloadingCount: Int,
     onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.nuvio
     DownloadRow(
+        modifier = modifier,
         artwork = {
             DownloadPoster(item = cover)
         },
         title = cover.title,
+        subtitleColor = episodeCountColor(episodeCount),
         subtitle = listOf(
             stringResource(Res.string.media_series),
             pluralStringResource(Res.plurals.downloads_episodes, episodeCount, episodeCount),
@@ -168,13 +188,30 @@ internal fun DownloadedShowRow(
 }
 
 @Composable
+private fun episodeCountColor(count: Int): Color {
+    val colors = MaterialTheme.nuvio.colors
+    if (!rememberWindowsMotionEnabled()) return colors.textSecondary
+    var previousCount by remember { mutableIntStateOf(count) }
+    val highlight = remember { Animatable(0f) }
+    LaunchedEffect(count) {
+        if (count == previousCount) return@LaunchedEffect
+        previousCount = count
+        highlight.snapTo(1f)
+        highlight.animateTo(0f, tween(NuvioTokens.Motion.slowMillis))
+    }
+    return lerp(colors.textSecondary, colors.accent, highlight.value)
+}
+
+@Composable
 internal fun DownloadedEpisodeRow(
     item: DownloadItem,
     watchStatus: DownloadWatchStatus,
     onPlay: () -> Unit,
     onOpenActions: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     DownloadRow(
+        modifier = modifier,
         artwork = {
             DownloadThumbnail(
                 imageUrl = item.landscapeArtwork(),
@@ -201,12 +238,14 @@ private fun DownloadRow(
     subtitle: String?,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    subtitleColor: Color = MaterialTheme.nuvio.colors.textSecondary,
     footer: @Composable ColumnScope.() -> Unit = {},
     trailing: @Composable () -> Unit = {},
 ) {
     val tokens = MaterialTheme.nuvio
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
@@ -228,7 +267,7 @@ private fun DownloadRow(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.nuvioTypeScale.bodySm,
-                    color = tokens.colors.textSecondary,
+                    color = subtitleColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

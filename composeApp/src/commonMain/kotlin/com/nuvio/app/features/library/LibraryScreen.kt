@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvioDesktopDragScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -78,9 +79,14 @@ import com.nuvio.app.core.ui.posterGridColumnCountForViewport
 import com.nuvio.app.features.home.components.posterGridColumnCountForWidth
 import com.nuvio.app.isDesktop
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
+import com.nuvio.app.core.ui.rememberWindowsMotionEnabled
 import com.nuvio.app.core.ui.shimmer
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
+import com.nuvio.app.core.ui.windowsGroupReveal
+import com.nuvio.app.core.ui.windowsItemMotion
+import com.nuvio.app.core.ui.windowsMotionColor
+import com.nuvio.app.core.ui.windowsRefreshRotation
 import com.nuvio.app.features.cloud.CloudLibraryFile
 import com.nuvio.app.features.cloud.CloudLibraryItem
 import com.nuvio.app.features.cloud.CloudLibraryItemType
@@ -100,6 +106,7 @@ import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.core.poster.CustomPosterScreen
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.core.poster.withCustomPosterUrl
+import com.nuvio.app.isWindows
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -179,6 +186,7 @@ fun LibraryScreen(
     }
     val coroutineScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val reduceMotion = isWindows && !rememberWindowsMotionEnabled()
 
     ScreenActivityEffect(listState) { screenActive ->
         if (!screenActive) listState.stopScroll()
@@ -283,10 +291,10 @@ fun LibraryScreen(
         }
     }
 
-    ScreenActivityEffect(scrollToTopRequests) { screenActive ->
+    ScreenActivityEffect(scrollToTopRequests, reduceMotion) { screenActive ->
         if (!screenActive) return@ScreenActivityEffect
         scrollToTopRequests.collect {
-            listState.animateScrollToItem(0)
+            if (reduceMotion) listState.scrollToItem(0) else listState.animateScrollToItem(0)
         }
     }
 
@@ -328,6 +336,14 @@ fun LibraryScreen(
                 posterGridColumnCountForWidth(maxWidth)
             }
         }
+
+        // Reveal the result group once, even when a filter leaves the first poster (the row key)
+        // in place. Keep the header and controls stationary and ignore scroll and resize events.
+        val filterReveal = Modifier.windowsGroupReveal(
+            key = listOf(displaySettings, libraryGenre, libraryYear, libraryWatchedFilter),
+            enabled = sourceMode == LibraryViewMode.Saved && displaySettings.layoutMode == LibraryLayoutMode.VERTICAL,
+            animateInitial = false,
+        )
 
         NuvioScreen(
             modifier = Modifier.fillMaxSize(),
@@ -380,7 +396,13 @@ fun LibraryScreen(
                                     ) {
                                         Crossfade(
                                             targetState = targetLayout,
-                                            animationSpec = tween(durationMillis = 140),
+                                            animationSpec = tween(
+                                                durationMillis = when {
+                                                    reduceMotion -> 0
+                                                    isWindows -> NuvioTokens.Motion.fastMillis
+                                                    else -> 140
+                                                },
+                                            ),
                                             label = "libraryLayoutAction",
                                         ) { animatedTargetLayout ->
                                             Icon(
@@ -474,8 +496,9 @@ fun LibraryScreen(
                         if (displaySettings.layoutMode == LibraryLayoutMode.VERTICAL) {
                             libraryVerticalSkeletonItems(gridColumns)
                         } else {
-                            items(3) {
+                            items(3, key = { "library-saved-skeleton:$it" }) {
                                 HomeSkeletonRow(
+                                    modifier = windowsItemMotion(),
                                     horizontalPadding = 16.dp,
                                 )
                             }
@@ -483,16 +506,16 @@ fun LibraryScreen(
                     }
 
                     !uiState.errorMessage.isNullOrBlank() && uiState.sections.isEmpty() -> {
-                        item {
+                        item(key = "library-saved-error") {
                             if (networkStatusUiState.isOfflineLike) {
                                 NuvioNetworkOfflineCard(
                                     condition = networkStatusUiState.condition,
-                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    modifier = windowsItemMotion().padding(horizontal = 16.dp),
                                     onRetry = retryLibraryLoad,
                                 )
                             } else {
                                 HomeEmptyStateCard(
-                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    modifier = windowsItemMotion().padding(horizontal = 16.dp),
                                     title = when (uiState.sourceMode) {
                                         LibrarySourceMode.LOCAL -> stringResource(Res.string.library_load_failed)
                                         LibrarySourceMode.TRAKT -> stringResource(Res.string.library_trakt_load_failed)
@@ -508,9 +531,9 @@ fun LibraryScreen(
                     }
 
                     uiState.sections.isEmpty() -> {
-                        item {
+                        item(key = "library-saved-empty") {
                             HomeEmptyStateCard(
-                                modifier = Modifier.padding(horizontal = 16.dp),
+                                modifier = windowsItemMotion().padding(horizontal = 16.dp),
                                 title = when (uiState.sourceMode) {
                                     LibrarySourceMode.LOCAL -> stringResource(Res.string.library_empty_title)
                                     LibrarySourceMode.TRAKT -> stringResource(Res.string.library_trakt_empty_title)
@@ -528,9 +551,10 @@ fun LibraryScreen(
                     }
 
                     else -> {
+                        // Keep the Windows dropdown and its focus owner alive across sort changes.
+                        val sortSuffix = if (isWindows) "" else ":$effectiveSortOption"
                         item(
-                            key = "library-saved-controls:${uiState.sourceMode}:" +
-                                "${displaySettings.layoutMode}:$effectiveSortOption",
+                            key = "library-saved-controls:${uiState.sourceMode}:${displaySettings.layoutMode}$sortSuffix",
                         ) {
                             LibrarySavedControls(
                                 layoutMode = displaySettings.layoutMode,
@@ -562,6 +586,7 @@ fun LibraryScreen(
                             )
                             LibraryLayoutMode.VERTICAL -> libraryVerticalContent(
                                 projection = verticalProjection,
+                                filterReveal = filterReveal,
                                 columns = gridColumns,
                                 watchedKeys = watchedUiState.watchedKeys,
                                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
@@ -598,9 +623,9 @@ private fun LazyListScope.cloudLibraryContent(
         }
 
         !uiState.isEnabled -> {
-            item {
+            item(key = "cloud-library-disabled") {
                 HomeEmptyStateCard(
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = windowsItemMotion().padding(horizontal = 16.dp),
                     title = stringResource(Res.string.cloud_library_disabled_title),
                     message = stringResource(Res.string.cloud_library_disabled_message),
                     actionLabel = stringResource(Res.string.cloud_library_disabled_action),
@@ -610,9 +635,9 @@ private fun LazyListScope.cloudLibraryContent(
         }
 
         !uiState.hasConnectedProvider -> {
-            item {
+            item(key = "cloud-library-connect") {
                 HomeEmptyStateCard(
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = windowsItemMotion().padding(horizontal = 16.dp),
                     title = stringResource(Res.string.cloud_library_connect_title),
                     message = stringResource(Res.string.cloud_library_connect_message),
                     actionLabel = stringResource(Res.string.cloud_library_connect_action),
@@ -646,15 +671,16 @@ private fun LazyListScope.cloudLibraryContent(
             val selectedItem = filteredItems.firstOrNull { it.stableKey == selectedCloudItemKey }
 
             if (selectedItem != null) {
-                item {
+                item(key = "cloud-library-files:${selectedItem.stableKey}") {
                     CloudLibraryFilePicker(
+                        modifier = windowsItemMotion(),
                         item = selectedItem,
                         onBack = onBackToItems,
                         onFileSelected = { file -> onFileSelected(selectedItem, file) },
                     )
                 }
             } else {
-                item {
+                item(key = "cloud-library-toolbar") {
                     CloudLibraryToolbar(
                         uiState = uiState,
                         selectedProviderId = selectedProviderId,
@@ -663,7 +689,7 @@ private fun LazyListScope.cloudLibraryContent(
                         onProviderSelected = onProviderSelected,
                         onTypeSelected = onTypeSelected,
                         onRefresh = onRefresh,
-                        modifier = Modifier.padding(horizontal = 16.dp),
+                        modifier = windowsItemMotion().padding(horizontal = 16.dp),
                     )
                 }
 
@@ -671,7 +697,7 @@ private fun LazyListScope.cloudLibraryContent(
                     CloudLibrarySearchField(
                         query = searchQuery,
                         onQueryChange = onSearchQueryChange,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        modifier = windowsItemMotion().padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
 
@@ -684,7 +710,7 @@ private fun LazyListScope.cloudLibraryContent(
                 failedProviderStates.forEach { providerState ->
                     item(key = "cloud-error-${providerState.providerId}") {
                         HomeEmptyStateCard(
-                            modifier = Modifier.padding(horizontal = 16.dp),
+                            modifier = windowsItemMotion().padding(horizontal = 16.dp),
                             title = stringResource(Res.string.cloud_library_load_failed, providerState.providerName),
                             message = providerState.errorMessage.orEmpty(),
                             actionLabel = stringResource(Res.string.action_retry),
@@ -696,9 +722,9 @@ private fun LazyListScope.cloudLibraryContent(
                 if (uiState.isRefreshing && filteredItems.isEmpty()) {
                     cloudLibrarySkeletonItems()
                 } else if (filteredItems.isEmpty() && failedProviderStates.isEmpty()) {
-                    item {
+                    item(key = "cloud-library-empty") {
                         HomeEmptyStateCard(
-                            modifier = Modifier.padding(horizontal = 16.dp),
+                            modifier = windowsItemMotion().padding(horizontal = 16.dp),
                             title = stringResource(
                                 if (hasActiveFilter) {
                                     Res.string.cloud_library_no_matches_title
@@ -723,6 +749,7 @@ private fun LazyListScope.cloudLibraryContent(
                         key = { item -> item.stableKey },
                     ) { item ->
                         CloudLibraryRow(
+                            modifier = windowsItemMotion(),
                             item = item,
                             onClick = { onItemSelected(item) },
                         )
@@ -768,11 +795,11 @@ private fun CloudLibrarySearchField(
 private fun LazyListScope.cloudLibrarySkeletonItems() {
     item(key = "cloud-library-skeleton-toolbar") {
         CloudLibrarySkeletonToolbar(
-            modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = windowsItemMotion().padding(horizontal = 16.dp),
         )
     }
-    items(3) {
-        CloudLibrarySkeletonRow()
+    items(3, key = { "cloud-library-skeleton:$it" }) {
+        CloudLibrarySkeletonRow(modifier = windowsItemMotion())
     }
 }
 
@@ -893,6 +920,7 @@ private fun CloudLibraryToolbar(
                 Icon(
                     imageVector = Icons.Rounded.Refresh,
                     contentDescription = stringResource(Res.string.cloud_library_refresh),
+                    modifier = Modifier.windowsRefreshRotation(uiState.isRefreshing),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -914,8 +942,12 @@ private fun LibraryChip(
             .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
-        color = if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerLow,
-        border = if (selected) BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.45f)) else null,
+        color = windowsMotionColor(if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerLow),
+        border = if (isWindows || selected) {
+            BorderStroke(1.dp, windowsMotionColor(colorScheme.primary.copy(alpha = if (selected) 0.45f else 0f)))
+        } else {
+            null
+        },
     ) {
         Text(
             text = label,
@@ -923,12 +955,14 @@ private fun LibraryChip(
                 .padding(horizontal = 14.dp, vertical = 8.dp)
                 .shimmer(loading),
             style = MaterialTheme.typography.labelMedium,
-            color = when {
-                error -> colorScheme.error
-                selected -> colorScheme.onPrimaryContainer
-                else -> colorScheme.onSurfaceVariant
-            },
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = windowsMotionColor(
+                when {
+                    error -> colorScheme.error
+                    selected -> colorScheme.onPrimaryContainer
+                    else -> colorScheme.onSurfaceVariant
+                },
+            ),
+            fontWeight = if (isWindows || selected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -1298,7 +1332,7 @@ private fun LazyListScope.librarySections(
                 ?.let { source -> onSectionViewAllClick?.let { { it(source, sortOption) } } },
             viewAllPillSize = NuvioViewAllPillSize.Compact,
             key = { entry -> entry.globalKey },
-            animatePlacement = true,
+            animatePlacement = !isWindows || rememberWindowsMotionEnabled(),
         ) { entry ->
             val item = entry.item
             val posterItem = remember(item, posterPattern) {

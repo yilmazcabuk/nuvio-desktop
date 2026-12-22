@@ -47,8 +47,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,7 +60,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.animation.core.animateDpAsState
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioPrimaryButton
@@ -68,6 +69,7 @@ import com.nuvio.app.core.ui.NuvioSectionLabel
 import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.core.ui.windowsGroupReveal
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.trakt.TraktPublicListSearchResult
 import nuvio.composeapp.generated.resources.*
@@ -126,6 +128,14 @@ fun CollectionEditorScreen(
     }
 
     val page = initialPage ?: state.activeEditorPage()
+    val previousPage = remember { mutableStateOf(page) }
+    val returning = remember(page) { page < previousPage.value }
+    SideEffect { previousPage.value = page }
+    val pageModifier = Modifier.fillMaxSize().windowsGroupReveal(
+        key = page,
+        animateInitial = false,
+        offsetX = if (returning) (-8).dp else 8.dp,
+    )
     val initialPickerCompletionGeneration = remember(initialPage) {
         state.sourcePickerCompletionGeneration
     }
@@ -165,6 +175,7 @@ fun CollectionEditorScreen(
         }
 
         FolderEditorPage(
+            modifier = pageModifier,
             state = state,
             onBack = {
                 closePage(CollectionEditorPage.FolderEditor) {
@@ -203,6 +214,7 @@ fun CollectionEditorScreen(
 
     if (page == CollectionEditorPage.CatalogPicker) {
         CatalogPickerScreen(
+            modifier = pageModifier,
             availableCatalogs = state.availableCatalogs,
             selectedSources = state.editingFolder?.resolvedCatalogSources.orEmpty(),
             onToggle = { CollectionEditorRepository.toggleCatalogSource(it) },
@@ -217,6 +229,7 @@ fun CollectionEditorScreen(
 
     if (page == CollectionEditorPage.TmdbSourcePicker) {
         TmdbSourcePickerScreen(
+            modifier = pageModifier,
             state = state,
             onBack = {
                 closePage(CollectionEditorPage.TmdbSourcePicker) {
@@ -229,6 +242,7 @@ fun CollectionEditorScreen(
 
     if (page == CollectionEditorPage.TraktSourcePicker) {
         TraktSourcePickerScreen(
+            modifier = pageModifier,
             state = state,
             onBack = {
                 closePage(CollectionEditorPage.TraktSourcePicker) {
@@ -239,7 +253,7 @@ fun CollectionEditorScreen(
         return
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = pageModifier) {
         NuvioScreen(
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -511,13 +525,7 @@ private fun FolderReorderableList(
     ) {
         itemsIndexed(folders, key = { _, folder -> folder.id }) { _, folder ->
             ReorderableItem(reorderableLazyListState, key = folder.id) { isDragging ->
-                val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp)
-
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = MaterialTheme.shapes.extraLarge,
-                    shadowElevation = elevation,
-                ) {
+                CollectionDragSurface(isDragging) {
                     FolderListItem(
                         folder = folder,
                         onEdit = { onEdit(folder.id) },
@@ -627,6 +635,7 @@ private fun FolderListItem(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FolderEditorPage(
+    modifier: Modifier,
     state: CollectionEditorUiState,
     onBack: () -> Unit,
     onNavigateToPage: ((page: CollectionEditorPage, title: String) -> Unit)?,
@@ -643,7 +652,7 @@ private fun FolderEditorPage(
         onBack()
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = modifier) {
         NuvioScreen(modifier = Modifier.fillMaxSize()) {
             stickyHeader {
                 NuvioScreenHeader(
@@ -939,6 +948,7 @@ private fun FolderEditorPage(
 
 @Composable
 private fun CatalogPickerScreen(
+    modifier: Modifier,
     availableCatalogs: List<AvailableCatalog>,
     selectedSources: List<CollectionCatalogSource>,
     onToggle: (AvailableCatalog) -> Unit,
@@ -948,7 +958,7 @@ private fun CatalogPickerScreen(
         onBack()
     }
 
-    NuvioScreen(modifier = Modifier.fillMaxSize()) {
+    NuvioScreen(modifier = modifier) {
         stickyHeader {
             NuvioScreenHeader(
                 title = stringResource(Res.string.collections_editor_select_catalogs),
@@ -1023,6 +1033,7 @@ private fun CatalogPickerScreen(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TmdbSourcePickerScreen(
+    modifier: Modifier,
     state: CollectionEditorUiState,
     onBack: () -> Unit,
 ) {
@@ -1053,7 +1064,7 @@ private fun TmdbSourcePickerScreen(
         onBack()
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = modifier) {
         NuvioScreen(modifier = Modifier.fillMaxSize()) {
             stickyHeader {
                 NuvioScreenHeader(
@@ -1635,6 +1646,7 @@ private fun TmdbSourcePickerScreen(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TraktSourcePickerScreen(
+    modifier: Modifier,
     state: CollectionEditorUiState,
     onBack: () -> Unit,
 ) {
@@ -1647,7 +1659,7 @@ private fun TraktSourcePickerScreen(
         onBack()
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = modifier) {
         NuvioScreen(modifier = Modifier.fillMaxSize()) {
             stickyHeader {
                 NuvioScreenHeader(

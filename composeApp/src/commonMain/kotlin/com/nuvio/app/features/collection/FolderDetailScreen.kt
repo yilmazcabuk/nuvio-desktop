@@ -70,6 +70,7 @@ import com.nuvio.app.core.ui.desktopPageHorizontalPaddingForWidth
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.posterGridColumnCountForViewport
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
+import com.nuvio.app.core.ui.windowsGroupReveal
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
@@ -419,7 +420,12 @@ private fun TabbedGridContent(
         val selectedTab = uiState.tabs.getOrNull(uiState.selectedTabIndex)
         if (selectedTab == null) return
 
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize().windowsGroupReveal(
+                key = uiState.selectedTabIndex,
+                enabled = !selectedTab.isLoading || selectedTab.items.isNotEmpty(),
+            ),
+        ) {
             val posterCardStyle = rememberPosterCardStyleUiState()
             val columns = remember(maxWidth, maxHeight, posterCardStyle.widthDp, isDesktop) {
                 if (isDesktop) {
@@ -533,7 +539,7 @@ private fun RowsContent(
         return
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize().windowsGroupReveal(key = uiState.folder?.id)) {
         val sectionPadding = if (isDesktop) homeSectionHorizontalPaddingForWidth(maxWidth.value) else null
         val posterCardStyle = rememberPosterCardStyleUiState()
         val catalogPreviewLimit = if (isDesktop) {

@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -58,7 +59,9 @@ import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioSectionLabel
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioSurfaceCard
+import com.nuvio.app.core.ui.rememberWindowsMotionEnabled
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
+import com.nuvio.app.isWindows
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableCollectionItemScope
@@ -251,13 +254,7 @@ private fun CollectionReorderableList(
         itemsIndexed(keyedCollections, key = { _, collection -> collection.lazyKey }) { _, keyedCollection ->
             val collection = keyedCollection.value
             ReorderableItem(reorderableLazyListState, key = keyedCollection.lazyKey) { isDragging ->
-                val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp)
-
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = MaterialTheme.shapes.extraLarge,
-                    shadowElevation = elevation,
-                ) {
+                CollectionDragSurface(isDragging) {
                     CollectionListItem(
                         collection = collection,
                         onEdit = { onEdit(collection.id) },
@@ -268,6 +265,29 @@ private fun CollectionReorderableList(
             }
         }
     }
+}
+
+@Composable
+internal fun CollectionDragSurface(isDragging: Boolean, content: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val dragElevation = 4.dp
+    val target = if (isDragging) dragElevation else 0.dp
+    val elevation = if (isWindows && !rememberWindowsMotionEnabled()) {
+        target
+    } else {
+        animateDpAsState(target, label = "collectionLift").value
+    }
+    // Let the reorderable list own placement. The accent settles with the shadow on drop.
+    Surface(
+        color = if (isWindows) {
+            lerp(colors.surface, colors.primary, 0.08f * (elevation / dragElevation))
+        } else {
+            colors.surface
+        },
+        shape = MaterialTheme.shapes.extraLarge,
+        shadowElevation = elevation,
+        content = content,
+    )
 }
 
 @Composable

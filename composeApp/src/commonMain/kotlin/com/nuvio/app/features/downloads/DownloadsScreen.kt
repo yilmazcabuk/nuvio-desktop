@@ -39,6 +39,8 @@ import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioTypeScale
+import com.nuvio.app.core.ui.windowsGroupReveal
+import com.nuvio.app.core.ui.windowsItemMotion
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import nuvio.composeapp.generated.resources.Res
@@ -226,6 +228,7 @@ private fun LazyListScope.downloadsRootContent(
             val hasDownloading = activeItems.any { it.status == DownloadStatus.Downloading }
             val hasPaused = activeItems.any { it.status == DownloadStatus.Paused }
             SectionHeader(
+                modifier = windowsItemMotion(),
                 title = stringResource(Res.string.downloads_section_active),
                 actionText = when {
                     activeItems.size < 2 -> null
@@ -244,6 +247,7 @@ private fun LazyListScope.downloadsRootContent(
         }
         items(items = activeItems, key = { it.id }) { item ->
             ActiveDownloadRow(
+                modifier = windowsItemMotion(),
                 item = item,
                 speedBytesPerSecond = speeds[item.id],
                 inShowPage = false,
@@ -255,17 +259,24 @@ private fun LazyListScope.downloadsRootContent(
 
     if (entries.isNotEmpty()) {
         item(key = "downloaded_header") {
-            SectionHeader(title = stringResource(Res.string.downloads_section_downloaded))
+            SectionHeader(
+                title = stringResource(Res.string.downloads_section_downloaded),
+                modifier = windowsItemMotion(),
+            )
         }
         items(items = entries, key = { it.key }) { entry ->
+            // Movies keep their transfer ID across sections. Episodes join a keyed show,
+            // where a count highlight signals completion.
             when (entry) {
                 is DownloadedEntry.Movie -> DownloadedMovieRow(
+                    modifier = windowsItemMotion(),
                     item = entry.item,
                     watchStatus = watchStatusOf(entry.item),
                     onPlay = { onPlay(entry.item) },
                     onOpenActions = { onOpenActions(entry.item) },
                 )
                 is DownloadedEntry.Show -> DownloadedShowRow(
+                    modifier = windowsItemMotion(),
                     cover = entry.episodes.first(),
                     episodeCount = entry.episodes.size,
                     sizeBytes = entry.episodes.sumOf { it.sizeOnDiskBytes },
@@ -321,8 +332,10 @@ private fun LazyListScope.downloadsShowContent(
                 )
             }
             items(items = seasonEpisodes, key = { it.id }) { item ->
+                val rowMotion = Modifier.windowsGroupReveal(key = item.status, animateInitial = false)
                 if (item.status == DownloadStatus.Completed) {
                     DownloadedEpisodeRow(
+                        modifier = rowMotion,
                         item = item,
                         watchStatus = watchStatusOf(item),
                         onPlay = { onPlay(item) },
@@ -330,6 +343,7 @@ private fun LazyListScope.downloadsShowContent(
                     )
                 } else {
                     ActiveDownloadRow(
+                        modifier = rowMotion,
                         item = item,
                         speedBytesPerSecond = speeds[item.id],
                         inShowPage = true,
@@ -353,12 +367,13 @@ private fun SummaryText(parts: List<String>) {
 @Composable
 private fun SectionHeader(
     title: String,
+    modifier: Modifier = Modifier,
     detail: String? = null,
     actionText: String? = null,
     onAction: () -> Unit = {},
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(top = NuvioTokens.Space.s8),
         horizontalArrangement = Arrangement.SpaceBetween,

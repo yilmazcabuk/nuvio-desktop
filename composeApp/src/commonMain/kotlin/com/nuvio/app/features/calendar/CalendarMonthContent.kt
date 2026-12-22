@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.time.isoDateFromEpochDay
 import com.nuvio.app.core.ui.Chip
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.windowsGroupReveal
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.calendar_day_empty
 import nuvio.composeapp.generated.resources.calendar_episode_count
@@ -85,7 +86,7 @@ internal fun DayList(
     }
     LazyColumn(
         state = listState,
-        modifier = modifier,
+        modifier = modifier.windowsGroupReveal(key = selectedDay, animateInitial = false),
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.nuvio.spacing.listGap),
     ) {

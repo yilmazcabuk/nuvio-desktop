@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.accentBrush
+import com.nuvio.app.core.ui.allowRepeatingMotion
 import com.nuvio.app.core.ui.gradientMask
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.themePalette
@@ -43,7 +44,10 @@ internal fun LibraryDownloadsButton(onClick: () -> Unit) {
 
     IconButton(onClick = onClick) {
         when {
-            downloads.items.any { it.status == DownloadStatus.Downloading } -> FlowingDownloadIcon()
+            downloads.items.any { it.status == DownloadStatus.Downloading } -> {
+                if (allowRepeatingMotion()) FlowingDownloadIcon()
+                else DownloadIcon(tint = MaterialTheme.colorScheme.primary)
+            }
             hasUnseenCompleted -> DownloadIcon(
                 modifier = Modifier.gradientMask(MaterialTheme.themePalette.accentBrush()),
                 tint = Color.White,
