@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +53,8 @@ import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.nuvioTypeScale
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.centeredVerticalBarPadding
+import com.nuvio.app.core.ui.rememberWindowsMotionEnabled
+import com.nuvio.app.isWindows
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_player_close
 import org.jetbrains.compose.resources.stringResource
@@ -72,16 +75,21 @@ internal fun OpeningOverlay(
         animationSpec = tween(durationMillis = 700, delayMillis = 400, easing = LinearEasing),
         label = "openingOverlayContentAlpha",
     )
-    val pulse = rememberInfiniteTransition(label = "openingOverlayContentPulse")
-    val contentScale by pulse.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.04f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "openingOverlayContentScale",
-    )
+    val allowMotion = !isWindows || rememberWindowsMotionEnabled()
+    val contentScale by if (allowMotion) {
+        val pulse = rememberInfiniteTransition(label = "openingOverlayContentPulse")
+        pulse.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.04f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2000, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "openingOverlayContentScale",
+        )
+    } else {
+        rememberUpdatedState(1f)
+    }
     var logoLoadError by remember(logo) { mutableStateOf(false) }
     val logoUrl = logo?.takeIf { it.isNotBlank() }
 
@@ -135,7 +143,11 @@ internal fun OpeningOverlay(
         val animatedProgress by animateFloatAsState(
             targetValue = targetProgress ?: 0f,
             animationSpec = tween(
-                durationMillis = if ((targetProgress ?: 0f) >= 0.999f) 160 else 400,
+                durationMillis = when {
+                    !allowMotion -> 0
+                    (targetProgress ?: 0f) >= 0.999f -> 160
+                    else -> 400
+                },
                 easing = LinearEasing,
             ),
             label = "openingOverlayP2pProgress",
@@ -212,7 +224,7 @@ internal fun OpeningOverlay(
                     Spacer(modifier = Modifier.height(16.dp))
                     Crossfade(
                         targetState = message?.takeIf { it.isNotBlank() },
-                        animationSpec = tween(260),
+                        animationSpec = tween(if (allowMotion) 260 else 0),
                         label = "openingLoadingMessage",
                         modifier = Modifier
                             .fillMaxWidth()

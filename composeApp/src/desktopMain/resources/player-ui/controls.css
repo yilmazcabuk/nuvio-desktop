@@ -1573,6 +1573,7 @@ button:disabled {
 }
 
 .opening-status {
+  position: relative;
   width: 100%;
   min-height: 40px;
   margin-top: 16px;
@@ -1586,6 +1587,7 @@ button:disabled {
 }
 
 .opening-status span {
+  grid-area: 1 / 1;
   max-width: min(84vw, 620px);
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -1649,6 +1651,73 @@ button:disabled {
   bottom: var(--slider-bottom);
   display: flex;
   flex-direction: column;
+}
+
+#previousOpeningMessage {
+  position: absolute;
+  inset-inline: 0;
+  margin-inline: auto;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.seek-track {
+  position: relative;
+}
+
+.seek-preview {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms ease, visibility 120ms;
+}
+
+.seek-preview.visible {
+  visibility: visible;
+  opacity: 1;
+}
+
+.seek-preview::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: var(--seek-point);
+  transform: translate(-50%, -50%);
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--theme-control-foreground);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, .5);
+}
+
+.seek-bubble {
+  position: absolute;
+  bottom: calc(100% + 11px);
+  --half: min(50%, 92px);
+  left: clamp(var(--half), var(--seek-point), 100% - var(--half));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(100%, 184px);
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: rgba(18, 18, 20, .96);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+#seekChapter:not([hidden]) {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: rgba(255, 255, 255, .8);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
 }
 
 .scrub {
@@ -3772,46 +3841,18 @@ button.action:focus-visible {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .top-gradient,
-  .bottom-gradient,
-  .metadata,
-  .header-actions,
-  .center-controls,
-  .center-status,
-  .pause-metadata-overlay,
-  .skip-prompt,
-  .next-episode-card,
-  .skip-progress-fill,
-  .progress,
-  .opening-overlay,
-  .opening-progress-bar,
-  .opening-artwork,
-  .opening-logo,
-  .pause-logo,
-  .player-toast,
-  .next-episode-thumb img,
-  .episode-thumb img,
-  .image-loading::before,
-  .modal-layer,
-  .track-panel,
-  .header-button,
-  .opening-button,
-  .side-control,
-  .play-control,
-  .action,
-  .panel-button,
-  .filter-chip,
-  .capture-button,
-  .subtitle-tab,
-  .round-step,
-  .swatch,
-  .sync-cue,
-  .track-row,
-  .segment-button {
-    transition-duration: 1ms;
-    animation-duration: 1ms;
-  }
+/* This also covers injected party controls, pseudo-elements, and infinite loops.
+   Shortening a repeating animation would make it faster instead of stopping it. */
+html.nuvio-reduced-motion *,
+html.nuvio-reduced-motion *::before,
+html.nuvio-reduced-motion *::after {
+  transition: none !important;
+  animation: none !important;
+  scroll-behavior: auto !important;
+}
+
+html.nuvio-reduced-motion .skip-prompt .skip-progress-track {
+  display: none;
 }
 
 svg {

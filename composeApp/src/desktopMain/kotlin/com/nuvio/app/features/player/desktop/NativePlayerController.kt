@@ -127,6 +127,7 @@ internal class NativePlayerController(
     private var releaseTimedOut: Boolean = false
     private var terminalReleaseFailure: String? = null
     private var controlsState = PlayerControlsState()
+    private var reducedMotionOverride: Boolean? = null
     private var pictureInPictureActive = false
     @Volatile
     private var currentVolumeLevel = rememberedVolumeLevel.coerceDesktopPlayerVolumeLevel()
@@ -530,7 +531,8 @@ internal class NativePlayerController(
     }
 
     @Synchronized
-    fun updateControls(state: PlayerControlsState) {
+    fun updateControls(state: PlayerControlsState, reduceMotion: Boolean? = reducedMotionOverride) {
+        reducedMotionOverride = reduceMotion
         host.setControlsVisible(state.controlsVisible)
         val currentHandle = handle
         val current = currentHandle.takeIf { it != 0L } ?: run {
@@ -549,6 +551,7 @@ internal class NativePlayerController(
         val isFullscreen = isDesktopAppFullscreen(SwingUtilities.getWindowAncestor(host))
         val structureKey = NativeControlsStructureKey(
             state = stateWithVolume.nativeControlsStructureKey(),
+            reduceMotion = reduceMotion,
             isFullscreen = isFullscreen,
             isInPip = DesktopPlayerPictureInPicture.isEnabled,
         )
@@ -560,7 +563,7 @@ internal class NativePlayerController(
                 "speed=${stateWithVolume.playbackSpeedLabel} audioLabel=${stateWithVolume.audioLabel} " +
                 "subsLabel=${stateWithVolume.subtitlesLabel} fullscreen=$isFullscreen"
         }
-        NativePlayerBridge.updateControls(current, stateWithVolume.toControlsJson(isFullscreen, ::refreshControlsForImage))
+        NativePlayerBridge.updateControls(current, stateWithVolume.toControlsJson(isFullscreen, reduceMotion, ::refreshControlsForImage))
     }
 
     private fun refreshControlsForImage() {
@@ -1476,13 +1479,16 @@ private fun String.toPlayerControlsAction(): PlayerControlsAction? =
 
 private data class NativeControlsStructureKey(
     val state: PlayerControlsState,
+    val reduceMotion: Boolean?,
     val isFullscreen: Boolean,
     val isInPip: Boolean,
 )
 
-private fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageReady: () -> Unit): String =
+private fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, reduceMotion: Boolean?, onImageReady: () -> Unit): String =
     buildString {
         append('{')
+        // Null leaves the web overlay's live system preference in charge.
+        append("\"reduceMotion\":").append(reduceMotion).append(',')
         appendJsonField("title", title)
         append(',')
         appendJsonField("episodeText", episodeText)

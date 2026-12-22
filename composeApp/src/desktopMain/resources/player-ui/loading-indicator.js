@@ -35,7 +35,7 @@
       }
       context.setTransform(density, 0, 0, density, 0, 0);
       context.clearRect(0, 0, width, height);
-      const frame = ((timestamp - startedAt) % 2000) / 2000 * 60;
+      const frame = window.nuvioReducedMotion ? 30 : ((timestamp - startedAt) % 2000) / 2000 * 60;
       const start = 99 * easing((frame - 10) / 50);
       const end = 1 + 99 * easing(frame / 50);
       const scale = Math.min(width, height) * .75 / 350;
@@ -52,7 +52,7 @@
       context.beginPath();
       context.arc(width / 2, height / 2, 150 * scale, startAngle, startAngle + sweepAngle);
       context.stroke();
-      animation = window.requestAnimationFrame(draw);
+      animation = window.nuvioReducedMotion ? null : window.requestAnimationFrame(draw);
     };
 
     const updateAnimation = () => {
@@ -66,14 +66,17 @@
     };
 
     document.addEventListener("visibilitychange", updateAnimation);
+    window.addEventListener("nuvio-motion", updateAnimation);
 
     return {
       setActive(value) {
+        if (value === active) return;
         active = value;
         updateAnimation();
       },
       setColors(value) {
         colors = value;
+        if (window.nuvioReducedMotion) updateAnimation();
       },
     };
   };

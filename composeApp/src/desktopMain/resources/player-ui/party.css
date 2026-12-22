@@ -752,24 +752,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .party-pill,
-  .party-pill-text,
-  .party-button,
-  .party-icon-button,
-  .party-switch,
-  .party-switch::after,
-  .party-seat-dot,
-  .party-member-row,
-  .party-presence,
-  .party-pulsing-dot,
-  .party-confirm,
-  .party-confirm-card {
-    transition-duration: 1ms;
-    animation-duration: 1ms;
-  }
-}
-
 .party-unread {
   min-width: 18px;
   min-height: 18px;
@@ -1247,14 +1229,4 @@
   width: 22px;
   height: 22px;
   fill: currentColor;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .party-tab-indicator,
-  .party-unread,
-  .party-chat-row,
-  .party-chat-new {
-    animation-duration: 1ms;
-    transition-duration: 1ms;
-  }
 }

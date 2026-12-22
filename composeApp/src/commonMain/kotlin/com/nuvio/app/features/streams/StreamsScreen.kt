@@ -89,6 +89,8 @@ import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.backdropControlColor
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
+import com.nuvio.app.core.ui.windowsGroupReveal
+import com.nuvio.app.core.ui.windowsMotionColor
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.core.ui.featherArtwork
 import com.nuvio.app.core.ui.rememberArtworkBackdrop
@@ -790,10 +792,18 @@ internal fun StreamList(
 
     CompositionLocalProvider(LocalStreamSizeLabelFormat provides formatStreamSize) {
     Box(modifier = modifier.fillMaxWidth()) {
+        // Only the first batch replaces the loading surface. Later provider updates
+        // must leave the visible rows and the scrollbar alone.
+        val contentPhase = when {
+            sharedStream != null || hasAnyStreams -> STREAM_CONTENT_TYPE_STREAM
+            uiState.isAnyLoading -> STREAM_CONTENT_TYPE_LOADING
+            else -> STREAM_CONTENT_TYPE_EMPTY
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
+                .windowsGroupReveal(key = uiState.selectedFilter to contentPhase, animateInitial = false)
                 .nuvioDesktopDragScroll(listState, Orientation.Vertical),
             contentPadding = PaddingValues(
                 horizontal = 12.dp,
@@ -1221,6 +1231,7 @@ private fun DesktopStreamActionsMenu(
             modifier = Modifier
                 .platformTouchScroll()
                 .width(244.dp)
+                .windowsGroupReveal(key = Unit)
                 .shadow(elevation = 14.dp, shape = menuShape)
                 .clip(menuShape)
                 .background(MaterialTheme.colorScheme.surface)
@@ -1259,11 +1270,9 @@ private fun DesktopStreamActionRow(
             .height(38.dp)
             .clip(rowShape)
             .background(
-                if (isHovered) {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f)
-                } else {
-                    Color.Transparent
-                },
+                windowsMotionColor(
+                    if (isHovered) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f) else Color.Transparent,
+                ),
             )
             .hoverable(interactionSource)
             .clickable(

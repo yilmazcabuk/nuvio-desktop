@@ -11,6 +11,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,13 +51,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.nuvioFocusBorder
+import com.nuvio.app.core.ui.rememberWindowsMotionEnabled
 import com.nuvio.app.core.ui.secondaryClickAt
 import com.nuvio.app.core.ui.nuvioDesktopDragScroll
 import com.nuvio.app.core.ui.SkeletonBlock
-import com.nuvio.app.core.ui.nuvioFocusBorder
+import com.nuvio.app.core.ui.windowsMotionColor
 import com.nuvio.app.features.debrid.DebridProviders
 import com.nuvio.app.isDesktop
 import com.nuvio.app.features.usenet.isLabelBadge
+import com.nuvio.app.isWindows
 
 internal val LocalStreamHighlight = staticCompositionLocalOf<(StreamItem) -> String?> { { null } }
 
@@ -88,6 +93,15 @@ internal fun StreamCard(
     val hasBadges = badgeImages.isNotEmpty() || labelBadges.isNotEmpty() ||
         (showFileSizeBadges && stream.behaviorHints.videoSize != null)
     var cardPositionInRoot by remember { mutableStateOf(Offset.Zero) }
+    val hoverSource = if (isWindows && enabled) remember { MutableInteractionSource() } else null
+    val hovered = hoverSource?.collectIsHoveredAsState()?.value == true
+    val backgroundColor = windowsMotionColor(
+        if (isCurrent) {
+            MaterialTheme.colorScheme.primary.copy(alpha = if (hovered) 0.18f else 0.12f)
+        } else {
+            Color.White.copy(alpha = if (hovered) 0.09f else 0.05f)
+        },
+    )
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -99,13 +113,8 @@ internal fun StreamCard(
                 spotColor = Color.Black.copy(alpha = 0.04f),
             )
             .clip(cardShape)
-            .background(
-                if (isCurrent) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                } else {
-                    Color.White.copy(alpha = 0.05f)
-                },
-            )
+            .background(backgroundColor)
+            .then(if (hoverSource != null) Modifier.hoverable(hoverSource) else Modifier)
             .then(
                 if (isCurrent || outlined) {
                     Modifier.border(
@@ -117,7 +126,6 @@ internal fun StreamCard(
                     Modifier
                 },
             )
-            .nuvioFocusBorder(cardShape)
             .then(
                 if (isDesktop) {
                     Modifier.onGloballyPositioned { coordinates ->
@@ -290,6 +298,7 @@ private fun StreamNameWithInstantService(
         null
     }
     val showInstantLabel = instantLabel != null
+    val allowMotion = !isWindows || rememberWindowsMotionEnabled()
     val visibleState = remember(stream.streamLabel) {
         MutableTransitionState(showInstantLabel)
     }
@@ -307,14 +316,14 @@ private fun StreamNameWithInstantService(
         )
         AnimatedVisibility(
             visibleState = visibleState,
-            enter = fadeIn(animationSpec = tween(durationMillis = 260)) +
+            enter = fadeIn(animationSpec = tween(durationMillis = if (allowMotion) 260 else 0)) +
                 expandHorizontally(
-                    animationSpec = tween(durationMillis = 260),
+                    animationSpec = tween(durationMillis = if (allowMotion) 260 else 0),
                     expandFrom = Alignment.Start,
                 ),
-            exit = fadeOut(animationSpec = tween(durationMillis = 120)) +
+            exit = fadeOut(animationSpec = tween(durationMillis = if (allowMotion) 120 else 0)) +
                 shrinkHorizontally(
-                    animationSpec = tween(durationMillis = 120),
+                    animationSpec = tween(durationMillis = if (allowMotion) 120 else 0),
                     shrinkTowards = Alignment.Start,
                 ),
             label = "streamNameInstantService",

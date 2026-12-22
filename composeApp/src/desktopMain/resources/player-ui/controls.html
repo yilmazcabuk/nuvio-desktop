@@ -172,6 +172,7 @@
         <h1 class="opening-title" id="openingTitle" hidden></h1>
         <canvas class="opening-spinner" id="openingSpinner" aria-hidden="true"></canvas>
         <div class="opening-status" id="openingStatus" hidden>
+          <span id="previousOpeningMessage" aria-hidden="true"></span>
           <span id="openingMessage"></span>
         </div>
         <div class="opening-progress-track" id="openingProgressTrack" hidden>
@@ -271,8 +272,16 @@
           <div class="player-badges" id="playerBadges" hidden></div>
         </section>
         <div class="chapter-title" id="chapterTitle" hidden></div>
-        <input id="seek" class="scrub" type="range" min="0" max="1000" value="0" aria-label="Seek">
-        <div class="chapter-marks" id="chapterMarks" aria-hidden="true"></div>
+        <div class="seek-track">
+          <input id="seek" class="scrub" type="range" min="0" max="1000" value="0" aria-label="Seek">
+          <div class="chapter-marks" id="chapterMarks" aria-hidden="true"></div>
+          <div class="seek-preview" id="seekPreview" aria-hidden="true">
+            <div class="seek-bubble">
+              <span id="seekTime"></span>
+              <span id="seekChapter" hidden></span>
+            </div>
+          </div>
+        </div>
         <div class="time-row">
           <span class="time-pill" id="position">00:00</span>
           <span class="time-pill" id="duration">00:00</span>

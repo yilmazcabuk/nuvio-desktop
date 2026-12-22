@@ -505,14 +505,14 @@ const updatePartyChatNewButton = () => {
 const scrollPartyChatToBottom = smooth => {
   window.cancelAnimationFrame(partyChatScrollFrame);
   const target = () => partyChatScroll.scrollHeight - partyChatScroll.clientHeight;
-  if (!smooth || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (!smooth || window.nuvioReducedMotion) {
     partyChatScroll.scrollTop = target();
     return;
   }
   const from = partyChatScroll.scrollTop;
   const start = performance.now();
   const step = now => {
-    const progress = Math.min(1, (now - start) / partyChatScrollMs);
+    const progress = window.nuvioReducedMotion ? 1 : Math.min(1, (now - start) / partyChatScrollMs);
     const eased = 1 - Math.pow(1 - progress, 3);
     partyChatScroll.scrollTop = from + (target() - from) * eased;
     if (progress < 1) partyChatScrollFrame = window.requestAnimationFrame(step);
@@ -593,7 +593,7 @@ const syncPartyChatRows = messages => {
     seen.add(key);
     const expected = partyChatList.children[index] || null;
     if (expected !== row.el) partyChatList.insertBefore(row.el, expected);
-    if (created && !firstRender) {
+    if (created && !firstRender && !window.nuvioReducedMotion) {
       row.el.classList.add("entering");
       row.el.addEventListener("animationend", () => row.el.classList.remove("entering"), { once: true });
     }
@@ -604,7 +604,7 @@ const syncPartyChatRows = messages => {
     partyChatRows.delete(key);
   });
 
-  if (!firstRender && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (!firstRender && !window.nuvioReducedMotion) {
     partyChatRows.forEach((row, key) => {
       const top = tops.get(key);
       if (top === undefined) return;

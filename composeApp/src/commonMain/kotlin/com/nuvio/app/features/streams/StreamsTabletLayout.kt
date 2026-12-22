@@ -57,6 +57,7 @@ import com.nuvio.app.core.ui.nuvioDesktopDragScroll
 import com.kmpalette.extensions.painter.rememberPainterDominantColorState
 import androidx.compose.ui.platform.LocalLayoutDirection
 import com.nuvio.app.core.ui.platformPhysicalTopInset
+import com.nuvio.app.core.ui.rememberWindowsMotionEnabled
 import com.nuvio.app.core.ui.shimmer
 import com.nuvio.app.core.ui.LocalOnBackdrop
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
@@ -69,6 +70,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import com.nuvio.app.core.i18n.localizedEpisodeTitle
+import com.nuvio.app.isWindows
 
 @Composable
 internal fun TabletStreamsLayout(
@@ -140,7 +142,7 @@ internal fun TabletStreamsLayout(
         } else {
             colorScheme.background
         },
-        animationSpec = tween(durationMillis = 320),
+        animationSpec = tween(durationMillis = if (isWindows && !rememberWindowsMotionEnabled()) 0 else 320),
         label = "stream_dominant_backdrop_color",
     )
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {

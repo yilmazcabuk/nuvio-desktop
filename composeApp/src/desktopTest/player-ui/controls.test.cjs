@@ -156,3 +156,130 @@ test("the wheel leaves scrolling inside player menus alone", async t => {
   await page.dispatchEvent("#audioTrackList", "wheel", { deltaY: 100 });
   assert.deepEqual(await commands(page), []);
 });
+
+test("reduced motion preserves the skip and pause interaction windows", async t => {
+  const page = await player(t, { reducedMotion: "reduce" });
+  await page.evaluate(() => window.playerControls({
+    controlsVisible: false, skipPromptVisible: true, skipPromptLabel: "Skip intro",
+    skipPromptStartMs: 0, skipPromptEndMs: 60000,
+  }));
+  const skip = page.locator("#skipPrompt");
+  await page.clock.fastForward(9000);
+  assert.equal(await skip.getAttribute("aria-hidden"), "false");
+  assert.equal(await skip.evaluate(el => getComputedStyle(el).pointerEvents), "auto");
+  assert.equal(await page.locator(".skip-progress-track").isVisible(), false);
+  await page.clock.fastForward(1500);
+  assert.equal(await skip.getAttribute("aria-hidden"), "true");
+
+  await page.evaluate(() => {
+    window.playerControls({ skipPromptVisible: false, pauseOverlayEnabled: true, title: "Test" });
+    window.playerUpdate({ duration: 100, position: 30, paused: true });
+  });
+  const pause = page.locator("#pauseMetadataOverlay");
+  await page.clock.fastForward(4000);
+  assert.equal(await pause.getAttribute("aria-hidden"), "true");
+  await page.clock.fastForward(1500);
+  assert.equal(await pause.getAttribute("aria-hidden"), "false");
+});
+
+test("in-app reduced motion keeps parental guide text readable for five seconds", async t => {
+  const page = await player(t);
+  await page.evaluate(() => window.playerControls({
+    reduceMotion: true, showParentalGuide: true, parentalWarnings: [{ label: "Language", severity: "Mild" }],
+  }));
+  await page.clock.fastForward(4000);
+  assert.equal(await page.locator(".parental-guide-row.visible").count(), 1);
+  assert.equal((await commands(page)).includes("parentalGuideComplete"), false);
+  await page.clock.fastForward(1500);
+  assert.equal(await page.locator("#parentalGuide").getAttribute("aria-hidden"), "true");
+  assert.equal((await commands(page)).includes("parentalGuideComplete"), true);
+});
+
+test("overlay motion follows the live system setting and the app override", async t => {
+  const page = await player(t, { reducedMotion: "no-preference" });
+  const motion = () => page.evaluate(() => [
+    getComputedStyle(document.querySelector("#openingTitle")).animationName,
+    getComputedStyle(document.querySelector("#openingLogoBase")).animationName,
+    getComputedStyle(document.querySelector("#partyTabIndicator")).transitionDuration,
+  ]);
+  const original = await motion();
+  assert.equal(original[0], "opening-logo-pulse");
+  await page.evaluate(() => window.playerControls({ reduceMotion: true }));
+  assert.deepEqual(await motion(), ["none", "none", "0s"]);
+  await page.evaluate(() => window.playerControls({ reduceMotion: null }));
+  assert.deepEqual(await motion(), original);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.waitForFunction(() => window.nuvioReducedMotion);
+  assert.deepEqual(await motion(), ["none", "none", "0s"]);
+});
+
+test("seek preview tracks pointer, keyboard and drag without seeking on hover", async t => {
+  const page = await player(t);
+  await page.evaluate(() => window.playerControls({
+    chapters: [{ startMs: 0, title: "Opening" }, { startMs: 60000, title: "Finale" }],
+  }));
+  const seek = page.locator("#seek");
+  const box = await seek.boundingBox();
+  await page.mouse.move(box.x + box.width * .755, box.y + box.height / 2);
+  assert.equal(await page.locator("#seekTime").textContent(), "01:15");
+  assert.equal(await page.locator("#seekChapter").textContent(), "Finale");
+  assert.equal(await seek.inputValue(), "300");
+  assert.deepEqual(await commands(page), []);
+  await page.mouse.move(100, 100);
+  await seek.focus();
+  assert.equal(await page.locator("#seekTime").textContent(), "00:30");
+  assert.equal(await page.locator("#seekChapter").textContent(), "Opening");
+  await page.evaluate(() => window.playerControls({ chapterTitleEnabled: false }));
+  assert.equal(await page.locator("#seekChapter").isVisible(), false);
+  await seek.evaluate(el => {
+    el.value = 850;
+    el.dispatchEvent(new Event("input"));
+  });
+  assert.equal(await page.locator("#seekTime").textContent(), "01:25");
+  await seek.dispatchEvent("change");
+  assert.deepEqual(await commands(page), ["scrubChange", "scrubFinish"]);
+});
+
+test("loading text animates once on change and stops when motion is reduced", async t => {
+  const page = await player(t, { reducedMotion: "no-preference" });
+  const result = await page.evaluate(() => {
+    window.playerUpdate({ duration: 0, loading: true });
+    window.playerControls({ showOpeningOverlay: true, openingMessage: "Connecting" });
+    window.playerControls({ openingMessage: "Preparing subtitles" });
+    const message = document.querySelector("#openingMessage");
+    const [started] = message.getAnimations();
+    window.playerControls({ openingProgress: .1 });
+    const unchanged = started && started === message.getAnimations()[0];
+    window.playerControls({ reduceMotion: true, openingMessage: "Preparing video" });
+    return [unchanged, message.textContent, message.getAnimations().length];
+  });
+  assert.deepEqual(result, [true, "Preparing video", 0]);
+});
+
+test("late sources keep the scroll position and do not restart the group fade", async t => {
+  const page = await player(t, { reducedMotion: "no-preference" });
+  await page.evaluate(() => window.playerControls({ sourceIsLoading: true, sourceItems: [] }));
+  await page.keyboard.press("q");
+  await page.clock.runFor(300);
+  const result = await page.evaluate(() => {
+    const list = document.querySelector("#sourceList");
+    const items = Array.from({ length: 40 }, (_, index) => ({ label: "Stream " + index, index }));
+    window.playerControls({ sourceItems: items });
+    const [fade] = list.getAnimations();
+    list.scrollTop = 600;
+    window.playerControls({ sourceItems: [...items, { label: "Late stream", index: 40 }] });
+    return [!!fade, list.getAnimations().length, list.getAnimations()[0] === fade, list.scrollTop];
+  });
+  assert.deepEqual(result, [true, 1, true, 600]);
+});
+
+test("episode stream results recover after a refresh with identical sources", async t => {
+  const page = await player(t);
+  await page.evaluate(() => {
+    const items = [{ label: "HD", index: 2 }];
+    window.playerControls({ episodeStreamsVisible: true, episodeStreamItems: items });
+    window.playerControls({ episodeStreamsIsLoading: true, episodeStreamItems: [] });
+    window.playerControls({ episodeStreamsIsLoading: false, episodeStreamItems: items });
+  });
+  assert.equal(await page.locator("#episodeStreamList .stream-name").textContent(), "HD");
+});

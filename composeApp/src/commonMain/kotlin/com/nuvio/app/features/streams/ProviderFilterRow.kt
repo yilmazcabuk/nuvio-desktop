@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.nuvioDesktopDragScroll
 import com.nuvio.app.core.ui.backdropControlColor
 import com.nuvio.app.core.ui.nuvioFocusBorder
+import com.nuvio.app.core.ui.rememberWindowsMotionEnabled
+import com.nuvio.app.isWindows
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.collections_tab_all
 import nuvio.composeapp.generated.resources.streams_refresh
@@ -103,8 +105,12 @@ internal fun ProviderFilterRow(
 internal fun rememberRefreshRotation(isLoading: Boolean): Animatable<Float, AnimationVector1D> {
     val rotation = remember { Animatable(0f) }
     var hasCompletedFullRotation by remember { mutableStateOf(false) }
-    LaunchedEffect(isLoading) {
-        if (isLoading) {
+    val allowMotion = !isWindows || rememberWindowsMotionEnabled()
+    LaunchedEffect(isLoading, allowMotion) {
+        if (!allowMotion) {
+            rotation.snapTo(0f)
+            hasCompletedFullRotation = false
+        } else if (isLoading) {
             delay(100)
             hasCompletedFullRotation = false
             rotation.animateTo(360f, remainingTurn(rotation.value))
@@ -151,8 +157,9 @@ private fun FilterChip(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val allowMotion = !isWindows || rememberWindowsMotionEnabled()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
+        targetValue = if (allowMotion && isPressed) 0.96f else 1f,
         animationSpec = tween(durationMillis = 140),
         label = "filter_chip_scale",
     )
@@ -162,7 +169,7 @@ private fun FilterChip(
         } else {
             backdropControlColor(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
         },
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = tween(durationMillis = if (allowMotion) 180 else 0),
         label = "filter_chip_container",
     )
     val contentColor by animateColorAsState(
@@ -171,7 +178,7 @@ private fun FilterChip(
         } else {
             MaterialTheme.colorScheme.onSurface
         },
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = tween(durationMillis = if (allowMotion) 180 else 0),
         label = "filter_chip_content",
     )
     val chipShape = RoundedCornerShape(16.dp)

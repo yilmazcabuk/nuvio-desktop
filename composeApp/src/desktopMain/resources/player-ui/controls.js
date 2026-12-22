@@ -1,5 +1,8 @@
 const root = document.getElementById("playerRoot");
 const seek = document.getElementById("seek");
+const seekPreview = document.getElementById("seekPreview");
+const seekTime = document.getElementById("seekTime");
+const seekChapter = document.getElementById("seekChapter");
 const positionLabel = document.getElementById("position");
 const durationLabel = document.getElementById("duration");
 const timeLabel = document.getElementById("timeLabel");
@@ -59,6 +62,7 @@ const openingLoadingIndicator = window.createLoadingIndicator(openingSpinner);
 const bufferingLoadingIndicator = window.createLoadingIndicator(bufferingStatus.querySelector("canvas"));
 const openingStatus = document.getElementById("openingStatus");
 const openingMessage = document.getElementById("openingMessage");
+const previousOpeningMessage = document.getElementById("previousOpeningMessage");
 const openingProgressTrack = document.getElementById("openingProgressTrack");
 const openingProgressBar = document.getElementById("openingProgressBar");
 const parentalGuide = document.getElementById("parentalGuide");
@@ -530,9 +534,23 @@ const setPipLocked = locked => {
   }
   syncPipLockLabels();
 };
-const prefersReducedMotion = window.matchMedia &&
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const modalTransitionMs = prefersReducedMotion ? 1 : 240;
+const windowsOverlay = Boolean(window.chrome?.webview);
+const systemMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+let motionOverride = null;
+const syncMotion = () => {
+  const reduced = motionOverride ?? systemMotion.matches;
+  if (window.nuvioReducedMotion === reduced) return;
+  window.nuvioReducedMotion = reduced;
+  document.documentElement.classList.toggle("nuvio-reduced-motion", reduced);
+  if (reduced) document.getAnimations().forEach(animation => animation.cancel());
+  window.dispatchEvent(new CustomEvent("nuvio-motion", { detail: reduced }));
+};
+window.nuvioSetReducedMotion = value => {
+  motionOverride = typeof value === "boolean" ? value : null;
+  syncMotion();
+};
+systemMotion.addEventListener("change", syncMotion);
+syncMotion();
 const chromeAutoHideDelayMs = 3500;
 const chromeActivityThrottleMs = 300;
 const playerToastDurationMs = 1400;
@@ -684,9 +702,9 @@ const queueSettingToast = command => {
   }, 2500);
 };
 
-const animationDelay = ms => new Promise(resolve => {
-  window.setTimeout(resolve, prefersReducedMotion ? 1 : ms);
-});
+// Time spent reading or interacting with a prompt is independent of its motion.
+const animationDelay = ms => window.nuvioReducedMotion ? Promise.resolve() :
+  new Promise(resolve => window.setTimeout(resolve, ms));
 
 const normalizedParentalWarnings = () =>
   Array.isArray(state.parentalWarnings)
@@ -762,7 +780,7 @@ const runParentalGuideAnimation = async (warnings, key, runId) => {
     if (runId !== parentalGuideRunId) return;
   }
 
-  await animationDelay(5000);
+  await new Promise(resolve => window.setTimeout(resolve, 5000));
   if (runId !== parentalGuideRunId) return;
 
   for (const row of rows.slice().reverse()) {
@@ -877,6 +895,10 @@ const setProgress = (positionMs, durationMs, bufferedPositionMs) => {
   seek.style.setProperty("--bufferProgress", `${bufferPercent}%`);
   setTextContent(positionLabel, formatTime(positionMs));
   setTextContent(durationLabel, formatTime(durationMs));
+  if (windowsOverlay) {
+    setAttr(seek, "aria-valuetext", formatTime(positionMs));
+    updateSeekPreview();
+  }
   if (timeLabel) {
     durationMs = durationMs - (durationMs % 1000);
     if (timeLabelShowRemaining) {
@@ -1018,7 +1040,7 @@ const syncPauseMetadataTimer = showOpening => {
     pauseMetadataTimer = 0;
     pauseMetadataReady = true;
     renderChrome();
-  }, prefersReducedMotion ? 1 : 5000);
+  }, 5000);
 };
 
 const renderPauseMetadataOverlay = showOpening => {
@@ -1097,7 +1119,7 @@ const setModalVisibility = (modal, visible, animated = true) => {
 
   modal.dataset.modalState = "closed";
   modal.classList.remove("modal-visible");
-  if (!animated || modal.hidden) {
+  if (!animated || window.nuvioReducedMotion || modal.hidden) {
     modal.hidden = true;
     modal.classList.remove("modal-closing");
     return;
@@ -1110,7 +1132,7 @@ const setModalVisibility = (modal, visible, animated = true) => {
       modal.hidden = true;
       modal.classList.remove("modal-closing");
     }
-  }, modalTransitionMs);
+  }, 240);
   modalCloseTimers.set(modal, timer);
 };
 
@@ -1233,6 +1255,15 @@ const renderSpeedOptionList = () => {
   });
 };
 
+// Feedback for the interaction only. Native state still owns which row is selected.
+const highlightSelection = row => {
+  if (!windowsOverlay || !row || window.nuvioReducedMotion) return;
+  row.animate([
+    { boxShadow: "inset 0 0 0 2px var(--theme-focus)" },
+    { boxShadow: "inset 0 0 0 2px transparent" },
+  ], { duration: 220, easing: "ease-out" });
+};
+
 const renderAudioTrackList = () => {
   audioPanelTitle.textContent = state.audioTracksPanelTitle || "Audio Tracks";
   audioTrackList.textContent = "";
@@ -1247,6 +1278,7 @@ const renderAudioTrackList = () => {
     row.className = `track-row audio-track-row${track.selected ? " selected" : ""}`;
     row.addEventListener("click", event => {
       event.stopPropagation();
+      highlightSelection(row);
       send("selectAudioTrack", trackIdValue(track));
       window.setTimeout(closePlayerModal, 120);
     });
@@ -1334,6 +1366,7 @@ const appendSubtitleLanguageRow = item => {
     showHiddenSubtitles();
     if (item.key === "__off__") send("selectBuiltInSubtitleTrack", -1);
     renderSubtitleModal();
+    highlightSelection(subtitleTrackList.querySelector(".selected"));
     if (event.detail === 0 && item.key !== "__off__") {
       window.requestAnimationFrame(() => {
         const firstOption = addonSubtitleList.querySelector('.track-row:not([disabled]):not([hidden])');
@@ -1367,6 +1400,7 @@ const appendSubtitleOptionRow = option => {
     if (option.kind === "builtIn") send("selectBuiltInSubtitleTrack", option.index);
     else send("selectAddonSubtitle", option.index);
     renderSubtitleModal();
+    highlightSelection(addonSubtitleList.querySelector(".selected"));
   });
   const copy = document.createElement("span");
   copy.className = "subtitle-option-copy";
@@ -1748,7 +1782,7 @@ const scrollChildIntoContainer = (container, child, axis = "x", behavior = "inst
   if (!container || !child) return;
   if (axis === "x") {
     const left = Math.max(0, child.offsetLeft - container.offsetLeft);
-    if (behavior === "smooth" && typeof container.scrollTo === "function") {
+    if (behavior === "smooth" && !window.nuvioReducedMotion && typeof container.scrollTo === "function") {
       container.scrollTo({ left, behavior: "smooth" });
     } else {
       container.scrollLeft = left;
@@ -1865,6 +1899,7 @@ const buildSourceRow = (item, onSelect) => {
   row.disabled = item.isEnabled === false;
   row.addEventListener("click", event => {
     event.stopPropagation();
+    highlightSelection(row);
     onSelect(item);
   });
 
@@ -2024,6 +2059,11 @@ const requestSourceVirtualRender = () => {
   sourceVirtualRenderRaf = window.requestAnimationFrame(renderSourceVirtualRows);
 };
 
+const revealStreamResults = list => {
+  if (!windowsOverlay || window.nuvioReducedMotion) return;
+  list.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: "ease-out" });
+};
+
 const renderSourceModal = (modalOpened = false) => {
   sourcePanelTitle.textContent = state.sourcesPanelTitle || "Sources";
   sourceReloadButton.textContent = state.reloadLabel || "Reload";
@@ -2047,6 +2087,7 @@ const renderSourceModal = (modalOpened = false) => {
     });
   }
 
+  const previousScroll = sourceList.scrollTop;
   sourceList.textContent = "";
   sourceList.classList.remove("virtualized");
   let items = normalizeItems(state.sourceItems);
@@ -2065,9 +2106,15 @@ const renderSourceModal = (modalOpened = false) => {
     return;
   }
   const nextKey = sourceKeyForItems(items);
+  const firstBatch = sourceVirtualItems.length === 0;
+  const appended = windowsOverlay && !firstBatch && items.length > sourceVirtualItems.length &&
+    sourceVirtualItems.every((item, index) =>
+      item.index === items[index].index && item.label === items[index].label && item.filterId === items[index].filterId);
   if (nextKey !== sourceVirtualKey) {
+    const previousHeights = sourceVirtualHeights;
     resetSourceVirtualState(items, nextKey);
-    sourceList.scrollTop = 0;
+    if (appended) previousHeights.forEach((height, i) => { sourceVirtualHeights[i] = height; });
+    else sourceList.scrollTop = 0;
   } else {
     sourceVirtualItems = items;
   }
@@ -2076,6 +2123,11 @@ const renderSourceModal = (modalOpened = false) => {
   sourceVirtualSpacer.className = "source-virtual-spacer";
   sourceList.appendChild(sourceVirtualSpacer);
   rebuildSourceVirtualLayout();
+  if (appended) sourceList.scrollTop = previousScroll;
+  if (firstBatch || sourceList.dataset.filterId !== sourceFilterId) {
+    sourceList.dataset.filterId = sourceFilterId;
+    revealStreamResults(sourceList);
+  }
   requestSourceVirtualRender();
 };
 
@@ -2238,6 +2290,7 @@ const renderEpisodeStreams = (modalOpened = false) => {
     items = items.filter(item => String(item.filterId || "") === episodeStreamFilterId);
   }
   if (items.length === 0) {
+    currentEpisodeStreamItems = [];
     episodeStreamList.textContent = "";
     appendEmptyTrackState(
       episodeStreamList,
@@ -2246,6 +2299,7 @@ const renderEpisodeStreams = (modalOpened = false) => {
     return;
   }
   if (!compareArrays(currentEpisodeStreamItems, items)) {
+    if (currentEpisodeStreamItems.length === 0) revealStreamResults(episodeStreamList);
     episodeStreamList.textContent = "";
     items.forEach(item => {
       episodeStreamList.appendChild(buildSourceRow(item, selected => {
@@ -2316,8 +2370,7 @@ const formatChapterClock = ms => {
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`;
 };
 
-const currentChapterIndex = chapters => {
-  const positionMs = Math.max(0, Number(state.positionMs) || 0);
+const currentChapterIndex = (chapters, positionMs = Math.max(0, Number(state.positionMs) || 0)) => {
   let index = -1;
   chapters.forEach((chapter, i) => {
     if (chapter.startMs <= positionMs) index = i;
@@ -2558,6 +2611,8 @@ const renderOpeningOverlay = suppress => {
       openingOverlay.hidden = false;
       void openingOverlay.offsetWidth;
     }
+  } else if (window.nuvioReducedMotion) {
+    openingOverlay.hidden = true;
   } else if (!openingOverlay.hidden) {
     openingHideTimer = window.setTimeout(() => { openingOverlay.hidden = true; }, 260);
   }
@@ -2577,7 +2632,19 @@ const renderOpeningOverlay = suppress => {
   openingSpinner.hidden = Boolean(logoUrl || titleText);
   openingLoadingIndicator.setActive(showOpening && !openingSpinner.hidden);
 
-  openingMessage.textContent = messageText;
+  if (messageText !== openingMessage.textContent) {
+    if (windowsOverlay) {
+      const previous = openingMessage.textContent;
+      [previousOpeningMessage, openingMessage].forEach(el => el.getAnimations().forEach(a => a.cancel()));
+      if (showOpening && previous && messageText && !window.nuvioReducedMotion) {
+        previousOpeningMessage.textContent = previous;
+        const options = { duration: 150, easing: "ease-out" };
+        previousOpeningMessage.animate([{ opacity: 1 }, { opacity: 0 }], options);
+        openingMessage.animate([{ opacity: 0 }, { opacity: 1 }], options);
+      }
+    }
+    openingMessage.textContent = messageText;
+  }
   openingStatus.hidden = !(messageText || showHorizontalProgress);
   openingProgressTrack.hidden = !showHorizontalProgress;
   openingProgressBar.style.width = `${(progress || 0) * 100}%`;
@@ -2619,7 +2686,8 @@ const startSkipPromptAutoHide = () => {
   skipPromptProgress.style.width = "0%";
   window.requestAnimationFrame(() => {
     window.requestAnimationFrame(() => {
-      skipPromptProgress.style.transition = `width ${prefersReducedMotion ? 1 : 10000}ms linear`;
+      if (!skipPromptAutoHideActive || window.nuvioReducedMotion) return;
+      skipPromptProgress.style.transition = "width 10000ms linear";
       skipPromptProgress.style.width = "100%";
     });
   });
@@ -2627,7 +2695,7 @@ const startSkipPromptAutoHide = () => {
     skipPromptAutoHideActive = false;
     skipPromptAutoHidden = true;
     renderNativePlaybackPrompts();
-  }, prefersReducedMotion ? 1 : 10000);
+  }, 10000);
 };
 
 const syncSkipPromptPlacement = showSkip => {
@@ -3673,6 +3741,43 @@ const resetDismissedNextEpisodeCard = () => {
 nextEpisodeCard.addEventListener("pointerup", checkNextEpisodeCardClickType);
 nextEpisodeCard.addEventListener("pointercancel", checkNextEpisodeCardClickType);
 
+// Preview only. Hovering must never seek or change the displayed playback time.
+let seekHoverFraction = null;
+const updateSeekPreview = () => {
+  const duration = Number(state.durationMs);
+  const visible = duration > 0 && !activeModal && state.controlsVisible &&
+    (seekHoverFraction !== null || isScrubbing || (document.activeElement === seek && isChromeFocusInside));
+  seekPreview.classList.toggle("visible", visible);
+  if (!visible) return;
+  const at = isScrubbing ? scrubPositionMs : seekHoverFraction === null
+    ? Math.min(duration, Math.max(0, Number(state.positionMs) || 0))
+    : Math.round(duration * seekHoverFraction);
+  seekPreview.style.setProperty("--seek-point", `${100 * at / duration}%`);
+  setTextContent(seekTime, formatTime(at));
+  const chapters = Array.isArray(state.chapters) ? state.chapters : [];
+  const chapter = state.chapterTitleEnabled !== false && chapters[currentChapterIndex(chapters, at)];
+  setText(seekChapter, chapter?.title);
+};
+if (windowsOverlay) {
+  const updateSeekHover = event => {
+    if (event.pointerType === "touch") return;
+    const bounds = seek.getBoundingClientRect();
+    seekHoverFraction = Math.max(0, Math.min(1, (event.clientX - bounds.left) / Math.max(1, bounds.width)));
+    updateSeekPreview();
+  };
+  const clearSeekHover = () => {
+    seekHoverFraction = null;
+    updateSeekPreview();
+  };
+  seek.addEventListener("pointerenter", updateSeekHover);
+  seek.addEventListener("pointermove", updateSeekHover);
+  seek.addEventListener("pointerleave", clearSeekHover);
+  seek.addEventListener("pointercancel", clearSeekHover);
+  seek.addEventListener("keydown", clearSeekHover);
+  seek.addEventListener("focusin", updateSeekPreview);
+  seek.addEventListener("focusout", clearSeekHover);
+}
+
 seek.addEventListener("input", () => {
   noteChromeActivity();
   isScrubbing = true;
@@ -3787,6 +3892,7 @@ window.playerUpdate = update => {
 };
 
 window.playerControls = nextState => {
+  if ("reduceMotion" in nextState) window.nuvioSetReducedMotion(nextState.reduceMotion);
   const previousCloseToken = Number(state.closeModalsToken) || 0;
   const previousSubmitIntroSuccessToken = Number(state.submitIntroSuccessToken) || 0;
   const previousNotificationToken = Number(state.notificationToken) || 0;
