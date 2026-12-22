@@ -4313,12 +4313,15 @@ root.addEventListener("wheel", event => {
   sendKeyboardVolume(delta);
 }, { passive: false });
 
+// Windows virtual keyboards can omit the physical scan code.
+const isSpaceKey = event => event.code === "Space" || (windowsOverlay && event.key === " ");
+
 document.addEventListener("keyup", event => {
   if (event.key === "Alt" || event.key === "Control" || event.key === "Meta" || event.metaKey || event.ctrlKey || event.altKey) {
     clearSpaceHoldTimerAndStopSpeedBoost();
     return;
   }
-  if (event.code === "Space") {
+  if (isSpaceKey(event)) {
     if (!spacePressed || clearSpaceHoldTimerAndStopSpeedBoost()) return;
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (activeModal || isTextEntryTarget(event.target)) return;
@@ -4652,8 +4655,10 @@ document.addEventListener("keydown", event => {
     return;
   }
 
-  if (event.code === "Space") {
-    if (isInteractiveControlTarget(event.target)) return;
+  if (isSpaceKey(event)) {
+    // WebView2 leaves the timeline focused after a seek. Space has no built-in
+    // range action, so keep play/pause available while preserving button behavior.
+    if (isInteractiveControlTarget(event.target) && !(windowsOverlay && event.target === seek)) return;
     event.preventDefault();
     if (event.repeat) return;
     spacePressed = true;

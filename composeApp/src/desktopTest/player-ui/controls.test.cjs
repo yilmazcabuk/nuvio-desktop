@@ -99,13 +99,28 @@ test("external player handoff is available only on supported streams", async t =
   assert.equal(await external.isVisible(), false);
 });
 
-test("space activates a focused button and only toggles playback on the video", async t => {
+test("space activates a focused button without also toggling playback", async t => {
   const page = await player(t);
   await page.focus("#volumeButton");
   await page.keyboard.press("Space");
   assert.deepEqual(await commands(page), ["volumeChangeTemporary"]);
   await page.focus("#playerRoot");
   await page.keyboard.press("Space");
+  assert.deepEqual(await commands(page), ["setPlaybackStateQuiet"]);
+});
+
+test("space resumes paused Windows playback after a timeline click", async t => {
+  const page = await player(t);
+  await page.evaluate(() => window.playerUpdate({ duration: 100, position: 30, paused: true }));
+  const seek = page.locator("#seek");
+  await seek.click();
+  assert.deepEqual(await commands(page), ["scrubChange", "scrubFinish"]);
+  assert.equal(await page.evaluate(() => document.activeElement.id), "seek");
+  await page.keyboard.press("Space");
+  assert.deepEqual(await commands(page), ["setPlaybackStateQuiet"]);
+  await seek.focus();
+  await seek.dispatchEvent("keydown", { key: " ", code: "" });
+  await seek.dispatchEvent("keyup", { key: " ", code: "" });
   assert.deepEqual(await commands(page), ["setPlaybackStateQuiet"]);
 });
 

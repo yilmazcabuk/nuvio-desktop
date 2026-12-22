@@ -313,14 +313,16 @@ fun main(args: Array<String>) {
             } else {
                 // The player surface reads LocalNuvioPlatformDensity, which only
                 // NuvioTheme provides — the bare smoke harness must supply it too.
-                NuvioTheme {
-                    PlatformPlayerSurface(
-                        sourceUrl = smokePlayerUrl,
-                        modifier = Modifier.fillMaxSize(),
-                        onControllerReady = {},
-                        onSnapshot = {},
-                        onError = {},
-                    )
+                ProvideWindowsMotion {
+                    NuvioTheme {
+                        PlatformPlayerSurface(
+                            sourceUrl = smokePlayerUrl,
+                            modifier = Modifier.fillMaxSize(),
+                            onControllerReady = {},
+                            onSnapshot = {},
+                            onError = {},
+                        )
+                    }
                 }
             }
         }
