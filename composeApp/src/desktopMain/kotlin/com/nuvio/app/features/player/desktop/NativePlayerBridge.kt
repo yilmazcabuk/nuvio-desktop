@@ -168,6 +168,7 @@ internal object NativePlayerBridge {
                 runCatching { warmupWebView2(controlsPage.url) }
             }
             if (DesktopHostOs.current == DesktopHostOs.WINDOWS) {
+                // Release the temporary warmup WebView2 host right after initializing the runtime/cache.
                 runCatching { shutdownWebView2Warmup() }
             }
         }.apply {
@@ -298,6 +299,9 @@ internal object NativePlayerBridge {
                 val target = targetDir.resolve(runtimeFile.name)
                 if (runtimeFile.absolutePath != target.absolutePath) {
                     runCatching { runtimeFile.copyTo(target, overwrite = true) }
+                        .onFailure { error ->
+                            log.w(error) { "failed to copy local runtime resource ${runtimeFile.name}" }
+                        }
                 }
             }
     }
