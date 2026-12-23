@@ -483,20 +483,6 @@ val desktopReleaseVersionCode = (
     ?: 1
 val desktopReleasePackageVersion = jpackageCompatibleVersion(desktopReleaseVersionName)
 val windowsMsiUpgradeUuid = "395990ee-9b8a-3548-922c-e7a23a495b8d"
-val iosDistribution = (
-    providers.gradleProperty("nuvio.ios.distribution").orNull
-        ?: System.getenv("NUVIO_IOS_DISTRIBUTION")
-        ?: supabaseProps.getProperty("NUVIO_IOS_DISTRIBUTION")
-        ?: "appstore"
-    ).trim().lowercase()
-require(iosDistribution == "appstore" || iosDistribution == "full") {
-    "NUVIO_IOS_DISTRIBUTION must be 'appstore' or 'full'."
-}
-val iosDistributionSourceDir = if (iosDistribution == "full") {
-    "src/iosFull/kotlin"
-} else {
-    "src/iosAppStore/kotlin"
-}
 val iosFrameworkBundleId = "com.nuvio.media"
 val nuvioEngineAppleFramework = rootProject.file("../nuvio-engine/platform/apple/NuvioEngine.xcframework")
 val nuvioUsenetAppleFramework = rootProject.file("../nuvio-usenet-engine/build/ios/NuvioUsenet.xcframework")
@@ -507,39 +493,6 @@ val generatedRuntimeConfigDir = layout.buildDirectory.dir("generated/runtime-con
 val desktopSentryResourceDir = rootProject.layout.projectDirectory.dir("desktopSentry/build/generated/sentry")
 val requestedGradleTasks = gradle.startParameter.taskNames.map { taskName ->
     taskName.substringAfterLast(':').lowercase()
-}
-val requestedAndroidDistributions = requestedGradleTasks.mapNotNull { taskName ->
-    when {
-        "playstore" in taskName -> "playstore"
-        "full" in taskName -> "full"
-        else -> null
-    }
-}.toSet()
-require(requestedAndroidDistributions.size <= 1) {
-    "Build Android full and playstore distributions separately, or set -Pnuvio.android.distribution=full|playstore."
-}
-val configuredAndroidDistribution = providers.gradleProperty("nuvio.android.distribution").orNull
-    ?: supabaseProps.getProperty("NUVIO_ANDROID_DISTRIBUTION")
-val isAmbiguousAndroidPackageTask = requestedGradleTasks.any { taskName ->
-    taskName == "build" ||
-        taskName.startsWith("assemble") ||
-        taskName.startsWith("bundle")
-} && requestedAndroidDistributions.isEmpty()
-require(configuredAndroidDistribution != null || !isAmbiguousAndroidPackageTask) {
-    "Set -Pnuvio.android.distribution=full|playstore for aggregate Android assemble/bundle tasks."
-}
-val androidDistribution = (
-    configuredAndroidDistribution
-        ?: requestedAndroidDistributions.singleOrNull()
-        ?: "playstore"
-    ).trim().lowercase()
-require(androidDistribution == "playstore" || androidDistribution == "full") {
-    "nuvio.android.distribution must be 'playstore' or 'full'."
-}
-val androidDistributionSourceDir = if (androidDistribution == "full") {
-    "src/androidFull/kotlin"
-} else {
-    "src/androidPlaystore/kotlin"
 }
 val runtimeLocalProperties = Properties().apply {
     val file = rootProject.file("local.properties")
@@ -1288,39 +1241,37 @@ kotlin {
                     defFile(project.file("src/nativeInterop/cinterop/appicon.def"))
                     compilerOpts("-I${project.projectDir}/src/nativeInterop/cinterop")
                 }
-                if (iosDistribution == "full") {
+                if (isMacHost) {
                     check(nuvioEngineSliceDirectory.resolve("libCNuvioEngine.a").isFile) {
                         "Build the local Nuvio Engine Apple XCFramework before compiling iOS Full."
                     }
-                    create("nuvioengine") {
-                        defFile(project.file("src/nativeInterop/cinterop/nuvioengine.def"))
-                        compilerOpts("-I${nuvioEngineSliceDirectory.resolve("Headers").absolutePath}")
-                        extraOpts("-libraryPath", nuvioEngineSliceDirectory.absolutePath)
-                    }
+                }
+                create("nuvioengine") {
+                    defFile(project.file("src/nativeInterop/cinterop/nuvioengine.def"))
+                    compilerOpts("-I${nuvioEngineSliceDirectory.resolve("Headers").absolutePath}")
+                    extraOpts("-libraryPath", nuvioEngineSliceDirectory.absolutePath)
+                }
+                if (isMacHost) {
                     check(nuvioUsenetSliceDirectory.resolve("libnuvio_usenet.a").isFile) {
                         "Run scripts/prepare-ios-dependencies.sh for the Usenet engine XCFramework before compiling iOS Full."
                     }
-                    create("nuviousenet") {
-                        defFile(project.file("src/nativeInterop/cinterop/nuviousenet.def"))
-                        compilerOpts("-I${nuvioUsenetSliceDirectory.resolve("Headers").absolutePath}")
-                        extraOpts("-libraryPath", nuvioUsenetSliceDirectory.absolutePath)
-                    }
+                }
+                create("nuviousenet") {
+                    defFile(project.file("src/nativeInterop/cinterop/nuviousenet.def"))
+                    compilerOpts("-I${nuvioUsenetSliceDirectory.resolve("Headers").absolutePath}")
+                    extraOpts("-libraryPath", nuvioUsenetSliceDirectory.absolutePath)
                 }
                 configureEach {
                     extraOpts("-Xccall-mode", "direct")
                 }
             }
 
-            if (iosDistribution == "full") {
-                defaultSourceSet.kotlin.srcDir(fullCommonSourceDir)
-            }
-            defaultSourceSet.kotlin.srcDir(project.file(iosDistributionSourceDir))
+            defaultSourceSet.kotlin.srcDir(fullCommonSourceDir)
+            defaultSourceSet.kotlin.srcDir(project.file("src/iosFull/kotlin"))
             defaultSourceSet.dependencies {
                 implementation(libs.ktor.client.darwin)
-                if (iosDistribution == "full") {
-                    implementation(libs.quickjs.kt)
-                    implementation(libs.ksoup)
-                }
+                implementation(libs.quickjs.kt)
+                implementation(libs.ksoup)
             }
         }
 
@@ -1328,24 +1279,20 @@ kotlin {
             baseName = "ComposeApp"
             isStatic = true
             freeCompilerArgs += listOf("-Xbinary=bundleId=$iosFrameworkBundleId")
-            if (iosDistribution == "full") {
-                linkerOpts(
-                    "-lc++",
-                    "-lresolv",
-                    "-framework", "Security",
-                    "-framework", "SystemConfiguration",
-                    "-framework", "CoreFoundation",
-                )
-            }
+            linkerOpts(
+                "-lc++",
+                "-lresolv",
+                "-framework", "Security",
+                "-framework", "SystemConfiguration",
+                "-framework", "CoreFoundation",
+            )
         }
 
         if (iosTarget.name == "iosSimulatorArm64") {
             val testEntitlements = project.file("src/iosTest/resources/keychain-test.entitlements")
             iosTarget.binaries.withType<TestExecutable>().configureEach {
                 linkerOpts("-sectcreate", "__TEXT", "__entitlements", testEntitlements.absolutePath)
-                if (iosDistribution == "full") {
-                    linkerOpts("-framework", "Security", "-framework", "SystemConfiguration")
-                }
+                linkerOpts("-framework", "Security", "-framework", "SystemConfiguration")
                 linkTaskProvider.configure { inputs.file(testEntitlements) }
             }
         }
@@ -1357,11 +1304,9 @@ kotlin {
         }
         androidMain {
             kotlin.srcDir("src/jvmSharedMain/kotlin")
-            kotlin.srcDir(project.file(androidDistributionSourceDir))
-            if (androidDistribution == "full") {
-                kotlin.srcDir(fullCommonSourceDir)
-                kotlin.srcDir("src/jvmFullMain/kotlin")
-            }
+            kotlin.srcDir(project.file("src/androidFull/kotlin"))
+            kotlin.srcDir(fullCommonSourceDir)
+            kotlin.srcDir("src/jvmFullMain/kotlin")
 
             dependencies {
                 implementation(files(sherpaOnnxAar).builtBy(downloadAudioSyncRuntime))
@@ -1397,10 +1342,8 @@ kotlin {
                 implementation("androidx.annotation:annotation-experimental:1.3.1")
                 implementation(libs.mpv.android.lib)
                 implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("lib-*.aar"))))
-                if (androidDistribution == "full") {
-                    implementation(files("libs/quickjs-kt-android-1.0.5-nuvio.aar"))
-                    implementation(libs.ksoup)
-                }
+                implementation(files("libs/quickjs-kt-android-1.0.5-nuvio.aar"))
+                implementation(libs.ksoup)
             }
         }
         val desktopMain by getting {
@@ -1448,9 +1391,7 @@ kotlin {
                 implementation("com.squareup.okhttp3:mockwebserver:5.3.2")
                 implementation("io.mockk:mockk:1.13.12")
             }
-            if (androidDistribution == "full") {
-                kotlin.srcDir(project.file("src/androidFullHostTest/kotlin"))
-            }
+            kotlin.srcDir(project.file("src/androidFullHostTest/kotlin"))
         }
         commonMain.dependencies {
             // Host apps use shared model and port types exposed by the feature APIs.

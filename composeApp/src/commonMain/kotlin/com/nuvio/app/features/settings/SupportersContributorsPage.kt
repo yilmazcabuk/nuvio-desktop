@@ -151,24 +151,6 @@ private fun SupportersContributorsBody(
             onRefresh = MembershipOverviewRepository::refresh,
         )
 
-        if (AppFeaturePolicy.donationProgressEnabled) {
-            NuvioSurfaceCard {
-                if (donationsConfigured) {
-                    DonationProgressSection(
-                        progress = supporters.data?.progress,
-                        isLoading = supporters.loading,
-                        errorMessage = supportersError,
-                    )
-                } else {
-                    Text(
-                        text = stringResource(Res.string.community_supporters_not_configured),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            }
-        }
-
         NuvioSurfaceCard {
             CommunityTabRow(
                 selectedTab = selectedTab,

@@ -87,8 +87,6 @@ internal fun settingsSearchEntries(
     notificationsEnabled: Boolean,
     externalPlayerSupported: Boolean,
     supportersContributorsPageEnabled: Boolean,
-    accountDeletionEnabled: Boolean,
-    personalMediaAddonCopyEnabled: Boolean,
     liquidGlassNativeTabBarSupported: Boolean,
     switchProfileAvailable: Boolean,
     checkForUpdatesAvailable: Boolean,
@@ -368,17 +366,6 @@ internal fun settingsSearchEntries(
         section = accountPage,
         category = accountCategory,
     )
-    if (accountDeletionEnabled) {
-        addRow(
-            page = SettingsPage.Account,
-            key = "account-delete",
-            title = stringResource(Res.string.settings_account_delete_account),
-            description = stringResource(Res.string.settings_account_delete_account_description),
-            pageLabel = accountPage,
-            section = accountPage,
-            category = accountCategory,
-        )
-    }
 
     addRow(
         page = SettingsPage.Appearance,
@@ -536,13 +523,7 @@ internal fun settingsSearchEntries(
         page = SettingsPage.Addons,
         key = "addons",
         title = addonsPage,
-        description = stringResource(
-            if (personalMediaAddonCopyEnabled) {
-                Res.string.settings_content_discovery_addons_description_appstore
-            } else {
-                Res.string.settings_content_discovery_addons_description
-            },
-        ),
+        description = stringResource(Res.string.settings_content_discovery_addons_description),
     )
     addPage(
         page = SettingsPage.MediaServers,

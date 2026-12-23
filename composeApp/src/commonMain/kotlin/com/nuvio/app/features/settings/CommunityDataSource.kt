@@ -57,7 +57,7 @@ internal object CommunityDataSource {
     fun loader() = LoadCommunity(
         contributors = ::contributors,
         supporters = ::supporters,
-        progress = { if (AppFeaturePolicy.donationProgressEnabled) progress() else null },
+        progress = { null },
     )
 
     private suspend fun request(url: String): String {

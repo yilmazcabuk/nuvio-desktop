@@ -17,9 +17,9 @@ IOS_PREFERRED_DEVICE_MODEL="iPhone 14 Pro"
 usage() {
   cat <<'EOF'
 Usage:
-  ./scripts/run-mobile.sh android [e|p] [full|playstore]
-  ./scripts/run-mobile.sh android [full|playstore]
-  ./scripts/run-mobile.sh ios [s|p] [full|appstore]
+  ./scripts/run-mobile.sh android [e|p] [full]
+  ./scripts/run-mobile.sh android [full]
+  ./scripts/run-mobile.sh ios [s|p] [full]
 
 Builds the debug app for the selected platform, installs it on all available
 Android emulators or connected physical devices, a booted iOS simulator, or
@@ -113,11 +113,11 @@ validate_ios_distribution() {
   local distribution="$1"
 
   case "$distribution" in
-    full|appstore)
+    full)
       ;;
     *)
       echo "Unknown iOS distribution: $distribution" >&2
-      echo "Expected one of: full, appstore" >&2
+      echo "Expected: full" >&2
       exit 1
       ;;
   esac
@@ -127,11 +127,11 @@ validate_android_flavor() {
   local flavor="$1"
 
   case "$flavor" in
-    full|playstore)
+    full)
       ;;
     *)
       echo "Unknown Android flavor: $flavor" >&2
-      echo "Expected one of: full, playstore" >&2
+      echo "Expected: full" >&2
       exit 1
       ;;
   esac
@@ -144,9 +144,6 @@ android_flavor_task_part() {
     full)
       echo "Full"
       ;;
-    playstore)
-      echo "Playstore"
-      ;;
   esac
 }
 
@@ -156,9 +153,6 @@ android_apk_path() {
   case "$flavor" in
     full)
       echo "$ROOT_DIR/composeApp/build/outputs/apk/full/debug/composeApp-full-debug.apk"
-      ;;
-    playstore)
-      echo "$ROOT_DIR/composeApp/build/outputs/apk/playstore/debug/composeApp-playstore-debug.apk"
       ;;
   esac
 }
@@ -297,7 +291,7 @@ run_android_physical() {
 }
 
 run_ios_simulator() {
-  local distribution="${1:-appstore}"
+  local distribution="${1:-full}"
 
   validate_ios_distribution "$distribution"
   require_command xcodebuild
@@ -340,7 +334,7 @@ run_ios_simulator() {
 }
 
 run_ios_physical() {
-  local distribution="${1:-appstore}"
+  local distribution="${1:-full}"
 
   validate_ios_distribution "$distribution"
   require_command xcodebuild
@@ -416,7 +410,7 @@ main() {
           e|p)
             android_target="$2"
             ;;
-          full|playstore)
+          full)
             android_flavor="$2"
             ;;
           *)
@@ -446,7 +440,7 @@ main() {
         exit 1
       fi
 
-      local ios_distribution="${3:-appstore}"
+      local ios_distribution="${3:-full}"
 
       case "$2" in
         s)

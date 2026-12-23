@@ -25,7 +25,7 @@ Use `commonMain` in the module that owns the behavior. The app also includes a f
 | `fullCommonMain` | Android Full and iOS Full, plus the plugin and trailer packages on desktop | Plugin encoding and trailer extraction |
 | `jvmFullMain` | Android Full and desktop | JVM plugin provider and trailer HTTP client |
 
-Each distribution selects an `AppDistribution`. The domain's `DistributionFeatures` defines its feature flags. Keep the build's source selection in sync with those flags so store builds can compile without the full plugin runtime.
+Each distribution selects an `AppDistribution`. The domain's `DistributionFeatures` defines its feature flags.
 
 Preference keys and sync payloads live alongside their features. `PlatformPreferences` supplies typed native reads and writes. Preserve existing keys, profile scoping, missing values and platform-specific import and export behavior when adding settings.
 
@@ -84,12 +84,11 @@ Use the Gradle wrapper from the repository root. On Windows use `.\gradlew.bat` 
 
 The first command exercises the inner modules with fakes and deterministic inputs. The second includes their tests and the desktop UI and adapter tests. To filter a test by name, select the Gradle module containing its source. See the [local API instructions](README.md#connect-to-a-self-hosted-server) for the opt-in live test.
 
-When moving code into shared source sets, compile the common metadata to catch JVM-only APIs that both Android and desktop can resolve. With the Android SDK installed, also exercise the Full host tests and compile the Play Store variant separately.
+When moving code into shared source sets, compile the common metadata to catch JVM-only APIs that both Android and desktop can resolve. With the Android SDK installed, also exercise the Android host tests.
 
 ```sh
 ./gradlew :composeApp:compileCommonMainKotlinMetadata
-./gradlew :composeApp:testAndroidHostTest "-Pnuvio.android.distribution=full"
-./gradlew :composeApp:compileAndroidMain "-Pnuvio.android.distribution=playstore"
+./gradlew :composeApp:testAndroidHostTest
 ```
 
 The metadata check covers shared Kotlin declarations. Native iOS implementations still need a build on macOS.

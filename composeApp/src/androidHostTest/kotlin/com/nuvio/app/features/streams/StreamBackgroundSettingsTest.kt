@@ -139,8 +139,6 @@ class StreamBackgroundSettingsTest {
                     isTablet = isTablet.value,
                     pluginsEnabled = false,
                     supportersContributorsPageEnabled = false,
-                    accountDeletionEnabled = false,
-                    personalMediaAddonCopyEnabled = false,
                     liquidGlassNativeTabBarSupported = false,
                     switchProfileAvailable = false,
                     checkForUpdatesAvailable = false,
