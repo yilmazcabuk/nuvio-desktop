@@ -5,6 +5,8 @@ import com.nuvio.app.core.storage.DesktopStorage
 import com.nuvio.app.features.updater.application.UpdateInstaller
 import com.nuvio.app.features.updater.domain.AppUpdateAssetSelector
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.Res
@@ -100,7 +102,8 @@ actual object AppUpdaterPlatform : UpdateInstaller {
                 .build()
             val response = desktopUpdaterHttpClient.send(request, HttpResponse.BodyHandlers.ofInputStream())
             if (response.statusCode() !in 200..299) {
-                error(runBlocking { getString(Res.string.updates_download_failed_http, response.statusCode()) })
+                runCatching { response.body()?.close() }
+                error(getString(Res.string.updates_download_failed_http, response.statusCode()))
             }
 
             val totalBytes = response.headers().firstValue("Content-Length").orElse(null)
@@ -112,6 +115,7 @@ actual object AppUpdaterPlatform : UpdateInstaller {
                     FileOutputStream(tempFile).use { output ->
                         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                         while (true) {
+                            currentCoroutineContext().ensureActive()
                             val read = input.read(buffer)
                             if (read <= 0) break
                             output.write(buffer, 0, read)
@@ -120,10 +124,10 @@ actual object AppUpdaterPlatform : UpdateInstaller {
                         }
                         output.flush()
                     }
-                } ?: error(runBlocking { getString(Res.string.updates_empty_download_body) })
+                } ?: error(getString(Res.string.updates_empty_download_body))
 
                 if (totalBytes != null && downloadedBytes != totalBytes) {
-                    error(runBlocking { getString(Res.string.updates_download_failed) })
+                    error(getString(Res.string.updates_download_failed))
                 }
 
                 if (!tempFile.renameTo(destination)) {
