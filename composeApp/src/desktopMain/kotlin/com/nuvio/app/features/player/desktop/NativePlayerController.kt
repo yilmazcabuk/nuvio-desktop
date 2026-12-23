@@ -27,6 +27,10 @@ import com.nuvio.app.features.player.toMpvColorString
 import com.nuvio.app.features.player.toMpvHexByte
 import com.nuvio.app.features.player.toMpvSubtitleFontSize
 import com.nuvio.app.features.player.toMpvSubtitlePosition
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
@@ -70,6 +74,7 @@ internal class NativePlayerController(
     private companion object {
         val json = Json { ignoreUnknownKeys = true }
         val log = Logger.withTag("NativePlayerControls")
+        val errorFormatScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
         /** Cap on waiting for the previous player's teardown so a hung one cannot block playback. */
         const val TEARDOWN_WAIT_MS = 5_000L
@@ -130,22 +135,23 @@ internal class NativePlayerController(
         val errorLog = MpvErrorLog()
         return object : NativePlayerEventSink {
             override fun onPlayerEvent(type: String, value: Double) {
-                val logLine = errorLog.logLine()
-                val errorMessage = if (type == "mpvEndFileError") {
-                    mpvEndFileErrorMessage(value.toInt(), logLine).also { message ->
-                        log.w { "mpv_error code=${value.toInt()} source=${source.sourceUrl.toPlaybackLogKey()} message=${message.replace('\n', ' ')}" }
+                if (type == "mpvEndFileError") {
+                    val errorCode = value.toInt()
+                    val logLine = errorLog.logLine()
+                    errorFormatScope.launch {
+                        val errorMessage = mpvEndFileErrorMessage(errorCode, logLine).also { message ->
+                            log.w { "mpv_error code=$errorCode source=${source.sourceUrl.toPlaybackLogKey()} message=${message.replace('\n', ' ')}" }
+                        }
+                        SwingUtilities.invokeLater {
+                            if (!releaseRequested && pendingSource === source &&
+                                !retryWithOtherUserAgent(source, mpvHttpStatusCode(logLine))
+                            ) {
+                                source.onError(errorMessage)
+                            }
+                        }
                     }
                 } else {
-                    null
-                }
-                SwingUtilities.invokeLater {
-                    if (errorMessage != null) {
-                        if (!releaseRequested && pendingSource === source &&
-                            !retryWithOtherUserAgent(source, mpvHttpStatusCode(logLine))
-                        ) {
-                            source.onError(errorMessage)
-                        }
-                    } else {
+                    SwingUtilities.invokeLater {
                         handlePlayerEvent(type, value)
                     }
                 }

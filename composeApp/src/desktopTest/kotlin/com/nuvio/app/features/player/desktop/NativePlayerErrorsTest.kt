@@ -2,6 +2,7 @@ package com.nuvio.app.features.player.desktop
 
 import com.nuvio.app.features.player.MpvErrorLog
 import com.nuvio.app.features.player.mpvHttpStatusCode
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -25,7 +26,7 @@ class NativePlayerErrorsTest {
     }
 
     @Test
-    fun endFileErrorShowsHttpStatusFromMpvLog() {
+    fun endFileErrorShowsHttpStatusFromMpvLog() = runTest {
         val log = MpvErrorLog()
         log.onLog("ffmpeg", 20, "https: HTTP error 403 Forbidden\n")
         log.onLog("stream", 20, "Failed to open https://cdn.example.com/video.m3u8.\n")
@@ -38,7 +39,7 @@ class NativePlayerErrorsTest {
     }
 
     @Test
-    fun endFileErrorIgnoresDeprecationWarningAndYtdlHttpLine() {
+    fun endFileErrorIgnoresDeprecationWarningAndYtdlHttpLine() = runTest {
         val log = MpvErrorLog()
         log.onLog("cplayer", 30, "Warning: option --vd-lavc-software-fallback was replaced with --hwdec-software-fallback and might be removed in the future.\n")
         log.onLog("ffmpeg", 30, "https: HTTP error 502 Bad Gateway\n")
