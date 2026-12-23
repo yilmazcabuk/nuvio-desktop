@@ -16,14 +16,17 @@ import nuvio.composeapp.generated.resources.updates_downloaded_file_missing
 import nuvio.composeapp.generated.resources.updates_empty_download_body
 import org.jetbrains.compose.resources.getString
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.security.MessageDigest
 import java.time.Duration
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import co.touchlab.kermit.Logger
 import kotlin.concurrent.thread
 import kotlin.io.path.createDirectories
 import kotlin.system.exitProcess
@@ -31,6 +34,8 @@ import kotlin.system.exitProcess
 private const val desktopUpdaterPreferencesName = "nuvio_updater"
 private const val ignoredTagKey = "ignored_release_tag"
 private const val updateChannelKey = "update_channel"
+private const val checksumManifestFileName = "SHA256SUMS.txt"
+private val updaterLog = Logger.withTag("DesktopUpdater")
 
 private val desktopUpdaterHttpClient: HttpClient = HttpClient.newBuilder()
     .connectTimeout(Duration.ofSeconds(60))
@@ -129,6 +134,8 @@ actual object AppUpdaterPlatform : UpdateInstaller {
                 if (totalBytes != null && downloadedBytes != totalBytes) {
                     error(getString(Res.string.updates_download_failed))
                 }
+
+                verifyDownloadedChecksum(assetUrl = assetUrl, assetName = assetName, file = tempFile)
 
                 if (!tempFile.renameTo(destination)) {
                     tempFile.copyTo(destination, overwrite = true)
@@ -370,6 +377,74 @@ internal fun appImageReplaceScript(
         append("chmod +x -- $target; rm -f -- $downloaded; exec $target; ")
         append("else xdg-open $downloaded; fi")
     }
+}
+
+private fun verifyDownloadedChecksum(assetUrl: String, assetName: String, file: File) {
+    val manifestUrl = checksumManifestUrl(assetUrl) ?: return
+    val manifestText = fetchChecksumManifest(manifestUrl) ?: return
+    val expectedSha256 = parseExpectedSha256(manifestText, assetName)
+    if (expectedSha256 == null) {
+        updaterLog.w { "No checksum entry for $assetName in $manifestUrl" }
+        return
+    }
+    val actualSha256 = computeFileSha256(file)
+    check(actualSha256.equals(expectedSha256, ignoreCase = true)) {
+        "Downloaded update checksum mismatch for $assetName (expected $expectedSha256, got $actualSha256)."
+    }
+}
+
+private fun fetchChecksumManifest(manifestUrl: String): String? = runCatching {
+    val request = HttpRequest.newBuilder()
+        .uri(URI(manifestUrl))
+        .timeout(Duration.ofSeconds(15))
+        .GET()
+        .build()
+    val response = desktopUpdaterHttpClient.send(request, HttpResponse.BodyHandlers.ofString())
+    if (response.statusCode() !in 200..299) {
+        updaterLog.w { "Checksum manifest unavailable at $manifestUrl (HTTP ${response.statusCode()})" }
+        return@runCatching null
+    }
+    response.body()
+}.onFailure { error ->
+    updaterLog.w(error) { "Failed to fetch checksum manifest at $manifestUrl" }
+}.getOrNull()
+
+internal fun checksumManifestUrl(assetUrl: String): String? {
+    val uri = runCatching { URI(assetUrl) }.getOrNull() ?: return null
+    val path = uri.rawPath ?: return null
+    val lastSlash = path.lastIndexOf('/')
+    if (lastSlash < 0) return null
+    val parentPath = path.substring(0, lastSlash + 1)
+    return runCatching {
+        URI(uri.scheme, uri.rawAuthority, parentPath + checksumManifestFileName, null, null).toASCIIString()
+    }.getOrNull()
+}
+
+internal fun parseExpectedSha256(manifest: String, assetName: String): String? {
+    val targetName = File(assetName).name
+    val lineRegex = Regex("""^([0-9a-fA-F]{64})\s+\*?(.+)$""")
+    return manifest.lineSequence()
+        .map(String::trim)
+        .filter { it.isNotEmpty() && !it.startsWith('#') }
+        .firstNotNullOfOrNull { line ->
+            val match = lineRegex.matchEntire(line) ?: return@firstNotNullOfOrNull null
+            val hash = match.groupValues[1].lowercase(Locale.ROOT)
+            val entryName = File(match.groupValues[2].trim()).name
+            if (entryName == targetName) hash else null
+        }
+}
+
+internal fun computeFileSha256(file: File): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+    FileInputStream(file).use { input ->
+        while (true) {
+            val read = input.read(buffer)
+            if (read <= 0) break
+            digest.update(buffer, 0, read)
+        }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
 }
 
 private fun singleQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"

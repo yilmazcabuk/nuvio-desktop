@@ -117,4 +117,44 @@ class AppUpdaterPlatformDesktopTest {
         assertTrue(script.contains("'/home/user/Nuvio'\\''s.AppImage'"))
         assertTrue(script.contains("xdg-open '/tmp/it'\\''s new.AppImage'"))
     }
+
+    @Test
+    fun checksumManifestUrlReplacesAssetNameInSameReleaseDirectory() {
+        assertEquals(
+            "https://github.com/NuvioMedia/NuvioDesktop/releases/download/v1.2.3/SHA256SUMS.txt",
+            checksumManifestUrl(
+                "https://github.com/NuvioMedia/NuvioDesktop/releases/download/v1.2.3/Nuvio-Windows-x64-1.2.3.msi?foo=bar",
+            ),
+        )
+        assertNull(checksumManifestUrl("not a url"))
+    }
+
+    @Test
+    fun parseExpectedSha256MatchesExactAssetNameInTextAndBinaryFormats() {
+        val hashA = "a".repeat(64)
+        val hashB = "B".repeat(64)
+        val manifest = """
+            # release checksums
+            $hashA  Nuvio-Windows-x64-1.2.3.msi
+            $hashB *release/Nuvio-Linux-x86_64-1.2.3.AppImage
+        """.trimIndent()
+
+        assertEquals(hashA, parseExpectedSha256(manifest, "Nuvio-Windows-x64-1.2.3.msi"))
+        assertEquals(hashB.lowercase(), parseExpectedSha256(manifest, "Nuvio-Linux-x86_64-1.2.3.AppImage"))
+        assertNull(parseExpectedSha256(manifest, "Nuvio-macOS-arm64-1.2.3.dmg"))
+    }
+
+    @Test
+    fun computeFileSha256MatchesKnownDigest() {
+        val tempFile = File.createTempFile("nuvio-updater-sha256-", ".bin")
+        try {
+            tempFile.writeText("nuvio")
+            assertEquals(
+                "83f41b253eebe749bd32512d0985d2562207126cf1c10b1f8dabac552ed7f061",
+                computeFileSha256(tempFile),
+            )
+        } finally {
+            tempFile.delete()
+        }
+    }
 }
