@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.deeplink.handleAppUrl
 import com.nuvio.app.core.diagnostics.SentryInitializer
 import com.nuvio.app.core.network.DesktopDevelopmentServer
+import com.nuvio.app.core.rust.NuvioCoreRustBridge
 import com.nuvio.app.core.storage.DesktopJnaBootstrap
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.core.ui.ProvideDesktopWindowInsets
@@ -86,6 +87,12 @@ fun main(args: Array<String>) {
     applyDesktopRendererPreference()
     SentryInitializer.start()
     DesktopJnaBootstrap.configure()
+    val rustCoreVersion = NuvioCoreRustBridge.version()
+    if (rustCoreVersion != null) {
+        log.i { "Loaded nuvio-core Rust library v$rustCoreVersion" }
+    } else {
+        log.w { "nuvio-core Rust library unavailable; using Kotlin core fallback" }
+    }
     configureDesktopQuickJsLibrary()
     configureDesktopChrome()
     configureLinuxSwingGlobalsBeforeAwt()

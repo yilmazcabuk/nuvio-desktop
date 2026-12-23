@@ -1456,6 +1456,20 @@ tasks.matching {
     dependsOn(":desktopSentry:generateSentryDebugMetaPropertiesjava")
 }
 
+tasks.withType<ProcessResources>().configureEach {
+    if (isWindowsHost && (name == "desktopProcessResources" || name == "processDesktopMainResources")) {
+        val rustCoreDll = listOf(
+            rootProject.file("../nuvio-core/target/release/nuvio_core_ffi.dll"),
+            rootProject.file("../nuvio-core/target/debug/nuvio_core_ffi.dll"),
+        ).firstOrNull(File::isFile)
+        if (rustCoreDll != null) {
+            from(rustCoreDll) {
+                into("native/windows")
+            }
+        }
+    }
+}
+
 compose.desktop {
     application {
         javaHome = desktopLauncher.get().metadata.installationPath.asFile.absolutePath
