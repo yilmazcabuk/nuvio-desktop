@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
@@ -15,6 +16,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal class DiscordDisconnected : Exception()
 
@@ -36,6 +40,7 @@ internal suspend fun DiscordIpcClient.publishPresence(
 }
 
 private const val ReconnectDelayMs = 15_000L
+private const val ShutdownTimeoutMs = 1_500L
 
 // Discord activity type: 0 = Playing, 2 = Listening, 3 = Watching, 5 = Competing.
 // Nuvio is a media app, so every presence it publishes is a Watching one -- including the menus,
@@ -46,7 +51,10 @@ internal object DiscordPresenceManager {
     private val log = Logger.withTag("DiscordPresenceManager")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val client = DiscordIpcClient(DiscordConfig.CLIENT_ID)
+    private val lifecycleMutex = Mutex()
+    @Volatile
     private var syncJob: Job? = null
+    @Volatile
     private var lastActivity: DiscordActivity? = null
 
     fun start() {
@@ -60,11 +68,15 @@ internal object DiscordPresenceManager {
     }
 
     fun shutdown() {
-        runBlocking { stopSync() }
+        runBlocking {
+            withTimeoutOrNull(ShutdownTimeoutMs) {
+                stopSync()
+            } ?: log.w { "Discord IPC shutdown timed out" }
+        }
     }
 
-    private suspend fun startSync() {
-        syncJob?.cancel()
+    private suspend fun startSync() = lifecycleMutex.withLock {
+        syncJob?.cancelAndJoin()
         syncJob = scope.launch {
             while (isActive) {
                 val connected = client.connect()
@@ -81,8 +93,8 @@ internal object DiscordPresenceManager {
         }
     }
 
-    private suspend fun stopSync() {
-        syncJob?.cancel()
+    private suspend fun stopSync() = lifecycleMutex.withLock {
+        syncJob?.cancelAndJoin()
         syncJob = null
         if (lastActivity != null) client.setActivity(null)
         delay(300L)
