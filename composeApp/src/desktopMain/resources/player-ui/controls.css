@@ -1833,6 +1833,7 @@ button:disabled {
 .chapter-row-lead svg {
   width: 20px;
   height: 20px;
+  color: var(--theme-accent);
   fill: var(--theme-accent);
 }
 
