@@ -55,6 +55,15 @@ data class PersistedPlayerTrackPreference(
     val audioName: String? = null,
     val audioTrackId: String? = null,
     val subtitleIsForced: Boolean? = null,
+    val secondarySubtitleType: String? = null,
+    val secondarySubtitleLanguage: String? = null,
+    val secondarySubtitleName: String? = null,
+    val secondarySubtitleTrackId: String? = null,
+    val secondaryAddonSubtitleId: String? = null,
+    val secondaryAddonSubtitleUrl: String? = null,
+    val secondaryAddonSubtitleItemId: String? = null,
+    val secondaryAddonSubtitleAddonName: String? = null,
+    val secondarySubtitleIsForced: Boolean? = null,
 )
 
 object PersistedSubtitleSelectionType {
@@ -106,6 +115,43 @@ fun PersistedPlayerTrackPreference.withAddonSubtitle(subtitle: AddonSubtitle, it
     addonSubtitleAddonName = subtitle.addonName,
     subtitleIsForced = null,
 )
+
+fun PersistedPlayerTrackPreference.withSecondaryInternalSubtitle(track: SubtitleTrack?) = copy(
+    secondarySubtitleType = if (track == null) PersistedSubtitleSelectionType.DISABLED else PersistedSubtitleSelectionType.INTERNAL,
+    secondarySubtitleLanguage = track?.language,
+    secondarySubtitleName = track?.label,
+    secondarySubtitleTrackId = track?.id,
+    secondarySubtitleIsForced = track?.isForced,
+    secondaryAddonSubtitleId = null,
+    secondaryAddonSubtitleUrl = null,
+    secondaryAddonSubtitleItemId = null,
+    secondaryAddonSubtitleAddonName = null,
+)
+
+fun PersistedPlayerTrackPreference.withSecondaryAddonSubtitle(subtitle: AddonSubtitle, itemId: String?) = copy(
+    secondarySubtitleType = PersistedSubtitleSelectionType.ADDON,
+    secondarySubtitleLanguage = subtitle.language,
+    secondarySubtitleName = subtitle.display,
+    secondarySubtitleTrackId = null,
+    secondaryAddonSubtitleId = subtitle.id,
+    secondaryAddonSubtitleUrl = subtitle.url,
+    secondaryAddonSubtitleItemId = itemId,
+    secondaryAddonSubtitleAddonName = subtitle.addonName,
+    secondarySubtitleIsForced = null,
+)
+
+fun PersistedPlayerTrackPreference.asSecondarySubtitlePreference(): PersistedPlayerTrackPreference =
+    PersistedPlayerTrackPreference(
+        subtitleType = secondarySubtitleType,
+        subtitleLanguage = secondarySubtitleLanguage,
+        subtitleName = secondarySubtitleName,
+        subtitleTrackId = secondarySubtitleTrackId,
+        addonSubtitleId = secondaryAddonSubtitleId,
+        addonSubtitleUrl = secondaryAddonSubtitleUrl,
+        addonSubtitleItemId = secondaryAddonSubtitleItemId,
+        addonSubtitleAddonName = secondaryAddonSubtitleAddonName,
+        subtitleIsForced = secondarySubtitleIsForced,
+    )
 
 fun subtitleDelayForCue(capturedMs: Long, startMs: Long): Int =
     (capturedMs - startMs - SUBTITLE_AUTO_SYNC_REACTION_COMPENSATION_MS)

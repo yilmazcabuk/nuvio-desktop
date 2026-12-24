@@ -154,6 +154,8 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         preferredSubtitleSelectionApplied = false
         isUserExplicitAudioSelection = false
         isUserExplicitSubtitleSelection = false
+        isUserExplicitSecondarySubtitleSelection = false
+        secondarySubtitleRestoreApplied = false
         hasScannedTextTracksOnce = false
         selectedSubtitleIndex = -1
         selectedAddonSubtitleId = null
@@ -379,13 +381,19 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         preferredAudioSelectionApplied,
         preferredSubtitleSelectionApplied,
         trackPreferenceRestoreApplied,
+        secondarySubtitleRestoreApplied,
         addonSubtitles,
         isLoadingAddonSubtitles,
     ) {
         if (playerController == null || playbackSnapshot.isLoading) {
             return@LaunchedEffect
         }
-        if (trackPreferenceRestoreApplied && preferredAudioSelectionApplied && preferredSubtitleSelectionApplied) {
+        val allSelectionsReady =
+            trackPreferenceRestoreApplied &&
+                preferredAudioSelectionApplied &&
+                preferredSubtitleSelectionApplied &&
+                secondarySubtitleRestoreApplied
+        if (allSelectionsReady) {
             // Addon subtitles usually arrive after the first selection pass; one of them may rank higher.
             if (addonSubtitles.isNotEmpty() && !isLoadingAddonSubtitles) refreshTracks()
             return@LaunchedEffect
@@ -393,7 +401,11 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
 
         repeat(10) {
             refreshTracks()
-            if (trackPreferenceRestoreApplied && preferredAudioSelectionApplied && preferredSubtitleSelectionApplied) {
+            if (trackPreferenceRestoreApplied &&
+                preferredAudioSelectionApplied &&
+                preferredSubtitleSelectionApplied &&
+                secondarySubtitleRestoreApplied
+            ) {
                 return@LaunchedEffect
             }
             delay(300)

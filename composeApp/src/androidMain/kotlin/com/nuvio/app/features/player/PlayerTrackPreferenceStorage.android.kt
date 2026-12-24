@@ -6,10 +6,12 @@ internal actual object PlayerTrackPreferenceStorage : PlayerTrackPreferences(Pla
     fun initialize(context: Context) = store.initialize(context)
 
     // Keep a track's fields in a single SharedPreferences edit, including removals.
-    override fun writeTrack(fields: Map<String, String?>, forcedKey: String, forced: Boolean?) {
+    override fun writeTrack(fields: Map<String, String?>, booleans: Map<String, Boolean?>) {
         store.preferences?.edit()?.apply {
             fields.forEach { (key, value) -> putString(key, value) }
-            if (forced == null) remove(forcedKey) else putBoolean(forcedKey, forced)
+            booleans.forEach { (key, value) ->
+                if (value == null) remove(key) else putBoolean(key, value)
+            }
         }?.apply()
     }
 }

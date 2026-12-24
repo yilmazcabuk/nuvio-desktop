@@ -132,6 +132,48 @@ class PlayerPreferenceStorageTest {
         assertEquals(if (desktop) 0 else null, tracks.loadAudioDelayMs("speaker"))
     }
 
+    @Test
+    fun secondarySubtitlePreferencesPersistIndependentlyFromPrimary() = forEachPlatform { platform, store ->
+        val tracks = PlayerTrackPreferences(platform, store)
+        val primary = SubtitleTrack(index = 0, id = "sub-en", label = "English", language = "en")
+        val secondaryInternal = SubtitleTrack(index = 1, id = "sub-tr", label = "Turkish", language = "tr")
+        val secondaryAddon = AddonSubtitle(
+            id = "os-tr-1",
+            url = "https://subs.example/tr.srt",
+            language = "tr",
+            display = "Turkish (OpenSubtitles)",
+            addonName = "OpenSubtitles",
+        )
+
+        val withBothInternal = PersistedPlayerTrackPreference()
+            .withInternalSubtitle(primary)
+            .withSecondaryInternalSubtitle(secondaryInternal)
+        tracks.save("series-1", withBothInternal)
+        val loadedInternal = tracks.load("series-1")
+        assertEquals(withBothInternal, loadedInternal)
+        assertEquals("tr", loadedInternal?.asSecondarySubtitlePreference()?.subtitleLanguage)
+        assertEquals("sub-tr", loadedInternal?.asSecondarySubtitlePreference()?.subtitleTrackId)
+
+        val withSecondaryAddon = loadedInternal!!.withSecondaryAddonSubtitle(secondaryAddon, "ep-1")
+        tracks.save("series-1", withSecondaryAddon)
+        val loadedAddon = tracks.load("series-1")
+        assertEquals(withSecondaryAddon, loadedAddon)
+        assertEquals("en", loadedAddon?.subtitleLanguage)
+        assertEquals(
+            "https://subs.example/tr.srt",
+            persistedAddonSubtitleUrlForItem(loadedAddon!!.asSecondarySubtitlePreference(), "ep-1"),
+        )
+        assertNull(persistedAddonSubtitleUrlForItem(loadedAddon.asSecondarySubtitlePreference(), "ep-2"))
+
+        val withSecondaryDisabled = loadedAddon.withSecondaryInternalSubtitle(null)
+        tracks.save("series-1", withSecondaryDisabled)
+        val loadedDisabled = tracks.load("series-1")
+        assertEquals(PersistedSubtitleSelectionType.INTERNAL, loadedDisabled?.subtitleType)
+        assertEquals(PersistedSubtitleSelectionType.DISABLED, loadedDisabled?.secondarySubtitleType)
+        assertNull(loadedDisabled?.secondarySubtitleLanguage)
+        assertNull(loadedDisabled?.secondaryAddonSubtitleUrl)
+    }
+
     private fun forEachPlatform(check: (PlayerPreferencePlatform, PlatformPreferences) -> Unit) {
         for (platform in PlayerPreferencePlatform.entries) {
             val name = "player-test-${UUID.randomUUID()}"

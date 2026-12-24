@@ -177,11 +177,13 @@ internal fun PlayerScreenRuntime.resetIdentityStateIfNeeded() {
 
 private fun PlayerScreenRuntime.resetTrackSelectionState() {
     trackPreferenceRestoreApplied = false
+    secondarySubtitleRestoreApplied = false
     preferredAudioSelectionApplied = false
     appliedAudioPreferences = null
     isUserExplicitAudioSelection = false
     preferredSubtitleSelectionApplied = false
     isUserExplicitSubtitleSelection = false
+    isUserExplicitSecondarySubtitleSelection = false
     hasScannedTextTracksOnce = false
     audioTracks = emptyList()
     subtitleTracks = emptyList()

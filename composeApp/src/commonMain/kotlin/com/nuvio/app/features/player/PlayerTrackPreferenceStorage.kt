@@ -19,6 +19,15 @@ private const val audioNameKey = "audio_name"
 private const val audioTrackIdKey = "audio_track_id"
 private const val subtitleDelayMsKey = "subtitle_delay_ms"
 private const val audioDelayMsKey = "audio_delay_ms"
+private const val secondarySubtitleTypeKey = "secondary_subtitle_type"
+private const val secondarySubtitleLanguageKey = "secondary_subtitle_language"
+private const val secondarySubtitleNameKey = "secondary_subtitle_name"
+private const val secondarySubtitleTrackIdKey = "secondary_subtitle_track_id"
+private const val secondarySubtitleIsForcedKey = "secondary_subtitle_is_forced"
+private const val secondaryAddonSubtitleIdKey = "secondary_addon_subtitle_id"
+private const val secondaryAddonSubtitleUrlKey = "secondary_addon_subtitle_url"
+private const val secondaryAddonSubtitleItemIdKey = "secondary_addon_subtitle_item_id"
+private const val secondaryAddonSubtitleAddonNameKey = "secondary_addon_subtitle_addon_name"
 
 internal open class PlayerTrackPreferences(
     private val platform: PlayerPreferencePlatform,
@@ -39,6 +48,15 @@ internal open class PlayerTrackPreferences(
             audioLanguage = loadString(audioLanguageKey, id),
             audioName = loadString(audioNameKey, id),
             audioTrackId = loadString(audioTrackIdKey, id),
+            secondarySubtitleType = loadString(secondarySubtitleTypeKey, id),
+            secondarySubtitleLanguage = loadString(secondarySubtitleLanguageKey, id),
+            secondarySubtitleName = loadString(secondarySubtitleNameKey, id),
+            secondarySubtitleTrackId = loadString(secondarySubtitleTrackIdKey, id),
+            secondarySubtitleIsForced = store.getBoolean(scopedKey(secondarySubtitleIsForcedKey, id)),
+            secondaryAddonSubtitleId = loadString(secondaryAddonSubtitleIdKey, id),
+            secondaryAddonSubtitleUrl = loadString(secondaryAddonSubtitleUrlKey, id),
+            secondaryAddonSubtitleItemId = loadString(secondaryAddonSubtitleItemIdKey, id),
+            secondaryAddonSubtitleAddonName = loadString(secondaryAddonSubtitleAddonNameKey, id),
         )
         return platform.selectedTracks(preference)
     }
@@ -57,13 +75,29 @@ internal open class PlayerTrackPreferences(
             scopedKey(audioLanguageKey, id) to preference.audioLanguage,
             scopedKey(audioNameKey, id) to preference.audioName,
             scopedKey(audioTrackIdKey, id) to preference.audioTrackId,
+            scopedKey(secondarySubtitleTypeKey, id) to preference.secondarySubtitleType,
+            scopedKey(secondarySubtitleLanguageKey, id) to preference.secondarySubtitleLanguage,
+            scopedKey(secondarySubtitleNameKey, id) to preference.secondarySubtitleName,
+            scopedKey(secondarySubtitleTrackIdKey, id) to preference.secondarySubtitleTrackId,
+            scopedKey(secondaryAddonSubtitleIdKey, id) to preference.secondaryAddonSubtitleId,
+            scopedKey(secondaryAddonSubtitleUrlKey, id) to preference.secondaryAddonSubtitleUrl,
+            scopedKey(secondaryAddonSubtitleItemIdKey, id) to preference.secondaryAddonSubtitleItemId,
+            scopedKey(secondaryAddonSubtitleAddonNameKey, id) to preference.secondaryAddonSubtitleAddonName,
         ).mapValues { (_, value) -> value?.takeIf(String::isNotBlank) }
-        writeTrack(fields, scopedKey(subtitleIsForcedKey, id), preference.subtitleIsForced)
+        writeTrack(
+            fields = fields,
+            booleans = mapOf(
+                scopedKey(subtitleIsForcedKey, id) to preference.subtitleIsForced,
+                scopedKey(secondarySubtitleIsForcedKey, id) to preference.secondarySubtitleIsForced,
+            ),
+        )
     }
 
-    protected open fun writeTrack(fields: Map<String, String?>, forcedKey: String, forced: Boolean?) {
+    protected open fun writeTrack(fields: Map<String, String?>, booleans: Map<String, Boolean?>) {
         fields.forEach { (key, value) -> store.putString(key, value) }
-        if (forced == null) store.remove(forcedKey) else store.putBoolean(forcedKey, forced)
+        booleans.forEach { (key, value) ->
+            if (value == null) store.remove(key) else store.putBoolean(key, value)
+        }
     }
 
     fun loadSubtitleDelayMs(videoId: String): Int? {

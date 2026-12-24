@@ -1288,12 +1288,14 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
             }
             selectedSecondarySubtitleIndex = index
             selectedSecondaryAddonSubtitleId = null
+            persistSecondaryInternalSubtitlePreference(subtitleTracks.firstOrNull { it.index == index })
             playerController?.selectSecondarySubtitleTrack(index)
         }
         "selectSecondaryAddonSubtitle" -> {
             val addon = visibleAddonSubtitles.getOrNull(value.toInt()) ?: return true
             selectedSecondaryAddonSubtitleId = addon.selectionKey
             selectedSecondarySubtitleIndex = -1
+            persistSecondaryAddonSubtitlePreference(addon)
             playerController?.setSecondarySubtitleUri(addon.url)
         }
         "subtitleVisibility" -> playerController?.setSubtitleVisible(value != 0.0)
@@ -2261,11 +2263,13 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
         onSecondaryBuiltInSubtitleTrackSelected = { index ->
             selectedSecondarySubtitleIndex = index
             selectedSecondaryAddonSubtitleId = null
+            persistSecondaryInternalSubtitlePreference(subtitleTracks.firstOrNull { it.index == index })
             playerController?.selectSecondarySubtitleTrack(index)
         },
         onSecondaryAddonSubtitleSelected = { addon ->
             selectedSecondaryAddonSubtitleId = addon.selectionKey
             selectedSecondarySubtitleIndex = -1
+            persistSecondaryAddonSubtitlePreference(addon)
             playerController?.setSecondarySubtitleUri(addon.url)
         },
         onSubtitleStyleChanged = { style ->

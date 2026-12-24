@@ -59,6 +59,86 @@ internal fun PlayerScreenRuntime.persistAddonSubtitlePreference(subtitle: AddonS
     playbackPreferences.selectAddonSubtitle(parentMetaId, subtitle, subtitlePreferenceItemId)
 }
 
+internal fun PlayerScreenRuntime.persistSecondaryInternalSubtitlePreference(track: SubtitleTrack?) {
+    isUserExplicitSecondarySubtitleSelection = true
+    secondarySubtitleRestoreApplied = true
+    playbackPreferences.selectSecondaryInternalSubtitle(parentMetaId, track)
+}
+
+internal fun PlayerScreenRuntime.persistSecondaryAddonSubtitlePreference(subtitle: AddonSubtitle) {
+    isUserExplicitSecondarySubtitleSelection = true
+    secondarySubtitleRestoreApplied = true
+    playbackPreferences.selectSecondaryAddonSubtitle(parentMetaId, subtitle, subtitlePreferenceItemId)
+}
+
+internal fun PlayerScreenRuntime.restorePersistedSecondarySubtitlePreferenceIfNeeded() {
+    if (secondarySubtitleRestoreApplied || isUserExplicitSecondarySubtitleSelection) return
+    val ctrl = playerController ?: return
+    if (!ctrl.supportsSecondarySubtitles) {
+        secondarySubtitleRestoreApplied = true
+        return
+    }
+    val preference = playbackPreferences.tracks(parentMetaId)?.asSecondarySubtitlePreference()
+    val secondaryType = preference?.subtitleType
+    if (preference == null || secondaryType.isNullOrBlank()) {
+        secondarySubtitleRestoreApplied = true
+        return
+    }
+
+    when (secondaryType) {
+        PersistedSubtitleSelectionType.DISABLED -> {
+            ctrl.selectSecondarySubtitleTrack(-1)
+            selectedSecondarySubtitleIndex = -1
+            selectedSecondaryAddonSubtitleId = null
+            secondarySubtitleRestoreApplied = true
+        }
+        PersistedSubtitleSelectionType.INTERNAL -> {
+            if (subtitleTracks.isEmpty()) return
+            val restoredIndex = findPersistedSubtitleTrackIndex(subtitleTracks, preference)
+            if (restoredIndex >= 0) {
+                ctrl.selectSecondarySubtitleTrack(restoredIndex)
+                selectedSecondarySubtitleIndex = restoredIndex
+                selectedSecondaryAddonSubtitleId = null
+            }
+            secondarySubtitleRestoreApplied = true
+        }
+        PersistedSubtitleSelectionType.ADDON -> {
+            val persistedUrl = persistedAddonSubtitleUrlForItem(
+                preference = preference,
+                itemId = subtitlePreferenceItemId,
+            )
+            if (persistedUrl != null) {
+                selectedSecondaryAddonSubtitleId = preference.addonSubtitleId ?: persistedUrl
+                selectedSecondarySubtitleIndex = -1
+                ctrl.setSecondarySubtitleUri(persistedUrl)
+                secondarySubtitleRestoreApplied = true
+            } else {
+                val fetchKey = addonSubtitleFetchKey.takeUnless {
+                    activeSourceUrl.startsWith("file:") && externalSubtitles.isNotEmpty()
+                }
+                if (fetchKey != null && autoFetchedAddonSubtitlesForKey != fetchKey) return
+
+                val subtitle = findPersistedAddonSubtitle(addonSubtitles, preference)
+                if (isLoadingAddonSubtitles && !canRestoreAddonSubtitleWhileLoading(subtitle, preference)) {
+                    return
+                }
+                if (subtitle != null) {
+                    selectedSecondaryAddonSubtitleId = subtitle.selectionKey
+                    selectedSecondarySubtitleIndex = -1
+                    ctrl.setSecondarySubtitleUri(subtitle.url)
+                } else {
+                    selectedSecondaryAddonSubtitleId = null
+                    selectedSecondarySubtitleIndex = -1
+                }
+                secondarySubtitleRestoreApplied = true
+            }
+        }
+        else -> {
+            secondarySubtitleRestoreApplied = true
+        }
+    }
+}
+
 internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Boolean {
     if (trackPreferenceRestoreApplied) return true
     // A pending carry-over describes the selection playing right now; it wins over the stored
@@ -164,6 +244,7 @@ internal fun PlayerScreenRuntime.refreshTracks() {
     }
 
     val subtitlePreferenceReady = restorePersistedTrackPreferenceIfNeeded()
+    restorePersistedSecondarySubtitlePreferenceIfNeeded()
 
     val preferredAudioTargets = preferredAudioLanguageTargets
 

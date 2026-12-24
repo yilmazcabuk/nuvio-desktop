@@ -30,6 +30,12 @@ class EditPlaybackPreferences(private val store: PlaybackPreferenceStore) {
     fun selectAddonSubtitle(contentId: String, subtitle: AddonSubtitle, itemId: String) =
         update(contentId) { it.withAddonSubtitle(subtitle, itemId) }
 
+    fun selectSecondaryInternalSubtitle(contentId: String, track: SubtitleTrack?) =
+        update(contentId) { it.withSecondaryInternalSubtitle(track) }
+
+    fun selectSecondaryAddonSubtitle(contentId: String, subtitle: AddonSubtitle, itemId: String) =
+        update(contentId) { it.withSecondaryAddonSubtitle(subtitle, itemId) }
+
     fun subtitleDelay(videoId: String): Int = store.loadSubtitleDelayMs(videoId) ?: 0
 
     fun setSubtitleDelay(videoId: String, delayMs: Int): Int =

@@ -32,7 +32,10 @@ enum class PlayerPreferencePlatform {
     /** Desktop ignores a forced flag without a track. Mobile retains it even if false. */
     fun selectedTracks(preference: PersistedPlayerTrackPreference): PersistedPlayerTrackPreference? {
         val empty = if (this == DESKTOP) {
-            PersistedPlayerTrackPreference(subtitleIsForced = preference.subtitleIsForced)
+            PersistedPlayerTrackPreference(
+                subtitleIsForced = preference.subtitleIsForced,
+                secondarySubtitleIsForced = preference.secondarySubtitleIsForced,
+            )
         } else {
             PersistedPlayerTrackPreference()
         }
