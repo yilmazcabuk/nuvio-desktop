@@ -29,7 +29,10 @@ import com.nuvio.app.features.player.toMpvSubtitleFontSize
 import com.nuvio.app.features.player.toMpvSubtitlePosition
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -93,6 +96,11 @@ internal class NativePlayerController(
 
     private val lifecycleLock = Any()
     private val stateReadLock = Any()
+    private val subtitleScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile
+    private var primarySubtitleLoadJob: Job? = null
+    @Volatile
+    private var secondarySubtitleLoadJob: Job? = null
     private var currentNowPlayingTitle: String = ""
     private var currentNowPlayingSubtitle: String = ""
     private var currentArtworkUrl: String = ""
@@ -968,6 +976,11 @@ internal class NativePlayerController(
     }
 
     fun dispose() {
+        primarySubtitleLoadJob?.cancel()
+        primarySubtitleLoadJob = null
+        secondarySubtitleLoadJob?.cancel()
+        secondarySubtitleLoadJob = null
+        subtitleScope.cancel()
         host.resetCursorVisibility()
         val accepted = synchronized(lifecycleLock) {
             if (releaseRequested) {
@@ -1229,7 +1242,11 @@ internal class NativePlayerController(
         NativePlayerBridge.selectAudioTrack(current, trackId)
     }
 
+    override val supportsSecondarySubtitles: Boolean = true
+
     override fun selectSubtitleTrack(index: Int) {
+        primarySubtitleLoadJob?.cancel()
+        primarySubtitleLoadJob = null
         val current = handle.takeIf { it != 0L } ?: return
         if (index < 0) {
             log.d { "selectSubtitleTrack off handle=$current" }
@@ -1246,20 +1263,66 @@ internal class NativePlayerController(
         applyPendingSubtitleSettings()
     }
 
+    override fun selectSecondarySubtitleTrack(index: Int) {
+        secondarySubtitleLoadJob?.cancel()
+        secondarySubtitleLoadJob = null
+        val current = handle.takeIf { it != 0L } ?: return
+        if (index < 0) {
+            log.d { "selectSecondarySubtitleTrack off handle=$current" }
+            NativePlayerBridge.selectSecondarySubtitleTrack(current, -1)
+            return
+        }
+        val tracks = decodeTracks { NativePlayerBridge.subtitleTracksJson(it) }
+        val trackId = resolveTrackId(index, tracks) ?: run {
+            log.w { "selectSecondarySubtitleTrack missing track index=$index count=${tracks.size} handle=$current" }
+            return
+        }
+        log.d { "selectSecondarySubtitleTrack index=$index trackId=$trackId count=${tracks.size} handle=$current" }
+        NativePlayerBridge.selectSecondarySubtitleTrack(current, trackId)
+    }
+
     override fun setSubtitleUri(url: String) {
         log.d { "setSubtitleUri ${url.toPlaybackLogKey()} handle=$handle" }
-        handle.takeIf { it != 0L }?.let { current ->
+        primarySubtitleLoadJob?.cancel()
+        val current = handle.takeIf { it != 0L } ?: return
+        if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
             NativePlayerBridge.clearExternalSubtitles(current)
             NativePlayerBridge.addSubtitleUrl(current, url)
+            return
+        }
+        primarySubtitleLoadJob = subtitleScope.launch {
+            val resolved = DesktopSubtitleNormalizer.prepareForMpv(url)
+            if (!isActive || handle != current) return@launch
+            NativePlayerBridge.clearExternalSubtitles(current)
+            NativePlayerBridge.addSubtitleUrl(current, resolved)
+        }
+    }
+
+    override fun setSecondarySubtitleUri(url: String) {
+        log.d { "setSecondarySubtitleUri ${url.toPlaybackLogKey()} handle=$handle" }
+        secondarySubtitleLoadJob?.cancel()
+        val current = handle.takeIf { it != 0L } ?: return
+        if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
+            NativePlayerBridge.addSecondarySubtitleUrl(current, url)
+            return
+        }
+        secondarySubtitleLoadJob = subtitleScope.launch {
+            val resolved = DesktopSubtitleNormalizer.prepareForMpv(url)
+            if (!isActive || handle != current) return@launch
+            NativePlayerBridge.addSecondarySubtitleUrl(current, resolved)
         }
     }
 
     override fun clearExternalSubtitle() {
+        primarySubtitleLoadJob?.cancel()
+        primarySubtitleLoadJob = null
         log.d { "clearExternalSubtitle handle=$handle" }
         handle.takeIf { it != 0L }?.let(NativePlayerBridge::clearExternalSubtitles)
     }
 
     override fun clearExternalSubtitleAndSelect(trackIndex: Int) {
+        primarySubtitleLoadJob?.cancel()
+        primarySubtitleLoadJob = null
         val current = handle.takeIf { it != 0L } ?: return
         val trackId = if (trackIndex < 0) {
             -1
