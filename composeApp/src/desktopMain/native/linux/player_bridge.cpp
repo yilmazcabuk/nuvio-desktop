@@ -2027,6 +2027,7 @@ JNIEXPORT jlong JNICALL NP(create)(
         mpv_set_option_string(m, "cursor-autohide", "no");
         mpv_set_option_string(m, "keep-open", "yes");
         mpv_set_option_string(m, "sub-ass-override", "no");
+        mpv_set_option_string(m, "sub-codepage", "auto");
         mpv_set_option_string(m, "stop-playback-on-init-failure", "no");
         mpv_set_option_string(m, "volume-max", "200");
         mpv_set_option_string(m, "idle", "yes");
@@ -2371,6 +2372,41 @@ JNIEXPORT void JNICALL NP(selectSubtitleTrack)(JNIEnv *, jobject, jlong handle, 
     int64_t id = trackId;
     if (trackId < 0) mpv_set_property_string(p->mpv, "sid", "no");
     else mpv_set_property(p->mpv, "sid", MPV_FORMAT_INT64, &id);
+}
+
+JNIEXPORT void JNICALL NP(selectSecondarySubtitleTrack)(JNIEnv *, jobject, jlong handle, jint trackId) {
+    Player *p = asPlayer(handle);
+    if (!p) return;
+    int64_t id = trackId;
+    if (trackId < 0) mpv_set_property_string(p->mpv, "secondary-sid", "no");
+    else mpv_set_property(p->mpv, "secondary-sid", MPV_FORMAT_INT64, &id);
+}
+
+JNIEXPORT void JNICALL NP(addSecondarySubtitleUrl)(JNIEnv *env, jobject, jlong handle, jstring url) {
+    Player *p = asPlayer(handle);
+    if (!p) return;
+    std::string sub = jstringToUtf8(env, url);
+    if (sub.empty()) return;
+    const char *cmd[] = {"sub-add", sub.c_str(), "auto", nullptr};
+    mpv_command(p->mpv, cmd);
+    int64_t count = 0;
+    if (mpv_get_property(p->mpv, "track-list/count", MPV_FORMAT_INT64, &count) >= 0) {
+        for (int64_t i = count - 1; i >= 0; i--) {
+            std::string prefix = "track-list/" + std::to_string(i);
+            char *type = mpv_get_property_string(p->mpv, (prefix + "/type").c_str());
+            int ext = 0;
+            mpv_get_property(p->mpv, (prefix + "/external").c_str(), MPV_FORMAT_FLAG, &ext);
+            bool match = type && std::string(type) == "sub" && ext != 0;
+            if (type) mpv_free(type);
+            if (match) {
+                int64_t tid = -1;
+                if (mpv_get_property(p->mpv, (prefix + "/id").c_str(), MPV_FORMAT_INT64, &tid) >= 0 && tid >= 0) {
+                    mpv_set_property(p->mpv, "secondary-sid", MPV_FORMAT_INT64, &tid);
+                    return;
+                }
+            }
+        }
+    }
 }
 
 JNIEXPORT void JNICALL NP(addSubtitleUrl)(JNIEnv *env, jobject, jlong handle, jstring url) {

@@ -1285,6 +1285,48 @@ public:
         mpvApi().setProperty(mpv, "sid", MPV_FORMAT_INT64, &id);
     }
 
+    void selectSecondarySubtitleTrackId(int trackId) {
+        int64_t previousExternal = -1;
+        {
+            std::lock_guard<std::mutex> lock(mpvMutex);
+            if (!mpv) return;
+            previousExternal = secondaryExternalTrackId;
+            secondaryExternalTrackId = -1;
+            if (trackId < 0) {
+                mpvApi().setPropertyString(mpv, "secondary-sid", "no");
+            } else {
+                int64_t id = trackId;
+                mpvApi().setProperty(mpv, "secondary-sid", MPV_FORMAT_INT64, &id);
+            }
+        }
+        if (previousExternal >= 0 && previousExternal != trackId) {
+            command({"sub-remove", std::to_string(previousExternal)});
+        }
+    }
+
+    void addSecondarySubtitleUrl(const std::string &url) {
+        if (url.empty()) return;
+        selectSecondarySubtitleTrackId(-1);
+        command({"sub-add", url, "auto"});
+        long long count = int64Property("track-list/count", 0);
+        for (long long index = count - 1; index >= 0; index--) {
+            std::string prefix = "track-list/" + std::to_string(index);
+            std::string type = stringProperty((prefix + "/type").c_str(), "");
+            bool external = flagProperty((prefix + "/external").c_str(), false);
+            if (type == "sub" && external) {
+                long long trackId = int64Property((prefix + "/id").c_str(), -1);
+                if (trackId >= 0) {
+                    std::lock_guard<std::mutex> lock(mpvMutex);
+                    if (!mpv) return;
+                    secondaryExternalTrackId = trackId;
+                    int64_t id = trackId;
+                    mpvApi().setProperty(mpv, "secondary-sid", MPV_FORMAT_INT64, &id);
+                    return;
+                }
+            }
+        }
+    }
+
     void addSubtitleUrl(const std::string &url) {
         if (url.empty()) return;
         command({"sub-add", url, "select"});
@@ -1488,6 +1530,7 @@ private:
 
     std::mutex mpvMutex;
     mpv_handle *mpv = nullptr;
+    int64_t secondaryExternalTrackId = -1;
     std::thread eventThread;
     std::atomic_bool stopping = false;
     bool rtxSuperResolution = false;
@@ -1846,6 +1889,7 @@ private:
             setMpvOptionStringLocked("input-vo-keyboard", "no");
             setMpvOptionStringLocked("keep-open", "yes");
             setMpvOptionStringLocked("sub-ass-override", "no");
+            setMpvOptionStringLocked("sub-codepage", "auto");
             setMpvOptionStringLocked("stop-playback-on-init-failure", "no");
             setMpvOptionStringLocked("volume-max", "200");
             setMpvOptionStringLocked("vo", "gpu-next,gpu,");
@@ -2361,7 +2405,12 @@ private:
         return 0.0;
     }
 
-    void removeExternalSubtitleTracks() {
+    void removeExternalSubtitleTracks(bool includeSecondary = false) {
+        int64_t keepSecondary = -1;
+        if (!includeSecondary) {
+            std::lock_guard<std::mutex> lock(mpvMutex);
+            keepSecondary = secondaryExternalTrackId;
+        }
         long long count = int64Property("track-list/count", 0);
         if (count <= 0) return;
         for (long long index = count - 1; index >= 0; index--) {
@@ -2370,7 +2419,7 @@ private:
             bool external = flagProperty((prefix + "/external").c_str(), false);
             if (type == "sub" && external) {
                 long long trackId = int64Property((prefix + "/id").c_str(), -1);
-                if (trackId >= 0) {
+                if (trackId >= 0 && trackId != keepSecondary) {
                     command({"sub-remove", std::to_string(trackId)});
                 }
             }
@@ -3128,6 +3177,18 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_selectSubtitleTrack(JNIEnv *, jobject, jlong handle, jint trackId) {
     auto player = playerFromHandle(handle);
     if (player) player->selectSubtitleTrackId(trackId);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_selectSecondarySubtitleTrack(JNIEnv *, jobject, jlong handle, jint trackId) {
+    auto player = playerFromHandle(handle);
+    if (player) player->selectSecondarySubtitleTrackId(trackId);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_addSecondarySubtitleUrl(JNIEnv *env, jobject, jlong handle, jstring url) {
+    auto player = playerFromHandle(handle);
+    if (player) player->addSecondarySubtitleUrl(jstringToUtf8(env, url));
 }
 
 extern "C" JNIEXPORT void JNICALL

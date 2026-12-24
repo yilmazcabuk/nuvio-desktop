@@ -1771,6 +1771,7 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     setMpvOptionString(_mpv, "input-vo-keyboard", "no");
     setMpvOptionString(_mpv, "keep-open", "yes");
     setMpvOptionString(_mpv, "sub-ass-override", "no");
+    setMpvOptionString(_mpv, "sub-codepage", "auto");
     setMpvOptionString(_mpv, "volume-max", "200");
     setMpvOptionString(_mpv, "vo", "libmpv");
     setMpvOptionString(_mpv, "ao", "avfoundation,coreaudio,");
@@ -2597,6 +2598,41 @@ static void nuvioMpvWakeup(void *ctx) {
     }
     int64_t id = trackId;
     mpv_set_property(_mpv, "sid", MPV_FORMAT_INT64, &id);
+}
+
+- (void)selectSecondarySubtitleTrackId:(int)trackId {
+    if (!_mpv) return;
+    if (trackId < 0) {
+        [self setStringProperty:"secondary-sid" value:@"no"];
+        return;
+    }
+    int64_t id = trackId;
+    mpv_set_property(_mpv, "secondary-sid", MPV_FORMAT_INT64, &id);
+}
+
+- (void)addSecondarySubtitleUrl:(NSString *)url {
+    if (!_mpv || url.length == 0) return;
+    [self command:@[@"sub-add", url, @"auto"]];
+    int64_t count = 0;
+    if (mpv_get_property(_mpv, "track-list/count", MPV_FORMAT_INT64, &count) >= 0) {
+        for (int64_t i = count - 1; i >= 0; i--) {
+            NSString *typeProp = [NSString stringWithFormat:@"track-list/%lld/type", i];
+            NSString *extProp = [NSString stringWithFormat:@"track-list/%lld/external", i];
+            NSString *idProp = [NSString stringWithFormat:@"track-list/%lld/id", i];
+            char *type = mpv_get_property_string(_mpv, typeProp.UTF8String);
+            int ext = 0;
+            mpv_get_property(_mpv, extProp.UTF8String, MPV_FORMAT_FLAG, &ext);
+            BOOL match = type != NULL && strcmp(type, "sub") == 0 && ext != 0;
+            if (type) mpv_free(type);
+            if (match) {
+                int64_t tid = -1;
+                if (mpv_get_property(_mpv, idProp.UTF8String, MPV_FORMAT_INT64, &tid) >= 0 && tid >= 0) {
+                    mpv_set_property(_mpv, "secondary-sid", MPV_FORMAT_INT64, &tid);
+                    return;
+                }
+            }
+        }
+    }
 }
 
 - (void)addSubtitleUrl:(NSString *)url {
@@ -3877,6 +3913,35 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_selectSubtitleTrac
     MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
     runOnMainAsync(^{
         [player selectSubtitleTrackId:(int)trackId];
+    });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_selectSecondarySubtitleTrack(
+    JNIEnv * /* env */,
+    jobject /* bridge */,
+    jlong handle,
+    jint trackId
+) {
+    if (handle == 0) return;
+    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    runOnMainAsync(^{
+        [player selectSecondarySubtitleTrackId:(int)trackId];
+    });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_addSecondarySubtitleUrl(
+    JNIEnv *env,
+    jobject /* bridge */,
+    jlong handle,
+    jstring url
+) {
+    if (handle == 0) return;
+    std::string subtitleUrl = jstringToString(env, url);
+    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    runOnMainAsync(^{
+        [player addSecondarySubtitleUrl:[NSString stringWithUTF8String:subtitleUrl.c_str()]];
     });
 }
 
