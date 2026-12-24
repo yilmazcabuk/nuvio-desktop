@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -24,16 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.rounded.Build
-import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.Forward10
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.Replay10
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,7 +47,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.material.icons.automirrored.rounded.Toc
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -498,7 +488,7 @@ private fun PlayerHeader(
                 ) {
                     if (onSubmitIntroClick != null) {
                         PlayerHeaderIconButton(
-                            icon = Icons.Rounded.Flag,
+                            icon = SolarIcons.Flag,
                             contentDescription = stringResource(Res.string.submit_intro_action),
                             buttonSize = metrics.headerIconSize + 16.dp,
                             iconSize = metrics.headerIconSize,
@@ -507,7 +497,7 @@ private fun PlayerHeader(
                     }
                     if (onOpenInExternalPlayer != null) {
                         PlayerHeaderIconButton(
-                            icon = Icons.Filled.SwapHoriz,
+                            icon = SolarIcons.SwapHoriz,
                             contentDescription = stringResource(Res.string.streams_open_external_player),
                             buttonSize = metrics.headerIconSize + 16.dp,
                             iconSize = metrics.headerIconSize,
@@ -516,7 +506,7 @@ private fun PlayerHeader(
                     }
                     if (onPartyClick != null) {
                         PlayerHeaderIconButton(
-                            icon = Icons.Rounded.Groups,
+                            icon = SolarIcons.Groups,
                             contentDescription = stringResource(Res.string.party_title),
                             buttonSize = metrics.headerIconSize + 16.dp,
                             iconSize = metrics.headerIconSize,
@@ -525,7 +515,7 @@ private fun PlayerHeader(
                         )
                     }
                     PlayerHeaderIconButton(
-                        icon = if (isLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                        icon = if (isLocked) SolarIcons.LockOpen else SolarIcons.Lock,
                         contentDescription = if (isLocked) {
                             stringResource(Res.string.compose_player_unlock_controls)
                         } else {
@@ -537,7 +527,7 @@ private fun PlayerHeader(
                     )
                     if (onVideoSettingsClick != null) {
                         PlayerHeaderIconButton(
-                            icon = Icons.Rounded.Build,
+                            icon = SolarIcons.Build,
                             contentDescription = stringResource(Res.string.player_action_video_settings),
                             buttonSize = metrics.headerIconSize + 16.dp,
                             iconSize = metrics.headerIconSize,
@@ -599,7 +589,7 @@ private fun CenterControls(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SideControlButton(
-            icon = Icons.Rounded.Replay10,
+            icon = SolarIcons.Replay10,
             contentDescription = stringResource(Res.string.compose_player_seek_back_10),
             metrics = metrics,
             onClick = onSeekBack,
@@ -611,7 +601,7 @@ private fun CenterControls(
             onClick = onTogglePlayback,
         )
         SideControlButton(
-            icon = Icons.Rounded.Forward10,
+            icon = SolarIcons.Forward10,
             contentDescription = stringResource(Res.string.compose_player_seek_forward_10),
             metrics = metrics,
             onClick = onSeekForward,
@@ -742,7 +732,7 @@ private fun ProgressControls(
                     )
                     PlayerActionPillButton(
                         label = formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed),
-                        icon = Icons.Filled.Speed,
+                        icon = SolarIcons.Speed,
                         onClick = onSpeedClick,
                     )
                     PlayerActionPillButton(
@@ -758,7 +748,7 @@ private fun ProgressControls(
                     if (onChaptersClick != null) {
                         PlayerActionPillButton(
                             label = stringResource(Res.string.compose_player_chapters),
-                            icon = Icons.AutoMirrored.Rounded.Toc,
+                            icon = SolarIcons.Toc,
                             onClick = onChaptersClick,
                         )
                     }
@@ -922,7 +912,7 @@ internal fun LockedPlayerOverlay(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Lock,
+                    imageVector = SolarIcons.Lock,
                     contentDescription = stringResource(Res.string.compose_player_unlock_controls),
                     tint = Color.White,
                     modifier = Modifier.size(34.dp),

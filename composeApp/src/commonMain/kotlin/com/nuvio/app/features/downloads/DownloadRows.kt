@@ -1,5 +1,6 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -12,12 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -178,7 +173,7 @@ internal fun DownloadedShowRow(
         },
         trailing = {
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                imageVector = SolarIcons.KeyboardArrowRight,
                 contentDescription = null,
                 tint = tokens.colors.textMuted,
                 modifier = Modifier.padding(horizontal = NuvioTokens.Space.s12),
@@ -288,7 +283,7 @@ private fun TransferButton(
     IconButton(onClick = onClick) {
         if (item.status == DownloadStatus.Failed) {
             Icon(
-                imageVector = Icons.Rounded.Refresh,
+                imageVector = SolarIcons.Refresh,
                 contentDescription = stringResource(Res.string.action_retry),
                 tint = tokens.colors.danger,
             )
@@ -337,7 +332,7 @@ private fun TransferButton(
                     )
                 }
                 Icon(
-                    imageVector = if (isDownloading) Icons.Rounded.Pause else Icons.Rounded.Download,
+                    imageVector = if (isDownloading) SolarIcons.Pause else SolarIcons.Download,
                     contentDescription = stringResource(
                         if (isDownloading) Res.string.compose_action_pause else Res.string.action_resume,
                     ),
@@ -353,7 +348,7 @@ private fun TransferButton(
 private fun MoreActionsButton(onClick: () -> Unit) {
     IconButton(onClick = onClick) {
         Icon(
-            imageVector = Icons.Rounded.MoreVert,
+            imageVector = SolarIcons.MoreVert,
             contentDescription = stringResource(Res.string.details_actions_menu_label),
             tint = MaterialTheme.nuvio.colors.textSecondary,
         )

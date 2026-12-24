@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player.skip
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -25,9 +26,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -245,7 +243,7 @@ fun NextEpisodeCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = Icons.Default.PlayArrow,
+                    imageVector = SolarIcons.PlayArrow,
                     contentDescription = null,
                     tint = if (isPlayable) Color.White else Color.White.copy(alpha = 0.65f),
                     modifier = Modifier.size(13.dp),
@@ -274,7 +272,7 @@ fun NextEpisodeCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Close,
+                        imageVector = SolarIcons.Close,
                         contentDescription = null,
                         tint = Color.White.copy(alpha = 0.65f),
                         modifier = Modifier.size(13.dp),

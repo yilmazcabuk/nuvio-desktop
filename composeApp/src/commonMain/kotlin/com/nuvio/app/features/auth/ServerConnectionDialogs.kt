@@ -1,5 +1,6 @@
 package com.nuvio.app.features.auth
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,8 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -107,7 +106,7 @@ internal fun ServerConnectionMenu(
     Column(modifier = modifier) {
         IconButton(onClick = { expanded = true }) {
             Icon(
-                imageVector = Icons.Rounded.MoreVert,
+                imageVector = SolarIcons.MoreVert,
                 contentDescription = stringResource(Res.string.server_menu_content_description),
                 tint = MaterialTheme.nuvio.colors.textPrimary,
             )

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.search
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,8 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -340,7 +339,7 @@ fun SearchScreen(
                                 {
                                     IconButton(onClick = { query = "" }) {
                                         Icon(
-                                            imageVector = Icons.Rounded.Close,
+                                            imageVector = SolarIcons.Close,
                                             contentDescription = stringResource(Res.string.compose_search_clear),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -579,7 +578,7 @@ internal fun SearchRecentRow(
             modifier = Modifier.focusProperties { canFocus = !isDesktop },
         ) {
             Icon(
-                imageVector = Icons.Rounded.Close,
+                imageVector = SolarIcons.Close,
                 contentDescription = stringResource(Res.string.compose_search_remove_recent_search),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )

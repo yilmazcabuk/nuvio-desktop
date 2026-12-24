@@ -1,5 +1,6 @@
 package com.nuvio.app.features.collection
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,13 +17,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -95,14 +89,14 @@ fun CollectionManagementScreen(
                     }.isFailure
                 }) {
                     Icon(
-                        imageVector = Icons.Rounded.ContentCopy,
+                        imageVector = SolarIcons.ContentCopy,
                         contentDescription = stringResource(Res.string.collections_copy_json),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 IconButton(onClick = { showImportDialog = true }) {
                     Icon(
-                        imageVector = Icons.Rounded.ContentPaste,
+                        imageVector = SolarIcons.ContentPaste,
                         contentDescription = stringResource(Res.string.collections_import),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -150,7 +144,7 @@ fun CollectionManagementScreen(
                     modifier = Modifier.padding(top = 24.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Folder,
+                        imageVector = SolarIcons.Folder,
                         contentDescription = null,
                         modifier = Modifier.size(40.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
@@ -348,7 +342,7 @@ private fun CollectionListItem(
                 onClick = {},
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Menu,
+                    imageVector = SolarIcons.Menu,
                     contentDescription = stringResource(Res.string.action_reorder),
                     modifier = Modifier.size(20.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -360,7 +354,7 @@ private fun CollectionListItem(
                 modifier = Modifier.size(36.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Edit,
+                    imageVector = SolarIcons.Edit,
                     contentDescription = stringResource(Res.string.action_edit),
                     modifier = Modifier.size(20.dp),
                     tint = MaterialTheme.colorScheme.primary,
@@ -371,7 +365,7 @@ private fun CollectionListItem(
                 modifier = Modifier.size(36.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Delete,
+                    imageVector = SolarIcons.Delete,
                     contentDescription = stringResource(Res.string.action_delete),
                     modifier = Modifier.size(20.dp),
                     tint = MaterialTheme.colorScheme.error,

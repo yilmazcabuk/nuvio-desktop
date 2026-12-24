@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -24,8 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.HorizontalDivider
@@ -604,7 +603,7 @@ internal fun HomescreenCatalogRow(
                         onClick = onPinnedDragAttempt,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Lock,
+                            imageVector = SolarIcons.Lock,
                             contentDescription = stringResource(Res.string.settings_homescreen_pinned),
                             tint = tokens.colors.textMuted.copy(alpha = tokens.opacity.medium),
                         )

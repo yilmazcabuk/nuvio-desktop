@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -14,8 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -157,13 +156,13 @@ private fun Star(
             },
     ) {
         Icon(
-            imageVector = Icons.Rounded.Star,
+            imageVector = SolarIcons.Star,
             contentDescription = null,
             tint = emptyColor,
             modifier = Modifier.fillMaxSize(),
         )
         Icon(
-            imageVector = Icons.Rounded.Star,
+            imageVector = SolarIcons.Star,
             contentDescription = null,
             tint = filledColor,
             modifier = Modifier

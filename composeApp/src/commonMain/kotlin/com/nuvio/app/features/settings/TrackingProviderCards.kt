@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -18,8 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -679,7 +678,7 @@ private fun TrackingBrandPrimaryButton(
                 modifier = Modifier.size(18.dp),
             )
             showSyncIcon -> Icon(
-                imageVector = Icons.Rounded.Sync,
+                imageVector = SolarIcons.Sync,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
             )
@@ -785,7 +784,7 @@ internal fun TrackingBrandGlyph(
             contentScale = ContentScale.Fit,
         )
         TrackingBrand.NUVIO -> Icon(
-            imageVector = Icons.Rounded.Sync,
+            imageVector = SolarIcons.Sync,
             contentDescription = contentDescription,
             modifier = modifier,
             tint = MaterialTheme.nuvio.colors.accent,

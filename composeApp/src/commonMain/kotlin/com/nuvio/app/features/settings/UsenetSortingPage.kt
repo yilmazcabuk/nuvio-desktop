@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,12 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -303,11 +298,11 @@ internal fun LazyListScope.usenetSortingContent(isTablet: Boolean) {
                                 color = MaterialTheme.nuvio.colors.textMuted,
                             )
                         }
-                        ActionIcon(Icons.Rounded.SwapVert, stringResource(Res.string.usenet_ranking_ascending)) {
+                        ActionIcon(SolarIcons.SwapVert, stringResource(Res.string.usenet_ranking_ascending)) {
                             edit { it.copy(sort = it.sort.replaced(index, sort.copy(descending = !sort.descending))) }
                         }
                         MoveIcons(index, draft.sort.size) { offset -> edit { it.copy(sort = it.sort.moved(index, offset)) } }
-                        ActionIcon(Icons.Rounded.Close, stringResource(Res.string.usenet_ranking_remove)) {
+                        ActionIcon(SolarIcons.Close, stringResource(Res.string.usenet_ranking_remove)) {
                             edit { it.copy(sort = it.sort.without(index)) }
                         }
                     }
@@ -598,7 +593,7 @@ private fun RuleEditor(
         }
         if (rule.conditions.size < StreamRankingEditing.MAX_CONDITIONS) {
             TextButton(onClick = { onRule(StreamRankingEditing::addCondition) }) {
-                Icon(Icons.Rounded.Add, contentDescription = null)
+                Icon(SolarIcons.Add, contentDescription = null)
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(stringResource(Res.string.usenet_ranking_add_condition))
             }
@@ -627,7 +622,7 @@ private fun ConditionEditor(
                 color = MaterialTheme.nuvio.colors.accent,
                 fontWeight = FontWeight.Medium,
             )
-            ActionIcon(Icons.Rounded.Close, stringResource(Res.string.usenet_ranking_remove), onClick = onRemove)
+            ActionIcon(SolarIcons.Close, stringResource(Res.string.usenet_ranking_remove), onClick = onRemove)
         }
         ChipFlow {
             StreamRankingEditing.operatorsFor(condition.field).forEach { operator ->
@@ -750,8 +745,8 @@ private fun ActionIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, de
 
 @Composable
 private fun MoveIcons(index: Int, count: Int, onMove: (Int) -> Unit) {
-    ActionIcon(Icons.Rounded.KeyboardArrowUp, stringResource(Res.string.usenet_ranking_up), enabled = index > 0) { onMove(-1) }
-    ActionIcon(Icons.Rounded.KeyboardArrowDown, stringResource(Res.string.usenet_ranking_down), enabled = index < count - 1) { onMove(1) }
+    ActionIcon(SolarIcons.KeyboardArrowUp, stringResource(Res.string.usenet_ranking_up), enabled = index > 0) { onMove(-1) }
+    ActionIcon(SolarIcons.KeyboardArrowDown, stringResource(Res.string.usenet_ranking_down), enabled = index < count - 1) { onMove(1) }
 }
 
 @Composable
@@ -769,7 +764,7 @@ private fun ItemActions(index: Int, count: Int, onMove: (Int) -> Unit, onRemove:
 @Composable
 private fun AddButton(text: String, isTablet: Boolean, onClick: () -> Unit) {
     TextButton(onClick = onClick, modifier = Modifier.padding(horizontal = if (isTablet) 12.dp else 8.dp, vertical = 4.dp)) {
-        Icon(Icons.Rounded.Add, contentDescription = null)
+        Icon(SolarIcons.Add, contentDescription = null)
         Spacer(modifier = Modifier.width(6.dp))
         Text(text)
     }

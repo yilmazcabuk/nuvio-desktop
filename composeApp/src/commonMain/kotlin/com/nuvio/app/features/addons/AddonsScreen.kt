@@ -1,5 +1,6 @@
 package com.nuvio.app.features.addons
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,12 +17,6 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Dns
-import androidx.compose.material.icons.rounded.Extension
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -503,7 +498,7 @@ private fun InstalledAddonCard(
         ) {
             AddonIconBadge(
                 imageUrl = manifest?.logoUrl,
-                icon = Icons.Rounded.Extension,
+                icon = SolarIcons.Extension,
                 tint = if (manifest != null) Color(0xFF71BDE8) else MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.width(16.dp))
@@ -546,7 +541,7 @@ private fun InstalledAddonCard(
         ) {
             AddonDragHandle(dragHandleScope)
             NuvioIconActionButton(
-                icon = Icons.Rounded.Refresh,
+                icon = SolarIcons.Refresh,
                 refreshing = addon.isRefreshing,
                 contentDescription = stringResource(Res.string.addons_refresh),
                 tint = MaterialTheme.colorScheme.primary,
@@ -554,14 +549,14 @@ private fun InstalledAddonCard(
             )
             onConfigureClick?.let { onConfigure ->
                 NuvioIconActionButton(
-                    icon = Icons.Rounded.Settings,
+                    icon = SolarIcons.Settings,
                     contentDescription = stringResource(Res.string.addons_configure),
                     tint = MaterialTheme.colorScheme.tertiary,
                     onClick = onConfigure,
                 )
             }
             NuvioIconActionButton(
-                icon = Icons.Rounded.Delete,
+                icon = SolarIcons.Delete,
                 contentDescription = stringResource(Res.string.addons_delete),
                 tint = MaterialTheme.colorScheme.error,
                 onClick = onDeleteClick,
@@ -664,7 +659,7 @@ private fun BuiltInUsenetAddonCard(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top,
         ) {
-            AddonIconBadge(imageUrl = null, icon = Icons.Rounded.Dns, tint = Color(0xFF71BDE8))
+            AddonIconBadge(imageUrl = null, icon = SolarIcons.Dns, tint = Color(0xFF71BDE8))
             Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(

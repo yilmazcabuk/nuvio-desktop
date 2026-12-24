@@ -1,12 +1,10 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,7 +72,7 @@ internal fun LazyListScope.mediaServersSettingsContent(
                     SettingsNavigationRow(
                         title = connection.name,
                         description = connection.statusText(uiState.failures[connection.id]),
-                        icon = Icons.Rounded.Dns,
+                        icon = SolarIcons.Dns,
                         isTablet = isTablet,
                         onClick = { open(connection) },
                     )
@@ -93,7 +91,7 @@ internal fun LazyListScope.mediaServersSettingsContent(
                     SettingsNavigationRow(
                         title = provider.displayName,
                         description = provider.addDescription(),
-                        icon = Icons.Rounded.Add,
+                        icon = SolarIcons.Add,
                         iconPainter = provider.logo(),
                         isTablet = isTablet,
                         onClick = { signIn = ServerSignInRequest(provider) },

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,13 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Brightness6
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FastRewind
-import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -96,12 +90,12 @@ internal fun GestureFeedbackPill(
         Color.White.copy(alpha = 0.15f)
     }
     val icon = when (feedback.icon) {
-        GestureFeedbackIcon.Speed -> Icons.Rounded.Speed
-        GestureFeedbackIcon.Brightness -> Icons.Rounded.Brightness6
-        GestureFeedbackIcon.Volume -> Icons.AutoMirrored.Rounded.VolumeUp
-        GestureFeedbackIcon.VolumeMuted -> Icons.AutoMirrored.Rounded.VolumeOff
-        GestureFeedbackIcon.SeekForward -> Icons.Rounded.FastForward
-        GestureFeedbackIcon.SeekBackward -> Icons.Rounded.FastRewind
+        GestureFeedbackIcon.Speed -> SolarIcons.Speed
+        GestureFeedbackIcon.Brightness -> SolarIcons.Brightness6
+        GestureFeedbackIcon.Volume -> SolarIcons.VolumeUp
+        GestureFeedbackIcon.VolumeMuted -> SolarIcons.VolumeOff
+        GestureFeedbackIcon.SeekForward -> SolarIcons.FastForward
+        GestureFeedbackIcon.SeekBackward -> SolarIcons.FastRewind
     }
     val iconTint = if (feedback.isDanger) Color(0xFFFFC1C1) else Color.White
     val messageText = feedback.messageRes?.let { resource ->

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Column
@@ -16,9 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Visibility
 import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogButtonStyle
@@ -603,7 +601,7 @@ private fun BadgeUrlRow(
                     onClick = onPreview,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Visibility,
+                        imageVector = SolarIcons.Visibility,
                         contentDescription = null,
                         modifier = Modifier.size(tokens.icons.sm),
                     )
@@ -615,7 +613,7 @@ private fun BadgeUrlRow(
                     onClick = onDelete,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Delete,
+                        imageVector = SolarIcons.Delete,
                         contentDescription = stringResource(Res.string.action_delete),
                     )
                 }

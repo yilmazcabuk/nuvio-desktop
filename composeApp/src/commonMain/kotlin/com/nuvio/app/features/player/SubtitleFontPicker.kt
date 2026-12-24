@@ -1,13 +1,12 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -75,7 +74,7 @@ internal fun SubtitleFontPicker(selectedId: String, onSelect: (String) -> Unit, 
                         fonts = SubtitleFonts.installed()
                         if (selectedId == font.id) onSelect("default")
                     }) {
-                        Icon(Icons.Rounded.DeleteOutline, stringResource(Res.string.subtitle_font_remove, font.name))
+                        Icon(SolarIcons.DeleteOutline, stringResource(Res.string.subtitle_font_remove, font.name))
                     }
                 }
             }

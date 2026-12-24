@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,8 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -46,7 +45,7 @@ internal fun UpdateChannelSettingsRow(isTablet: Boolean) {
     SettingsNavigationRow(
         title = stringResource(Res.string.updates_channel_title),
         description = stringResource(Res.string.updates_channel_description),
-        icon = Icons.Rounded.SystemUpdate,
+        icon = SolarIcons.SystemUpdate,
         isTablet = isTablet,
         trailingContent = {
             Text(

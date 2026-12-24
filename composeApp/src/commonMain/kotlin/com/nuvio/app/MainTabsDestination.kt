@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -14,8 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -136,7 +135,7 @@ internal fun MainTabsDestination(
                 FloatingNavigationItem(
                     selected = selectedTab == AppScreenTab.Home,
                     onClick = { onTabSelected(AppScreenTab.Home) },
-                    icon = Icons.Filled.Home,
+                    icon = SolarIcons.Home,
                     label = stringResource(Res.string.compose_nav_home),
                 ),
                 FloatingNavigationItem(
@@ -185,7 +184,7 @@ internal fun MainTabsDestination(
                         NavItem(
                             selected = selectedTab == AppScreenTab.Home,
                             onClick = { onTabSelected(AppScreenTab.Home) },
-                            icon = Icons.Filled.Home,
+                            icon = SolarIcons.Home,
                             contentDescription = stringResource(Res.string.compose_nav_home),
                         )
                         NavItem(

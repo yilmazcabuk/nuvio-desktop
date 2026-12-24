@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -30,8 +31,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -221,7 +220,7 @@ internal fun PlayerProviderFilterRow(
                 label = stringResource(Res.string.streams_refresh),
                 isSelected = false,
                 onClick = onClick,
-                icon = Icons.Rounded.Refresh,
+                icon = SolarIcons.Refresh,
                 iconModifier = Modifier.graphicsLayer { rotationZ = rotation.value },
             )
         },

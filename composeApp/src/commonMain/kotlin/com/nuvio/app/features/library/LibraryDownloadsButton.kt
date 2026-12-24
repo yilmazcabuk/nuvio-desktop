@@ -1,12 +1,11 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -95,7 +94,7 @@ private fun DownloadIcon(
     modifier: Modifier = Modifier,
 ) {
     Icon(
-        imageVector = Icons.Rounded.Download,
+        imageVector = SolarIcons.Download,
         contentDescription = stringResource(Res.string.compose_settings_root_downloads_title),
         modifier = modifier,
         tint = tint,

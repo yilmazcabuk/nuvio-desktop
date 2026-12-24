@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -14,9 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -147,7 +145,7 @@ private fun ThemeChip(
             ) {
                 if (isSelected || theme == AppTheme.CUSTOM) {
                     Icon(
-                        imageVector = if (isSelected) Icons.Default.Check else Icons.Default.Edit,
+                        imageVector = if (isSelected) SolarIcons.Check else SolarIcons.Edit,
                         contentDescription = stringResource(
                             if (isSelected) Res.string.cd_selected else Res.string.custom_theme_edit,
                         ),

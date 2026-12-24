@@ -1,5 +1,6 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -22,8 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -138,7 +137,7 @@ private fun RefreshChip(
 ) {
     val rotation = rememberRefreshRotation(isLoading)
     FilterChip(
-        icon = Icons.Rounded.Refresh,
+        icon = SolarIcons.Refresh,
         contentDescription = stringResource(Res.string.streams_refresh),
         iconModifier = Modifier.graphicsLayer { rotationZ = rotation.value },
         isSelected = false,

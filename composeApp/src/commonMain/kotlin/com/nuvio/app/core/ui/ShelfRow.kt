@@ -24,9 +24,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -117,7 +114,7 @@ private fun BoxScope.ShelfArrow(
         enter = fadeIn(tween(duration)),
         exit = fadeOut(tween(duration)),
     ) {
-        val icon = if (forward) Icons.AutoMirrored.Rounded.KeyboardArrowRight else Icons.AutoMirrored.Rounded.KeyboardArrowLeft
+        val icon = if (forward) SolarIcons.KeyboardArrowRight else SolarIcons.KeyboardArrowLeft
         val button = Modifier.size(40.dp).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f), CircleShape)
         if (visible) {
             NuvioIconActionButton(

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -7,9 +8,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -211,7 +209,7 @@ private fun MediaServerSettingsBody(
             SettingsNavigationRow(
                 title = stringResource(Res.string.servers_refresh_libraries),
                 description = null,
-                icon = Icons.Rounded.Sync,
+                icon = SolarIcons.Sync,
                 enabled = connection.enabled && !refreshing,
                 isTablet = isTablet,
                 trailingContent = if (refreshing) {
@@ -233,7 +231,7 @@ private fun MediaServerSettingsBody(
             SettingsNavigationRow(
                 title = stringResource(Res.string.servers_sign_in_again),
                 description = null,
-                icon = Icons.Rounded.Lock,
+                icon = SolarIcons.Lock,
                 isTablet = isTablet,
                 onClick = {
                     signIn = provider?.let { ServerSignInRequest(it, address = connection.address, username = connection.userName) }

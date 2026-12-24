@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.animation.animateContentSize
 import com.nuvio.app.controller.ControllerFocusZone
 import com.nuvio.app.controller.controllerFocusable
@@ -35,9 +36,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -488,9 +486,9 @@ private fun HomeHeroTrailerMuteButton(
         ) {
             Icon(
                 imageVector = if (muted) {
-                    Icons.AutoMirrored.Rounded.VolumeOff
+                    SolarIcons.VolumeOff
                 } else {
-                    Icons.AutoMirrored.Rounded.VolumeUp
+                    SolarIcons.VolumeUp
                 },
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),

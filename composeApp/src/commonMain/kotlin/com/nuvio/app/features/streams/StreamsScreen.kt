@@ -1,5 +1,6 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -34,11 +35,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -1181,7 +1177,7 @@ private fun DesktopStreamActionsMenu(
     val actions = buildList {
         add(
             DesktopStreamAction(
-                icon = Icons.Rounded.ContentCopy,
+                icon = SolarIcons.ContentCopy,
                 title = stringResource(Res.string.streams_copy_link),
                 onClick = { onCopyLink(stream) },
             ),
@@ -1191,7 +1187,7 @@ private fun DesktopStreamActionsMenu(
         ) {
             add(
                 DesktopStreamAction(
-                    icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                    icon = SolarIcons.OpenInNew,
                     title = stringResource(
                         if (externalPlayerEnabled) {
                             Res.string.streams_open_internal_player
@@ -1206,7 +1202,7 @@ private fun DesktopStreamActionsMenu(
         if (showDownloadAction) {
             add(
                 DesktopStreamAction(
-                    icon = Icons.Rounded.Download,
+                    icon = SolarIcons.Download,
                     title = stringResource(Res.string.streams_download_file),
                     onClick = { onDownload(stream) },
                 ),
@@ -1400,7 +1396,7 @@ private fun StreamActionsSheet(
 
             NuvioBottomSheetDivider()
             NuvioBottomSheetActionRow(
-                icon = Icons.Rounded.ContentCopy,
+                icon = SolarIcons.ContentCopy,
                 title = stringResource(Res.string.streams_copy_link),
                 onClick = {
                     onCopyLink(stream)
@@ -1411,7 +1407,7 @@ private fun StreamActionsSheet(
             )
             if (externalPlayerSupported) {
                 NuvioBottomSheetActionRow(
-                    icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                    icon = SolarIcons.OpenInNew,
                     title = stringResource(
                         if (externalPlayerEnabled) {
                             Res.string.streams_open_internal_player
@@ -1429,7 +1425,7 @@ private fun StreamActionsSheet(
             }
             if (showDownloadAction) {
                 NuvioBottomSheetActionRow(
-                    icon = Icons.Rounded.Download,
+                    icon = SolarIcons.Download,
                     title = stringResource(Res.string.streams_download_file),
                     onClick = {
                         onDownload(stream)
@@ -1526,7 +1522,7 @@ private fun EmptyStateBlock(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(
-            imageVector = Icons.Rounded.SearchOff,
+            imageVector = SolarIcons.SearchOff,
             contentDescription = null,
             modifier = Modifier.size(48.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),

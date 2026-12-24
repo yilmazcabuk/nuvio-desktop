@@ -1,5 +1,6 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -7,8 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -67,7 +66,7 @@ internal fun DownloadThumbnail(
     ) {
         if (imageUrl == null) {
             Icon(
-                imageVector = Icons.Rounded.Movie,
+                imageVector = SolarIcons.Movie,
                 contentDescription = null,
                 tint = tokens.colors.textMuted,
                 modifier = Modifier.size(NuvioTokens.Icon.md),

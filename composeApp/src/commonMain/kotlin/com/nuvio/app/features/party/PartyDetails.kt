@@ -1,5 +1,6 @@
 package com.nuvio.app.features.party
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -30,11 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -193,7 +189,7 @@ private fun CodeSection(
                 },
             ) { done ->
                 NuvioIconActionButton(
-                    icon = if (done) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                    icon = if (done) SolarIcons.Check else SolarIcons.ContentCopy,
                     contentDescription = stringResource(Res.string.party_copy_invite),
                     tint = if (done) tokens.colors.accent else tokens.colors.textPrimary,
                     onClick = onCopy,
@@ -328,7 +324,7 @@ private fun MemberRow(
         }
         if (onRemove != null) {
             NuvioIconActionButton(
-                icon = Icons.Rounded.Close,
+                icon = SolarIcons.Close,
                 contentDescription = stringResource(Res.string.action_remove),
                 tint = tokens.colors.textMuted,
                 onClick = onRemove,
@@ -449,7 +445,7 @@ internal fun HostOnlyNote() {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Rounded.Lock,
+            imageVector = SolarIcons.Lock,
             contentDescription = null,
             tint = tokens.colors.textSecondary,
             modifier = Modifier.size(16.dp),

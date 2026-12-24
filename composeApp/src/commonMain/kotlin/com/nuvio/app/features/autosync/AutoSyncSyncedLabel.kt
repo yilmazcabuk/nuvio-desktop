@@ -1,5 +1,6 @@
 package com.nuvio.app.features.autosync
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -14,13 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.PriorityHigh
-import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -101,7 +95,7 @@ internal fun AutoSyncedChip(subtitleUrl: String, selected: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Rounded.Sync,
+            imageVector = SolarIcons.Sync,
             contentDescription = null,
             tint = contentColor,
             modifier = Modifier.size(12.dp),
@@ -125,24 +119,24 @@ internal fun AutoSyncStatusIndicator(subtitleUrl: String?, modifier: Modifier = 
 
     val colors = MaterialTheme.nuvio.colors
     val (icon, color, label) = when (state) {
-        AutoSyncState.SYNCED -> Triple(Icons.Rounded.Check, colors.success, Res.string.autosync_status_synced)
+        AutoSyncState.SYNCED -> Triple(SolarIcons.Check, colors.success, Res.string.autosync_status_synced)
         AutoSyncState.NOT_NEEDED -> Triple(
-            Icons.AutoMirrored.Rounded.ArrowForward,
+            SolarIcons.ArrowForward,
             colors.textSecondary,
             Res.string.autosync_status_not_needed,
         )
-        AutoSyncState.IN_PROGRESS -> Triple(Icons.Rounded.Sync, colors.warning, Res.string.autosync_status_in_progress)
+        AutoSyncState.IN_PROGRESS -> Triple(SolarIcons.Sync, colors.warning, Res.string.autosync_status_in_progress)
         AutoSyncState.NO_FIT -> Triple(
-            Icons.Rounded.PriorityHigh,
+            SolarIcons.PriorityHigh,
             AutoSyncNoFitViolet,
             Res.string.autosync_status_no_fit,
         )
         AutoSyncState.NO_REFERENCE -> Triple(
-            Icons.Rounded.Remove,
+            SolarIcons.Remove,
             colors.textSecondary,
             Res.string.autosync_status_no_reference,
         )
-        AutoSyncState.FAILED -> Triple(Icons.Rounded.Close, colors.danger, Res.string.autosync_status_failed)
+        AutoSyncState.FAILED -> Triple(SolarIcons.Close, colors.danger, Res.string.autosync_status_failed)
     }
 
     Row(

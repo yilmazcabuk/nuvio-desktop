@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -11,12 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.CollectionsBookmark
-import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,9 +50,9 @@ internal sealed class SettingsSearchTarget {
 internal val SettingsSearchTarget.icon: ImageVector
     get() = when (this) {
         is SettingsSearchTarget.Page -> page.icon
-        SettingsSearchTarget.Collections -> Icons.Default.CollectionsBookmark
-        SettingsSearchTarget.SwitchProfile -> Icons.Default.People
-        SettingsSearchTarget.CheckForUpdates -> Icons.Default.CloudDownload
+        SettingsSearchTarget.Collections -> SolarIcons.CollectionsBookmark
+        SettingsSearchTarget.SwitchProfile -> SolarIcons.People
+        SettingsSearchTarget.CheckForUpdates -> SolarIcons.CloudDownload
     }
 
 internal data class SettingsSearchEntry(
@@ -1239,7 +1234,7 @@ private fun SettingsSearchField(
         shape = RoundedCornerShape(NuvioTokens.Radius.xl),
         leadingIcon = {
             Icon(
-                imageVector = Icons.Rounded.Search,
+                imageVector = SolarIcons.Search,
                 contentDescription = null,
                 tint = tokens.colors.textMuted,
             )
@@ -1248,7 +1243,7 @@ private fun SettingsSearchField(
             {
                 IconButton(onClick = { onQueryChange("") }) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = SolarIcons.Close,
                         contentDescription = stringResource(Res.string.compose_search_clear),
                         tint = tokens.colors.textMuted,
                     )

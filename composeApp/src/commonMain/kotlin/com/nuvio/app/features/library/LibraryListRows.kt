@@ -1,5 +1,6 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,9 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.ListAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -40,7 +38,7 @@ internal fun LibraryListRows(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Icon(Icons.AutoMirrored.Rounded.ListAlt, contentDescription = null, modifier = Modifier.size(36.dp), tint = tokens.colors.textMuted)
+            Icon(SolarIcons.ListAlt, contentDescription = null, modifier = Modifier.size(36.dp), tint = tokens.colors.textMuted)
             Text(stringResource(Res.string.library_lists_empty), style = MaterialTheme.typography.bodyLarge, color = tokens.colors.textMuted)
         }
         return
@@ -54,13 +52,13 @@ internal fun LibraryListRows(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.ListAlt, contentDescription = null, tint = tokens.colors.textMuted)
+                    Icon(SolarIcons.ListAlt, contentDescription = null, tint = tokens.colors.textMuted)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(tab.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                         tab.privacy?.let { Text(privacyLabel(it), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted) }
                     }
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null,
+                    Icon(SolarIcons.KeyboardArrowRight, contentDescription = null,
                         modifier = Modifier.size(20.dp), tint = tokens.colors.textMuted)
                 }
             }

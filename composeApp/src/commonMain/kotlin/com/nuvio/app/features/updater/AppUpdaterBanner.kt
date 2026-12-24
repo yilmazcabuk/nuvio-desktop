@@ -1,5 +1,6 @@
 package com.nuvio.app.features.updater
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -22,11 +23,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -228,7 +224,7 @@ private fun AppUpdateBanner(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
-                imageVector = if (debugTestComplete) Icons.Rounded.CheckCircle else Icons.Rounded.CloudDownload,
+                imageVector = if (debugTestComplete) SolarIcons.CheckCircle else SolarIcons.CloudDownload,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(24.dp),
@@ -265,7 +261,7 @@ private fun AppUpdateBanner(
                 modifier = Modifier.size(40.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Info,
+                    imageVector = SolarIcons.Info,
                     contentDescription = stringResource(Res.string.updates_release_notes),
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
@@ -296,7 +292,7 @@ private fun AppUpdateBanner(
                     modifier = Modifier.size(40.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = SolarIcons.Close,
                         contentDescription = stringResource(Res.string.action_close),
                         tint = MaterialTheme.colorScheme.onSurface,
                     )
@@ -339,7 +335,7 @@ private fun ReleaseNotesDialog(
             }
             IconButton(onClick = onDismiss) {
                 Icon(
-                    imageVector = Icons.Rounded.Close,
+                    imageVector = SolarIcons.Close,
                     contentDescription = stringResource(Res.string.action_close),
                     tint = MaterialTheme.colorScheme.onSurface,
                 )

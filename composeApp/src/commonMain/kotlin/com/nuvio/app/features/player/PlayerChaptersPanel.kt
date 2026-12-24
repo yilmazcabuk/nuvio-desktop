@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,8 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -132,7 +131,7 @@ private fun ChapterRow(
             Box(modifier = Modifier.width(28.dp), contentAlignment = Alignment.Center) {
                 if (isCurrent) {
                     Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
+                        imageVector = SolarIcons.PlayArrow,
                         contentDescription = null,
                         tint = accent,
                         modifier = Modifier.size(20.dp),

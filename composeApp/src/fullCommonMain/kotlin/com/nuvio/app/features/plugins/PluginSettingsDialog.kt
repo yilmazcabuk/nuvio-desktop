@@ -1,11 +1,10 @@
 package com.nuvio.app.features.plugins
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -99,7 +98,7 @@ fun PluginSettingsDialog(
                                         val selectedLabel = options.find { it.value == currentValue }?.label ?: currentValue
 
                                         Text(text = selectedLabel.ifBlank { "Select option" })
-                                        Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+                                        Icon(SolarIcons.ArrowDropDown, contentDescription = null)
                                     }
                                 }
                                 Menu(

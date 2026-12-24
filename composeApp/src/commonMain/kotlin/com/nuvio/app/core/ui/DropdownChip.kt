@@ -15,9 +15,6 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -105,7 +102,7 @@ fun NuvioDropdownChip(
                     .windowsGroupReveal(selectedKey, animateInitial = false),
             )
             Icon(
-                imageVector = Icons.Rounded.KeyboardArrowDown,
+                imageVector = SolarIcons.KeyboardArrowDown,
                 contentDescription = null,
                 modifier = Modifier.size(NuvioTokens.Icon.sm + NuvioTokens.Space.s2),
                 tint = if (enabled) tokens.colors.textMuted else tokens.colors.borderDefault,
@@ -142,7 +139,7 @@ fun NuvioDropdownChip(
                         trailingIcon = {
                             if (option.key == selectedKey) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Check,
+                                    imageVector = SolarIcons.Check,
                                     contentDescription = null,
                                     tint = tokens.colors.accent,
                                     modifier = Modifier.size(tokens.icons.md),
@@ -246,7 +243,7 @@ private fun NuvioDropdownOptionsSheet(
                         trailingContent = {
                             if (option.key == selectedKey) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Check,
+                                    imageVector = SolarIcons.Check,
                                     contentDescription = null,
                                     tint = tokens.colors.accent,
                                     modifier = Modifier.size(tokens.icons.md),

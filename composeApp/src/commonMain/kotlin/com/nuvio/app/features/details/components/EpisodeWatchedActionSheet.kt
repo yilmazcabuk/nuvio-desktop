@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Spring
@@ -14,13 +15,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DoneAll
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PlaylistAddCheckCircle
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -113,7 +107,7 @@ fun EpisodeWatchedActionSheet(
                 } else {
                     Column {
                         NuvioBottomSheetActionRow(
-                            icon = Icons.Default.CheckCircle,
+                            icon = SolarIcons.CheckCircle,
                             title = if (isEpisodeWatched) {
                                 stringResource(Res.string.episode_mark_unwatched)
                             } else {
@@ -126,7 +120,7 @@ fun EpisodeWatchedActionSheet(
                         )
                         if (canMarkPreviousEpisodes) {
                             NuvioBottomSheetActionRow(
-                                icon = Icons.Default.DoneAll,
+                                icon = SolarIcons.DoneAll,
                                 title = if (arePreviousEpisodesWatched) {
                                     stringResource(Res.string.episode_mark_previous_unwatched)
                                 } else {
@@ -139,7 +133,7 @@ fun EpisodeWatchedActionSheet(
                             )
                         }
                         NuvioBottomSheetActionRow(
-                            icon = Icons.Default.PlaylistAddCheckCircle,
+                            icon = SolarIcons.PlaylistAddCheckCircle,
                             title = if (isSeasonWatched) {
                                 stringResource(Res.string.episode_mark_season_unwatched, seasonLabel)
                             } else {
@@ -153,7 +147,7 @@ fun EpisodeWatchedActionSheet(
                         if (ratingState.isAvailable) {
                             val rated = ratingState.rating
                             NuvioBottomSheetActionRow(
-                                icon = if (rated != null) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                                icon = if (rated != null) SolarIcons.Star else SolarIcons.StarOutline,
                                 title = stringResource(Res.string.rating_rate_episode),
                                 onClick = { showRating = true },
                                 trailingContent = if (rated != null) {
@@ -172,7 +166,7 @@ fun EpisodeWatchedActionSheet(
                         }
                         if (showPlayManually && onPlayManually != null) {
                             NuvioBottomSheetActionRow(
-                                icon = Icons.Default.PlayArrow,
+                                icon = SolarIcons.PlayArrow,
                                 title = stringResource(Res.string.play_manually),
                                 onClick = {
                                     onPlayManually()
@@ -224,7 +218,7 @@ fun SeasonWatchedActionSheet(
             )
             NuvioBottomSheetDivider()
             NuvioBottomSheetActionRow(
-                icon = Icons.Default.PlaylistAddCheckCircle,
+                icon = SolarIcons.PlaylistAddCheckCircle,
                 title = if (isSeasonWatched) {
                     stringResource(Res.string.episode_mark_season_unwatched, seasonLabel)
                 } else {
@@ -239,7 +233,7 @@ fun SeasonWatchedActionSheet(
             )
             if (canMarkPreviousSeasons) {
                 NuvioBottomSheetActionRow(
-                    icon = Icons.Default.DoneAll,
+                    icon = SolarIcons.DoneAll,
                     title = stringResource(Res.string.episode_mark_previous_seasons_watched),
                     onClick = {
                         onMarkPreviousSeasonsWatched()

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -35,17 +36,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarOutline
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.CheckCircleOutline
-import androidx.compose.material.icons.filled.DoneAll
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PlaylistAddCheckCircle
-import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.nuvio.app.core.media.isEpisodicType
@@ -2128,7 +2118,7 @@ fun MetaDetailsScreen(
                 actions = buildList {
                     add(
                         PosterZoomOverlayAction(
-                            icon = Icons.Default.CheckCircle,
+                            icon = SolarIcons.CheckCircle,
                             label = if (isSelectedEpisodeWatched) {
                                 stringResource(Res.string.episode_mark_unwatched)
                             } else {
@@ -2146,7 +2136,7 @@ fun MetaDetailsScreen(
                     if (previousEpisodes.isNotEmpty()) {
                         add(
                             PosterZoomOverlayAction(
-                                icon = Icons.Default.DoneAll,
+                                icon = SolarIcons.DoneAll,
                                 label = if (arePreviousEpisodesWatched) {
                                     stringResource(Res.string.episode_mark_previous_unwatched)
                                 } else {
@@ -2164,7 +2154,7 @@ fun MetaDetailsScreen(
                     }
                     add(
                         PosterZoomOverlayAction(
-                            icon = Icons.Default.PlaylistAddCheckCircle,
+                            icon = SolarIcons.PlaylistAddCheckCircle,
                             label = if (isSeasonWatched) {
                                 stringResource(Res.string.episode_mark_season_unwatched, seasonLabel)
                             } else {
@@ -2182,7 +2172,7 @@ fun MetaDetailsScreen(
                     if (onPlayManually != null && StreamAutoPlayPolicy.isEffectivelyEnabled(playerSettingsUiState)) {
                         add(
                             PosterZoomOverlayAction(
-                                icon = Icons.Default.PlayArrow,
+                                icon = SolarIcons.PlayArrow,
                                 label = stringResource(Res.string.play_manually),
                                 onSelected = {
                                     val playbackVideoId = buildPlaybackVideoId(

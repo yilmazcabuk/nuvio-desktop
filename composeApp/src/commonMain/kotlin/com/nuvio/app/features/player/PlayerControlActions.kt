@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -13,20 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.automirrored.rounded.Toc
-import androidx.compose.material.icons.rounded.Build
-import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -71,14 +58,14 @@ internal fun PlayerToolbar(
         if (onSwitchEngineClick != null) {
             PlayerAction(
                 description = stringResource(Res.string.cd_switch_player_engine),
-                icon = Icons.Rounded.SwapHoriz,
+                icon = SolarIcons.SwapHoriz,
                 onClick = onSwitchEngineClick,
             )
         }
         if (onPartyClick != null) {
             PlayerAction(
                 description = stringResource(Res.string.party_title),
-                icon = Icons.Rounded.Groups,
+                icon = SolarIcons.Groups,
                 onClick = onPartyClick,
                 tint = if (partyActive) MaterialTheme.colorScheme.primary else Color.White,
             )
@@ -87,7 +74,7 @@ internal fun PlayerToolbar(
             description = stringResource(
                 if (isLocked) Res.string.compose_player_unlock_controls else Res.string.compose_player_lock_controls,
             ),
-            icon = if (isLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+            icon = if (isLocked) SolarIcons.LockOpen else SolarIcons.Lock,
             onClick = onLockToggle,
         )
         NuvioBackButton(
@@ -177,7 +164,7 @@ internal fun PlayerControlActions(
                             expanded = !expanded
                             onInteraction()
                         },
-                        icon = if (expanded) Icons.AutoMirrored.Rounded.KeyboardArrowLeft else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        icon = if (expanded) SolarIcons.KeyboardArrowLeft else SolarIcons.KeyboardArrowRight,
                     )
                 }
             }
@@ -244,7 +231,7 @@ internal fun playerControlActions(
         onNextEpisodeClick?.let {
             PlayerControlAction(
                 stringResource(Res.string.player_next_episode), it,
-                icon = Icons.Rounded.SkipNext, iconSize = 40.dp,
+                icon = SolarIcons.SkipNext, iconSize = 40.dp,
             )
         },
         PlayerControlAction(
@@ -258,7 +245,7 @@ internal fun playerControlActions(
         onChaptersClick?.let {
             PlayerControlAction(
                 stringResource(Res.string.compose_player_chapters), it,
-                icon = Icons.AutoMirrored.Rounded.Toc,
+                icon = SolarIcons.Toc,
             )
         },
         onSourcesClick?.let {
@@ -275,7 +262,7 @@ internal fun playerControlActions(
         },
         PlayerControlAction(
             "${stringResource(Res.string.compose_player_speed)} ${formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed)}",
-            onSpeedClick, icon = Icons.Rounded.Speed,
+            onSpeedClick, icon = SolarIcons.Speed,
         ),
         PlayerControlAction(
             stringResource(resizeMode.labelRes), onResizeModeClick,
@@ -284,23 +271,23 @@ internal fun playerControlActions(
         onOpenInExternalPlayer?.let {
             PlayerControlAction(
                 stringResource(Res.string.streams_open_external_player), it,
-                icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                icon = SolarIcons.OpenInNew,
             )
         },
         PlayerControlAction(
             stringResource(Res.string.cd_stream_info), onStreamInfoClick,
-            icon = Icons.Rounded.Info,
+            icon = SolarIcons.Info,
         ),
         onVideoSettingsClick?.let {
             PlayerControlAction(
                 stringResource(Res.string.player_action_video_settings), it,
-                icon = Icons.Rounded.Build,
+                icon = SolarIcons.Build,
             )
         },
         onSubmitIntroClick?.let {
             PlayerControlAction(
                 stringResource(Res.string.submit_intro_action), it,
-                icon = Icons.Rounded.Flag,
+                icon = SolarIcons.Flag,
             )
         },
     )

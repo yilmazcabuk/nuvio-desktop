@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,9 +9,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Dns
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -192,7 +190,7 @@ private fun ServersStep(state: PlexSignInState, flow: PlexSignInFlow) {
             }
             SignInPicker(
                 items = state.servers,
-                icon = Icons.Rounded.Dns,
+                icon = SolarIcons.Dns,
                 title = { it.name },
                 description = { it.describe(checking = state.serversLoading) },
                 enabled = { !state.serversLoading && !state.busy && it.reach != PlexReach.OFFLINE },
@@ -212,7 +210,7 @@ private fun UsersStep(state: PlexSignInState, flow: PlexSignInFlow) {
     Spacer(modifier = Modifier.height(NuvioTokens.Space.s16))
     SignInPicker(
         items = state.users,
-        icon = Icons.Rounded.Person,
+        icon = SolarIcons.Person,
         title = { it.name },
         description = { it.describe() },
         enabled = { !state.busy },

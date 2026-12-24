@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -35,9 +36,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -545,7 +543,7 @@ internal fun TabletFloatingTopBar(
                         textStyle = labelTextStyle,
                         icon = {
                             Icon(
-                                imageVector = Icons.Filled.Home,
+                                imageVector = SolarIcons.Home,
                                 contentDescription = stringResource(Res.string.compose_nav_home),
                                 modifier = Modifier.size(navIconSize),
                                 tint = if (selectedTab == AppScreenTab.Home) {
@@ -857,7 +855,7 @@ internal fun DesktopHoverSidebar(
                     onClick = { selectTab(AppScreenTab.Home) },
                 ) { color ->
                     Icon(
-                        imageVector = Icons.Filled.Home,
+                        imageVector = SolarIcons.Home,
                         contentDescription = stringResource(Res.string.compose_nav_home),
                         modifier = Modifier.size(DesktopSidebarIconSize),
                         tint = color,
@@ -899,7 +897,7 @@ internal fun DesktopHoverSidebar(
                     onClick = { selectTab(AppScreenTab.Settings) },
                 ) { color ->
                     Icon(
-                        imageVector = Icons.Rounded.Settings,
+                        imageVector = SolarIcons.Settings,
                         contentDescription = stringResource(Res.string.compose_settings_page_root),
                         modifier = Modifier.size(DesktopSidebarIconSize),
                         tint = color,

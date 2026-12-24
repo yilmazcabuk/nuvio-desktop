@@ -1,5 +1,6 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -25,16 +26,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.ViewAgenda
 import com.nuvio.app.core.ui.DisintegratingContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -407,9 +398,9 @@ fun LibraryScreen(
                                         ) { animatedTargetLayout ->
                                             Icon(
                                                 imageVector = if (animatedTargetLayout == LibraryLayoutMode.VERTICAL) {
-                                                    Icons.Rounded.GridView
+                                                    SolarIcons.GridView
                                                 } else {
-                                                    Icons.Rounded.ViewAgenda
+                                                    SolarIcons.ViewAgenda
                                                 },
                                                 contentDescription = if (animatedTargetLayout == LibraryLayoutMode.VERTICAL) {
                                                     stringResource(Res.string.library_layout_show_vertical)
@@ -424,7 +415,7 @@ fun LibraryScreen(
                                 if (onCalendarClick != null) {
                                     IconButton(onClick = onCalendarClick) {
                                         Icon(
-                                            imageVector = Icons.Rounded.CalendarMonth,
+                                            imageVector = SolarIcons.CalendarMonth,
                                             contentDescription = stringResource(Res.string.calendar_title),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -775,7 +766,7 @@ private fun CloudLibrarySearchField(
         placeholder = { Text(stringResource(Res.string.cloud_library_search_label)) },
         leadingIcon = {
             Icon(
-                imageVector = Icons.Rounded.Search,
+                imageVector = SolarIcons.Search,
                 contentDescription = null,
             )
         },
@@ -783,7 +774,7 @@ private fun CloudLibrarySearchField(
             if (query.isNotEmpty()) {
                 IconButton(onClick = { onQueryChange("") }) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = SolarIcons.Close,
                         contentDescription = stringResource(Res.string.compose_search_clear),
                     )
                 }
@@ -918,7 +909,7 @@ private fun CloudLibraryToolbar(
             }
             IconButton(onClick = onRefresh) {
                 Icon(
-                    imageVector = Icons.Rounded.Refresh,
+                    imageVector = SolarIcons.Refresh,
                     contentDescription = stringResource(Res.string.cloud_library_refresh),
                     modifier = Modifier.windowsRefreshRotation(uiState.isRefreshing),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1025,7 +1016,7 @@ private fun CloudLibraryRow(
                 if (playableCount > 0) {
                     IconButton(onClick = onClick) {
                         Icon(
-                            imageVector = Icons.Rounded.PlayArrow,
+                            imageVector = SolarIcons.PlayArrow,
                             contentDescription = stringResource(Res.string.action_play),
                         )
                     }
@@ -1070,7 +1061,7 @@ private fun CloudLibraryFilePicker(
             ) {
                 IconButton(onClick = onBack) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        imageVector = SolarIcons.ArrowBack,
                         contentDescription = stringResource(Res.string.action_back),
                     )
                 }
@@ -1147,7 +1138,7 @@ private fun CloudLibraryFileRow(
                     modifier = Modifier
                         .padding(top = 2.dp)
                         .size(18.dp),
-                    imageVector = Icons.AutoMirrored.Filled.InsertDriveFile,
+                    imageVector = SolarIcons.InsertDriveFile,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                 )
@@ -1172,7 +1163,7 @@ private fun CloudLibraryFileRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Icon(
-                    imageVector = Icons.Rounded.PlayArrow,
+                    imageVector = SolarIcons.PlayArrow,
                     contentDescription = stringResource(Res.string.cloud_library_play_file),
                     tint = MaterialTheme.colorScheme.primary,
                 )

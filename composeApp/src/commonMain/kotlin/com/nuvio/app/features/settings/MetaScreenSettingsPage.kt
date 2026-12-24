@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandVertically
@@ -24,9 +25,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -388,7 +386,7 @@ private fun MetaSectionRow(
                 onClick = {},
             ) {
                 Icon(
-                    Icons.Rounded.Menu,
+                    SolarIcons.Menu,
                     contentDescription = stringResource(Res.string.action_reorder),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -546,7 +544,7 @@ private fun MetaEpisodeCardStyleOption(
                 MetaEpisodeCardStylePreview(style = style)
                 if (selected) {
                     Icon(
-                        imageVector = Icons.Rounded.CheckCircle,
+                        imageVector = SolarIcons.CheckCircle,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.align(Alignment.TopEnd).size(if (isTablet) 24.dp else 18.dp),
