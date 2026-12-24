@@ -187,6 +187,8 @@ private fun PlayerScreenRuntime.resetTrackSelectionState() {
     subtitleTracks = emptyList()
     selectedSubtitleIndex = -1
     selectedAddonSubtitleId = null
+    selectedSecondarySubtitleIndex = -1
+    selectedSecondaryAddonSubtitleId = null
     useCustomSubtitles = false
 }
 

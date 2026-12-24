@@ -435,6 +435,12 @@ internal fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, reduceMot
         append(',')
         appendJsonField("selectedSubtitleOptionId", selectedSubtitleOptionId)
         append(',')
+        appendJsonField("supportsSecondarySubtitles", supportsSecondarySubtitles)
+        append(',')
+        appendJsonField("selectedSecondarySubtitleLanguageKey", selectedSecondarySubtitleLanguageKey)
+        append(',')
+        appendJsonField("selectedSecondarySubtitleOptionId", selectedSecondarySubtitleOptionId)
+        append(',')
         appendJsonArrayField("addonSubtitleItems", addonSubtitleItems) { appendAddonSubtitleItemJson(it) }
         append(',')
         appendJsonField("isLoadingAddonSubtitles", isLoadingAddonSubtitles)

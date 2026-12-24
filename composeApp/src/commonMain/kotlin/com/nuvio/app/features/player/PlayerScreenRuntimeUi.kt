@@ -505,6 +505,17 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         subtitleOptionItems = playerControlSubtitleSelection.options,
         selectedSubtitleLanguageKey = playerControlSubtitleSelection.selectedLanguageKey,
         selectedSubtitleOptionId = playerControlSubtitleSelection.selectedOptionId,
+        supportsSecondarySubtitles = playerController?.supportsSecondarySubtitles == true,
+        selectedSecondarySubtitleLanguageKey = selectedSubtitleLanguageKey(
+            subtitleTracks = subtitleTracks,
+            selectedSubtitleIndex = selectedSecondarySubtitleIndex,
+            selectedAddonSubtitle = visibleAddonSubtitles.findSelectedAddon(selectedSecondaryAddonSubtitleId),
+        ),
+        selectedSecondarySubtitleOptionId = selectedSubtitleOptionId(
+            subtitleTracks = subtitleTracks,
+            selectedSubtitleIndex = selectedSecondarySubtitleIndex,
+            selectedAddonSubtitle = visibleAddonSubtitles.findSelectedAddon(selectedSecondaryAddonSubtitleId),
+        ).orEmpty(),
         addonSubtitleItems = playerControlAddonSubtitles,
         isLoadingAddonSubtitles = isLoadingAddonSubtitles,
         selectedAddonSubtitleId = selectedAddonSubtitleId.orEmpty(),
@@ -1267,6 +1278,23 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
             preferredSubtitleSelectionApplied = true
             persistAddonSubtitlePreference(addon)
             attachSelectedAddonSubtitleWithAutoSync(addon.url)
+        }
+        "selectSecondaryBuiltInSubtitleTrack" -> {
+            val index = value.toInt()
+            if (index >= 0 && subtitleTracks.none { it.index == index }) {
+                playerController?.getSubtitleTracks()?.let { refreshed ->
+                    if (refreshed.isNotEmpty()) subtitleTracks = refreshed
+                }
+            }
+            selectedSecondarySubtitleIndex = index
+            selectedSecondaryAddonSubtitleId = null
+            playerController?.selectSecondarySubtitleTrack(index)
+        }
+        "selectSecondaryAddonSubtitle" -> {
+            val addon = visibleAddonSubtitles.getOrNull(value.toInt()) ?: return true
+            selectedSecondaryAddonSubtitleId = addon.selectionKey
+            selectedSecondarySubtitleIndex = -1
+            playerController?.setSecondarySubtitleUri(addon.url)
         }
         "subtitleVisibility" -> playerController?.setSubtitleVisible(value != 0.0)
         "subtitleDelayDelta" -> setSubtitleDelay((subtitleDelayMs + value.toInt()).coerceIn(SUBTITLE_DELAY_MIN_MS, SUBTITLE_DELAY_MAX_MS))
@@ -2226,6 +2254,19 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
             persistAddonSubtitlePreference(addon)
             attachSelectedAddonSubtitleWithAutoSync(addon.url) // AutoSync hook
             if (hasBurnedInServerSubtitle) clearServerSubtitleTrack()
+        },
+        supportsSecondarySubtitles = playerController?.supportsSecondarySubtitles == true,
+        selectedSecondarySubtitleIndex = selectedSecondarySubtitleIndex,
+        selectedSecondaryAddonSubtitleId = selectedSecondaryAddonSubtitleId,
+        onSecondaryBuiltInSubtitleTrackSelected = { index ->
+            selectedSecondarySubtitleIndex = index
+            selectedSecondaryAddonSubtitleId = null
+            playerController?.selectSecondarySubtitleTrack(index)
+        },
+        onSecondaryAddonSubtitleSelected = { addon ->
+            selectedSecondaryAddonSubtitleId = addon.selectionKey
+            selectedSecondarySubtitleIndex = -1
+            playerController?.setSecondarySubtitleUri(addon.url)
         },
         onSubtitleStyleChanged = { style ->
             if (isAssSubtitleStyleActive) {

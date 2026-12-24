@@ -95,6 +95,10 @@ const chaptersCloseButton = document.getElementById("chaptersCloseButton");
 const chapterList = document.getElementById("chapterList");
 const audioModal = document.getElementById("audioModal");
 const subtitleModal = document.getElementById("subtitleModal");
+const subtitleSlotTabs = document.getElementById("subtitleSlotTabs");
+const subtitleSlotPrimary = document.getElementById("subtitleSlotPrimary");
+const subtitleSlotSecondary = document.getElementById("subtitleSlotSecondary");
+let editingSecondarySubtitle = false;
 const speedModal = document.getElementById("speedModal");
 const speedOptionList = document.getElementById("speedOptionList");
 const speedPanelTitle = document.getElementById("speedPanelTitle");
@@ -387,6 +391,9 @@ let state = {
   subtitleOptionItems: [],
   selectedSubtitleLanguageKey: "__off__",
   selectedSubtitleOptionId: "",
+  supportsSecondarySubtitles: false,
+  selectedSecondarySubtitleLanguageKey: "__off__",
+  selectedSecondarySubtitleOptionId: "",
   addonSubtitleItems: [],
   isLoadingAddonSubtitles: false,
   selectedAddonSubtitleId: "",
@@ -1338,18 +1345,32 @@ const subtitleLanguages = () => normalizeItems(state.subtitleLanguageItems).map(
   selected: Boolean(item.isSelected),
 }));
 
-const selectedSubtitleOption = options => options.find(option => option.selected) ||
-  options.find(option => option.id === String(state.selectedSubtitleOptionId || ""));
+const activeSlotLanguageKey = () => editingSecondarySubtitle && state.supportsSecondarySubtitles
+  ? String(state.selectedSecondarySubtitleLanguageKey || "__off__")
+  : String(state.selectedSubtitleLanguageKey || "__off__");
 
-const resetSubtitleSelectionState = () => {
+const activeSlotOptionId = () => editingSecondarySubtitle && state.supportsSecondarySubtitles
+  ? String(state.selectedSecondarySubtitleOptionId || "")
+  : String(state.selectedSubtitleOptionId || "");
+
+const selectedSubtitleOption = options => {
+  const slotId = activeSlotOptionId();
+  if (editingSecondarySubtitle && state.supportsSecondarySubtitles) {
+    return slotId ? options.find(option => option.id === slotId) : undefined;
+  }
+  return options.find(option => option.selected) || options.find(option => option.id === slotId);
+};
+
+const resetSubtitleSelectionState = (preserveSlot = false) => {
+  if (!preserveSlot) editingSecondarySubtitle = false;
   const options = subtitleSelectionOptions();
   const languages = subtitleLanguages();
   const selected = selectedSubtitleOption(options);
-  const selectedLanguageKey = String(state.selectedSubtitleLanguageKey || "__off__");
+  const selectedLanguageKey = activeSlotLanguageKey();
   activeSubtitleLanguageKey = languages.some(item => item.key === selectedLanguageKey)
     ? selectedLanguageKey
     : (selected ? selected.languageKey : "__off__");
-  pendingSubtitleOptionId = String(state.selectedSubtitleOptionId || (selected ? selected.id : ""));
+  pendingSubtitleOptionId = activeSlotOptionId() || (selected ? selected.id : "");
   clearPendingCustomSubtitleStyling();
 };
 
@@ -1364,7 +1385,14 @@ const appendSubtitleLanguageRow = item => {
     pendingSubtitleOptionId = options.some(option => option.id === pendingSubtitleOptionId) ? pendingSubtitleOptionId : "";
     clearPendingCustomSubtitleStyling();
     showHiddenSubtitles();
-    if (item.key === "__off__") send("selectBuiltInSubtitleTrack", -1);
+    if (item.key === "__off__") {
+      send(
+        editingSecondarySubtitle && state.supportsSecondarySubtitles
+          ? "selectSecondaryBuiltInSubtitleTrack"
+          : "selectBuiltInSubtitleTrack",
+        -1
+      );
+    }
     renderSubtitleModal();
     highlightSelection(subtitleTrackList.querySelector(".selected"));
     if (event.detail === 0 && item.key !== "__off__") {
@@ -1388,7 +1416,10 @@ const appendSubtitleLanguageRow = item => {
 };
 
 const appendSubtitleOptionRow = option => {
-  const selected = option.id === pendingSubtitleOptionId || (!pendingSubtitleOptionId && option.selected);
+  const isSecondary = editingSecondarySubtitle && state.supportsSecondarySubtitles;
+  const selected = isSecondary
+    ? option.id === pendingSubtitleOptionId
+    : (option.id === pendingSubtitleOptionId || (!pendingSubtitleOptionId && option.selected));
   const row = document.createElement("button");
   row.type = "button";
   row.className = `track-row subtitle-option-row${selected ? " selected" : ""}`;
@@ -1397,8 +1428,13 @@ const appendSubtitleOptionRow = option => {
     pendingSubtitleOptionId = option.id;
     clearPendingCustomSubtitleStyling();
     showHiddenSubtitles();
-    if (option.kind === "builtIn") send("selectBuiltInSubtitleTrack", option.index);
-    else send("selectAddonSubtitle", option.index);
+    if (isSecondary) {
+      if (option.kind === "builtIn") send("selectSecondaryBuiltInSubtitleTrack", option.index);
+      else send("selectSecondaryAddonSubtitle", option.index);
+    } else {
+      if (option.kind === "builtIn") send("selectBuiltInSubtitleTrack", option.index);
+      else send("selectAddonSubtitle", option.index);
+    }
     renderSubtitleModal();
     highlightSelection(addonSubtitleList.querySelector(".selected"));
   });
@@ -1470,8 +1506,10 @@ const renderSubtitleSelectionRails = () => {
   } else {
     appendSubtitleOptionsEmptyState(state.noSubtitlesLabel || "No subtitles found");
   }
-  const styleVisible = activeSubtitleLanguageKey !== "__off__" && activeOptions.some(option =>
-    option.id === pendingSubtitleOptionId || (!pendingSubtitleOptionId && option.selected));
+  const styleVisible = !editingSecondarySubtitle &&
+    activeSubtitleLanguageKey !== "__off__" &&
+    activeOptions.some(option =>
+      option.id === pendingSubtitleOptionId || (!pendingSubtitleOptionId && option.selected));
   subtitleStyleRail.hidden = !styleVisible;
   subtitleStyleRail.parentElement.classList.toggle("style-visible", styleVisible);
   if (!styleVisible && fontPickerOpen) setFontPickerOpen(false);
@@ -1709,11 +1747,37 @@ const renderSubtitleSyncStatus = () => {
   subtitleSyncStatus.append(icon, text);
 };
 
+if (subtitleSlotPrimary && subtitleSlotSecondary) {
+  subtitleSlotPrimary.addEventListener("click", event => {
+    event.stopPropagation();
+    if (!editingSecondarySubtitle) return;
+    editingSecondarySubtitle = false;
+    resetSubtitleSelectionState(true);
+    renderSubtitleModal();
+  });
+  subtitleSlotSecondary.addEventListener("click", event => {
+    event.stopPropagation();
+    if (editingSecondarySubtitle) return;
+    editingSecondarySubtitle = true;
+    resetSubtitleSelectionState(true);
+    renderSubtitleModal();
+  });
+}
+
 const renderSubtitleModal = () => {
   subtitlePanelTitle.textContent = state.subtitlesPanelTitle || "Subtitles";
   subtitleLanguageRailTitle.textContent = state.subtitleLanguagesLabel || "Languages";
   subtitleOptionsRailTitle.textContent = state.subtitlesPanelTitle || "Subtitles";
   subtitleStyleRailTitle.textContent = state.subtitleStyleTabLabel || "Style";
+  if (subtitleSlotTabs && subtitleSlotPrimary && subtitleSlotSecondary) {
+    const supported = state.supportsSecondarySubtitles === true;
+    subtitleSlotTabs.hidden = !supported;
+    if (!supported && editingSecondarySubtitle) editingSecondarySubtitle = false;
+    const hasSecondary = Boolean(state.selectedSecondarySubtitleOptionId);
+    subtitleSlotPrimary.classList.toggle("active", !editingSecondarySubtitle);
+    subtitleSlotSecondary.classList.toggle("active", editingSecondarySubtitle);
+    subtitleSlotSecondary.textContent = hasSecondary ? "Secondary • On" : "Secondary";
+  }
   renderSubtitleSelectionRails();
   renderSubtitleSyncStatus();
 };

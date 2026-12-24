@@ -332,7 +332,13 @@
       </section>
       <section class="modal-layer player-rail-modal" id="subtitleModal" aria-label="Subtitles" hidden>
         <div class="track-panel subtitle-rail-panel">
-          <div class="track-header" id="subtitlePanelTitle">Subtitles</div>
+          <div class="subtitle-header-row">
+            <div class="track-header" id="subtitlePanelTitle">Subtitles</div>
+            <div class="subtitle-slot-tabs" id="subtitleSlotTabs" hidden>
+              <button class="subtitle-slot-chip active" id="subtitleSlotPrimary" type="button">Primary</button>
+              <button class="subtitle-slot-chip" id="subtitleSlotSecondary" type="button">Secondary</button>
+            </div>
+          </div>
           <div class="subtitle-rails">
             <section class="subtitle-rail subtitle-language-rail">
               <div class="subtitle-rail-title" id="subtitleLanguageRailTitle">Languages</div>

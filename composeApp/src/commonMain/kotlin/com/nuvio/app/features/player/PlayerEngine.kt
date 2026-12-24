@@ -26,7 +26,10 @@ interface PlayerEngineController {
     fun applyAudioLanguagePreferences(languages: List<String>)
     fun selectAudioTrack(index: Int)
     fun selectSubtitleTrack(index: Int)
+    val supportsSecondarySubtitles: Boolean get() = false
+    fun selectSecondarySubtitleTrack(index: Int) {}
     fun setSubtitleUri(url: String)
+    fun setSecondarySubtitleUri(url: String) {}
     fun clearExternalSubtitle()
     fun clearExternalSubtitleAndSelect(trackIndex: Int)
     fun applySubtitleStyle(style: SubtitleStyleState, useLibass: Boolean = false) {}
@@ -313,6 +316,9 @@ data class PlayerControlsState(
     val subtitleOptionItems: List<PlayerControlSubtitleOptionItem> = emptyList(),
     val selectedSubtitleLanguageKey: String = "__off__",
     val selectedSubtitleOptionId: String = "",
+    val supportsSecondarySubtitles: Boolean = false,
+    val selectedSecondarySubtitleLanguageKey: String = "__off__",
+    val selectedSecondarySubtitleOptionId: String = "",
     val addonSubtitleItems: List<PlayerControlAddonSubtitleItem> = emptyList(),
     val isLoadingAddonSubtitles: Boolean = false,
     val selectedAddonSubtitleId: String = "",

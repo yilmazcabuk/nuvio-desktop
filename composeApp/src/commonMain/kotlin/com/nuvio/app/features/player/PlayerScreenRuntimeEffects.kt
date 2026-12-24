@@ -157,6 +157,8 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         hasScannedTextTracksOnce = false
         selectedSubtitleIndex = -1
         selectedAddonSubtitleId = null
+        selectedSecondarySubtitleIndex = -1
+        selectedSecondaryAddonSubtitleId = null
         useCustomSubtitles = false
         showSourcesPanel = false
         showEpisodesPanel = false

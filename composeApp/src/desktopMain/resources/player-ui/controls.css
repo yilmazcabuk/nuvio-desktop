@@ -2558,6 +2558,46 @@ button:disabled {
   align-items: flex-start;
 }
 
+.subtitle-header-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.subtitle-slot-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.subtitle-slot-tabs[hidden] {
+  display: none;
+}
+
+.subtitle-slot-chip {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.92);
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.subtitle-slot-chip:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.subtitle-slot-chip.active {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #0b0b0c;
+}
+
 .player-rail-modal.has-sync-status {
   padding-bottom: max(clamp(64px, 11vh, 124px), var(--rail-bottom-clearance), 144px);
 }
