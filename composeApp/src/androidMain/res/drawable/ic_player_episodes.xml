@@ -1,11 +1,30 @@
-<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#FF000000"
-        android:fillType="evenOdd"
-        android:pathData="M4,8L14,8C15.1045695,8 16,8.8954305 16,10L16,20C16,21.1045695 15.1045695,22 14,22L4,22C2.8954305,22 2,21.1045695 2,20L2,10C2,8.8954305 2.8954305,8 4,8ZM4,10L4,20L14,20L14,10L4,10ZM17,19L17,8C17,7.44771525 16.5522847,7 16,7L5,7C5,5.8954305 5.8954305,5 7,5L17,5C18.1045695,5 19,5.8954305 19,7L19,17C19,18.1045695 18.1045695,19 17,19ZM20,16L20,5C20,4.44771525 19.5522847,4 19,4L8,4C8,2.8954305 8.8954305,2 10,2L20,2C21.1045695,2 22,2.8954305 22,4L22,14C22,15.1045695 21.1045695,16 20,16Z" />
+        android:pathData="M19.5627 7C19.7913 5.69523 18.7873 4.5 17.4627 4.5H6.53885C5.21421 4.5 4.2102 5.69523 4.43882 7"
+        android:strokeColor="#000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+    <path
+        android:pathData="M17.4999 4.5C17.5283 4.24092 17.5425 4.11135 17.5427 4.00435C17.545 2.98072 16.7739 2.12064 15.7561 2.01142C15.6497 2 15.5194 2 15.2588 2H8.74099C8.48035 2 8.35002 2 8.24362 2.01142C7.22584 2.12064 6.45481 2.98072 6.45704 4.00434C6.45727 4.11135 6.47146 4.2409 6.49983 4.5"
+        android:strokeColor="#000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+    <path
+        android:pathData="M10 12.3198L10 16.5C10 17.1928 10.6669 17.6307 11.2096 17.2943L14.5812 15.2041C15.1396 14.858 15.1396 13.9619 14.5812 13.6157L11.2096 11.5256C10.6669 11.1891 10 11.627 10 12.3198Z"
+        android:strokeColor="#000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+    <path
+        android:pathData="M9.09536 22H14.9046C17.5512 22 18.8745 22 19.7717 21.2572C20.6689 20.5143 20.8437 19.2739 21.1935 16.793L21.6165 13.793C22.0625 10.6294 22.2855 9.04765 21.3377 8.02383C20.3898 7 18.7024 7 15.3276 7H8.67239C5.29758 7 3.61017 7 2.66232 8.02383C1.71447 9.04765 1.93748 10.6294 2.38351 13.793L2.80648 16.793C3.15626 19.2739 3.33115 20.5143 4.22834 21.2572C5.12553 22 6.44881 22 9.09536 22Z"
+        android:strokeColor="#000000"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
 </vector>
