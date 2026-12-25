@@ -152,10 +152,11 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         preferredAudioSelectionApplied = false
         appliedAudioPreferences = null
         preferredSubtitleSelectionApplied = false
+        trackPreferenceRestoreApplied = false
+        secondarySubtitleRestoreApplied = false
         isUserExplicitAudioSelection = false
         isUserExplicitSubtitleSelection = false
         isUserExplicitSecondarySubtitleSelection = false
-        secondarySubtitleRestoreApplied = false
         hasScannedTextTracksOnce = false
         selectedSubtitleIndex = -1
         selectedAddonSubtitleId = null
@@ -170,7 +171,6 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         clearChapterSkipState()
         episodeStreamsPanelState = EpisodeStreamsPanelState()
         PlayerStreamsRepository.clearEpisodeStreams()
-        resetAddonSubtitlesIfSourceChanged()
         WatchProgressRepository.ensureLoaded()
 
         // A source that does not finish loading within the configured time counts as failed when
@@ -339,6 +339,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         activeSourceUrl,
         p2pResolvedSourceUrl,
         addonSubtitleFetchKey,
+        autoFetchedAddonSubtitlesForKey,
         networkCondition,
     ) {
         if (activeSourceUrl.startsWith("file:") && externalSubtitles.isNotEmpty()) return@LaunchedEffect

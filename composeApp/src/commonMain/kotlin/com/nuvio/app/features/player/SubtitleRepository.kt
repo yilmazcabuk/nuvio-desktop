@@ -37,6 +37,9 @@ object SubtitleRepository {
         extras: SubtitleRequestExtras? = null,
     ) {
         activeFetchJob?.cancel()
+        _isLoading.value = true
+        _error.value = null
+        _addonSubtitles.value = emptyList()
         _loadingProgress.value = null
         activeFetchJob = scope.launch {
             executeSubtitleFetch(type, videoId, extras)
@@ -56,11 +59,11 @@ object SubtitleRepository {
         onExtrasUpdated: (SubtitleRequestExtras) -> Unit,
     ) {
         activeFetchJob?.cancel()
+        _isLoading.value = true
+        _error.value = null
+        _addonSubtitles.value = emptyList()
         _loadingProgress.value = null
         activeFetchJob = scope.launch {
-            _isLoading.value = true
-            _error.value = null
-            _addonSubtitles.value = emptyList()
 
             val enrichedExtras = try {
                 val hashResult = computeVideoHash(sourceUrl, sourceHeaders)

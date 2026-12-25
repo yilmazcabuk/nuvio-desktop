@@ -26,6 +26,14 @@ internal val PlayerScreenRuntime.addonSubtitleFetchKey: String?
         videoId = activeVideoId,
     )
 
+private val PlayerScreenRuntime.expectedAddonSubtitleFetchKey: String?
+    get() {
+        val baseKey = addonSubtitleFetchKey.takeUnless {
+            activeSourceUrl.startsWith("file:") && externalSubtitles.isNotEmpty()
+        } ?: return null
+        return if (p2pResolvedSourceUrl != null) "$baseKey|p2p" else baseKey
+    }
+
 internal val PlayerScreenRuntime.visibleAddonSubtitles: List<AddonSubtitle>
     get() {
         val filtered = filterAddonSubtitlesForSettings(
@@ -113,9 +121,7 @@ internal fun PlayerScreenRuntime.restorePersistedSecondarySubtitlePreferenceIfNe
                 ctrl.setSecondarySubtitleUri(persistedUrl)
                 secondarySubtitleRestoreApplied = true
             } else {
-                val fetchKey = addonSubtitleFetchKey.takeUnless {
-                    activeSourceUrl.startsWith("file:") && externalSubtitles.isNotEmpty()
-                }
+                val fetchKey = expectedAddonSubtitleFetchKey
                 if (fetchKey != null && autoFetchedAddonSubtitlesForKey != fetchKey) return
 
                 val subtitle = findPersistedAddonSubtitle(addonSubtitles, preference)
@@ -194,9 +200,7 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
                     preferredSubtitleSelectionApplied = true
                     isUserExplicitSubtitleSelection = true
                 } else {
-                    val fetchKey = addonSubtitleFetchKey.takeUnless {
-                        activeSourceUrl.startsWith("file:") && externalSubtitles.isNotEmpty()
-                    }
+                    val fetchKey = expectedAddonSubtitleFetchKey
                     if (fetchKey != null && autoFetchedAddonSubtitlesForKey != fetchKey) return false
 
                     val subtitle = findPersistedAddonSubtitle(addonSubtitles, preference)
@@ -220,9 +224,14 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
         }
     }
 
-    trackPreferenceRestoreApplied = audioTracks.isNotEmpty() ||
+    val audioRestored = audioTracks.isNotEmpty() ||
         (preference.audioTrackId.isNullOrBlank() && preference.audioLanguage.isNullOrBlank() &&
             preference.audioName.isNullOrBlank())
+    val internalSubtitlePending =
+        preference.subtitleType == PersistedSubtitleSelectionType.INTERNAL &&
+            subtitleTracks.isEmpty() &&
+            !hasScannedTextTracksOnce
+    trackPreferenceRestoreApplied = audioRestored && !internalSubtitlePending
     return true
 }
 

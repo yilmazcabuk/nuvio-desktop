@@ -145,6 +145,7 @@ internal fun PlayerScreenRuntime.resetIdentityStateIfNeeded() {
         engineFailoverDisarmed = false
         engineFailoverSourceIdentity = null
         playbackEngineOverride = null
+        resetAddonSubtitlesIfSourceChanged()
         autoFetchedAddonSubtitlesForKey = null
     }
 
