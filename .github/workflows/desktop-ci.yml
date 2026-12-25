@@ -16,6 +16,8 @@ concurrency:
 jobs:
   verify:
     name: Architecture and desktop tests (${{ matrix.os }})
+    env:
+      WEBVIEW2_VERSION: 1.0.4078.44
     strategy:
       fail-fast: false
       matrix:
@@ -35,6 +37,37 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Install WebView2 SDK
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          nuget install Microsoft.Web.WebView2 `
+            -Version $env:WEBVIEW2_VERSION `
+            -OutputDirectory "$env:RUNNER_TEMP\nuget" `
+            -DirectDownload `
+            -NonInteractive `
+            -NoCache
+
+          $webView2Root = Join-Path $env:RUNNER_TEMP "nuget\Microsoft.Web.WebView2.$env:WEBVIEW2_VERSION"
+          $loaderLibrary = Join-Path $webView2Root "build\native\x64\WebView2Loader.dll.lib"
+          $header = Join-Path $webView2Root "build\native\include\WebView2.h"
+          if (-not (Test-Path $loaderLibrary) -or -not (Test-Path $header)) {
+            throw "WebView2 SDK files were not found under $webView2Root"
+          }
+          "WEBVIEW2_ROOT=$webView2Root" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
       - name: Check architecture and run desktop tests
         shell: bash
-        run: ./gradlew :checkArchitecture :domain:desktopTest :application:desktopTest :composeApp:desktopTest --no-daemon --stacktrace
+        run: |
+          gradle_args=(
+            :checkArchitecture
+            :domain:desktopTest
+            :application:desktopTest
+            :composeApp:desktopTest
+            --no-daemon
+            --stacktrace
+          )
+          if [[ "${{ runner.os }}" == "Windows" ]]; then
+            gradle_args+=("-Pnuvio.webview2.dir=$WEBVIEW2_ROOT")
+          fi
+          ./gradlew "${gradle_args[@]}"
