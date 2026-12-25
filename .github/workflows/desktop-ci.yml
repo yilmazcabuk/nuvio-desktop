@@ -15,8 +15,12 @@ concurrency:
 
 jobs:
   verify:
-    name: Architecture and desktop tests
-    runs-on: ubuntu-latest
+    name: Architecture and desktop tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
 
     steps:
       - name: Check out source
@@ -32,4 +36,5 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Check architecture and run desktop tests
-        run: ./gradlew :checkArchitecture :composeApp:desktopTest --no-daemon --stacktrace
+        shell: bash
+        run: ./gradlew :checkArchitecture :domain:desktopTest :application:desktopTest :composeApp:desktopTest --no-daemon --stacktrace
