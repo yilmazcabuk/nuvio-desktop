@@ -45,8 +45,14 @@ private val desktopUpdaterHttpClient: HttpClient = HttpClient.newBuilder()
 actual object AppUpdaterPlatform : UpdateInstaller {
     private val currentOs: DesktopUpdaterOs = DesktopUpdaterOs.current()
     private val store = DesktopStorage.store(desktopUpdaterPreferencesName)
+    @Volatile
+    private var shutdownHandler: (() -> Unit)? = null
     actual val isDebugBuild: Boolean = false
     actual val hasSingleUpdateChannel: Boolean = true
+
+    internal fun registerShutdownHandler(handler: (() -> Unit)?) {
+        shutdownHandler = handler
+    }
 
     // Linux ships four package formats and the running app is the only place
     // that can tell which one it was installed from, so the format is resolved
@@ -188,8 +194,14 @@ actual object AppUpdaterPlatform : UpdateInstaller {
     }
 
     private fun scheduleAppExit() {
+        val shutdown = shutdownHandler
         thread(name = "nuvio-updater-exit", isDaemon = true) {
             Thread.sleep(500)
+            if (shutdown != null) {
+                runCatching { shutdown() }
+                    .onFailure { error -> updaterLog.w(error) { "Graceful shutdown before update failed" } }
+                Thread.sleep(1_500)
+            }
             exitProcess(0)
         }
     }
@@ -379,14 +391,18 @@ internal fun appImageReplaceScript(
     }
 }
 
-private fun verifyDownloadedChecksum(assetUrl: String, assetName: String, file: File) {
-    val manifestUrl = checksumManifestUrl(assetUrl) ?: return
-    val manifestText = fetchChecksumManifest(manifestUrl) ?: return
+internal fun verifyDownloadedChecksum(
+    assetUrl: String,
+    assetName: String,
+    file: File,
+    fetchManifest: (String) -> String? = ::fetchChecksumManifest,
+) {
+    val manifestUrl = checksumManifestUrl(assetUrl)
+        ?: error("Could not resolve checksum manifest URL for $assetName; refusing to install unverified update.")
+    val manifestText = fetchManifest(manifestUrl)
+        ?: error("Checksum manifest unavailable at $manifestUrl; refusing to install unverified update.")
     val expectedSha256 = parseExpectedSha256(manifestText, assetName)
-    if (expectedSha256 == null) {
-        updaterLog.w { "No checksum entry for $assetName in $manifestUrl" }
-        return
-    }
+        ?: error("No checksum entry for $assetName in $manifestUrl; refusing to install unverified update.")
     val actualSha256 = computeFileSha256(file)
     check(actualSha256.equals(expectedSha256, ignoreCase = true)) {
         "Downloaded update checksum mismatch for $assetName (expected $expectedSha256, got $actualSha256)."

@@ -3,6 +3,7 @@ package com.nuvio.app.features.updater
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -153,6 +154,56 @@ class AppUpdaterPlatformDesktopTest {
                 "83f41b253eebe749bd32512d0985d2562207126cf1c10b1f8dabac552ed7f061",
                 computeFileSha256(tempFile),
             )
+        } finally {
+            tempFile.delete()
+        }
+    }
+
+    @Test
+    fun verifyDownloadedChecksumFailsClosedWhenManifestMissingOrUnmatched() {
+        val tempFile = File.createTempFile("nuvio-updater-verify-", ".msi")
+        val assetUrl = "https://github.com/NuvioMedia/NuvioDesktop/releases/download/v1.2.3/Nuvio.msi"
+        val validSha = "83f41b253eebe749bd32512d0985d2562207126cf1c10b1f8dabac552ed7f061"
+        try {
+            tempFile.writeText("nuvio")
+
+            // Matching manifest succeeds.
+            verifyDownloadedChecksum(
+                assetUrl = assetUrl,
+                assetName = "Nuvio.msi",
+                file = tempFile,
+                fetchManifest = { "$validSha  Nuvio.msi\n" },
+            )
+
+            // Unavailable manifest fails closed.
+            assertFailsWith<IllegalStateException> {
+                verifyDownloadedChecksum(
+                    assetUrl = assetUrl,
+                    assetName = "Nuvio.msi",
+                    file = tempFile,
+                    fetchManifest = { null },
+                )
+            }
+
+            // Missing asset entry fails closed.
+            assertFailsWith<IllegalStateException> {
+                verifyDownloadedChecksum(
+                    assetUrl = assetUrl,
+                    assetName = "Nuvio.msi",
+                    file = tempFile,
+                    fetchManifest = { "$validSha  OtherAsset.msi\n" },
+                )
+            }
+
+            // Mismatched digest fails closed.
+            assertFailsWith<IllegalStateException> {
+                verifyDownloadedChecksum(
+                    assetUrl = assetUrl,
+                    assetName = "Nuvio.msi",
+                    file = tempFile,
+                    fetchManifest = { "${"0".repeat(64)}  Nuvio.msi\n" },
+                )
+            }
         } finally {
             tempFile.delete()
         }
