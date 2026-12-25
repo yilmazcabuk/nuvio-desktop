@@ -18,8 +18,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import com.nuvio.app.core.window.DesktopSingleInstance
 import com.nuvio.app.core.window.DesktopSystemTrayIcon
+import com.nuvio.app.core.window.SingleInstanceResult
+import com.nuvio.app.core.window.TrayPlaybackState
 import com.nuvio.app.core.window.shouldHideWindowToTray
+import com.nuvio.app.core.storage.DesktopStorage
+import com.nuvio.app.core.ui.AppPresenceState
+import com.nuvio.app.core.ui.PresenceSnapshot
+import com.nuvio.app.features.player.PlayerCommand
+import com.nuvio.app.features.player.PlayerControllerBridge
+import com.nuvio.app.features.updater.AppUpdaterPlatform
+import javax.swing.SwingUtilities
+import kotlin.concurrent.thread
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.window.WindowPlacement
@@ -84,14 +95,30 @@ fun main(args: Array<String>) {
         runCatching { NativePlayerBridge.initGtkEarly() }
     }
     DesktopDevelopmentServer.connect()
+    val smokePlayerUrl = (
+        System.getProperty("nuvio.desktop.smokePlayerUrl")
+            ?: System.getenv("NUVIO_DESKTOP_SMOKE_PLAYER_URL")
+        )
+        ?.takeIf { it.isNotBlank() }
+    val launchUrls = args.asSequence().map(String::trim).filter(::isDesktopAppUrl).toList()
+    val singleInstance: DesktopSingleInstance? = if (smokePlayerUrl == null) {
+        when (val result = DesktopSingleInstance.acquireOrForward(DesktopStorage.rootDir, launchUrls)) {
+            SingleInstanceResult.ForwardedToExisting -> return
+            is SingleInstanceResult.Primary -> result.handle
+        }
+    } else {
+        null
+    }
     applyDesktopRendererPreference()
     SentryInitializer.start()
     DesktopJnaBootstrap.configure()
-    val rustCoreVersion = NuvioCoreRustBridge.version()
-    if (rustCoreVersion != null) {
-        log.i { "Loaded nuvio-core Rust library v$rustCoreVersion" }
-    } else {
-        log.w { "nuvio-core Rust library unavailable; using Kotlin core fallback" }
+    thread(name = "nuvio-core-rust-probe", isDaemon = true) {
+        val rustCoreVersion = runCatching { NuvioCoreRustBridge.version() }.getOrNull()
+        if (rustCoreVersion != null) {
+            log.i { "Loaded nuvio-core Rust library v$rustCoreVersion" }
+        } else {
+            log.w { "nuvio-core Rust library unavailable; using Kotlin core fallback" }
+        }
     }
     configureDesktopQuickJsLibrary()
     configureDesktopChrome()
@@ -113,11 +140,6 @@ fun main(args: Array<String>) {
         val mainWindow = remember { mutableStateOf<ComposeWindow?>(null) }
         val trayOpenLabel = stringResource(Res.string.desktop_tray_open)
         val trayQuitLabel = stringResource(Res.string.desktop_tray_quit)
-        val smokePlayerUrl = (
-            System.getProperty("nuvio.desktop.smokePlayerUrl")
-                ?: System.getenv("NUVIO_DESKTOP_SMOKE_PLAYER_URL")
-            )
-            ?.takeIf { it.isNotBlank() }
         val wasFullscreenOnLastExit = remember { DesktopWindowModeStorage.loadWasFullscreen() }
         val wasMaximizedOnLastExit = remember { DesktopWindowModeStorage.loadWasMaximized() }
         val savedGeometry = remember { DesktopWindowModeStorage.loadWindowedGeometry() }
@@ -143,10 +165,16 @@ fun main(args: Array<String>) {
         )
         val fullscreenController = remember { DesktopAppFullscreenController(windowedPlacement) }
         val quitApplication = {
+            AppUpdaterPlatform.registerShutdownHandler(null)
+            singleInstance?.close()
             P2pStreamingEngine.shutdown()
             DiscordPresenceManager.shutdown()
             SentryInitializer.close()
             exitApplication()
+        }
+        DisposableEffect(Unit) {
+            AppUpdaterPlatform.registerShutdownHandler(quitApplication)
+            onDispose { AppUpdaterPlatform.registerShutdownHandler(null) }
         }
         val closeApplication = {
             val window = mainWindow.value
@@ -189,6 +217,19 @@ fun main(args: Array<String>) {
             }
 
             LaunchedEffect(window) {
+                singleInstance?.setHandlers(
+                    onFocus = {
+                        SwingUtilities.invokeLater {
+                            windowState.isMinimized = false
+                            window.isVisible = true
+                            window.toFront()
+                            window.requestFocus()
+                        }
+                    },
+                    onOpenUrl = { url ->
+                        if (isDesktopAppUrl(url)) handleAppUrl(url)
+                    },
+                )
                 applyNativeDesktopWindowChrome(window)
                 installLinuxExtendedMouseButtons()
                 installWindowsTouchScroll()
@@ -225,6 +266,9 @@ fun main(args: Array<String>) {
                                     window.requestFocus()
                                 },
                                 onQuit = quitApplication,
+                                onTogglePlayback = {
+                                    PlayerControllerBridge.dispatch(PlayerCommand.TogglePlayback)
+                                },
                             )
                         ) {
                             trayController.value = controller
@@ -240,6 +284,20 @@ fun main(args: Array<String>) {
                     }
                 }
             }
+            LaunchedEffect(trayController.value) {
+                val controller = trayController.value ?: return@LaunchedEffect
+                AppPresenceState.current.collect { snapshot ->
+                    val player = snapshot as? PresenceSnapshot.Player
+                    val state = player?.let {
+                        val title = listOfNotNull(
+                            it.title.takeIf(String::isNotBlank),
+                            it.episodeLabel?.takeIf(String::isNotBlank),
+                        ).joinToString(" — ")
+                        TrayPlaybackState(title = title, isPlaying = it.isPlaying)
+                    }
+                    controller.updatePlaybackState(state)
+                }
+            }
             LaunchedEffect(windowState) {
                 // Covers OS-driven placement changes too (e.g. the native macOS
                 // green-button fullscreen toggle), not just our own shortcuts.
@@ -248,6 +306,20 @@ fun main(args: Array<String>) {
                         .collect { placement ->
                             DesktopWindowModeStorage.saveWasFullscreen(placement == WindowPlacement.Fullscreen)
                         }
+                }
+            }
+            LaunchedEffect(trayController.value) {
+                val controller = trayController.value ?: return@LaunchedEffect
+                AppPresenceState.current.collect { snapshot ->
+                    val player = snapshot as? PresenceSnapshot.Player
+                    val state = player?.let {
+                        val title = listOfNotNull(
+                            it.title.takeIf(String::isNotBlank),
+                            it.episodeLabel?.takeIf(String::isNotBlank),
+                        ).joinToString(" — ")
+                        TrayPlaybackState(title = title, isPlaying = it.isPlaying)
+                    }
+                    controller.updatePlaybackState(state)
                 }
             }
             LaunchedEffect(windowState) {
