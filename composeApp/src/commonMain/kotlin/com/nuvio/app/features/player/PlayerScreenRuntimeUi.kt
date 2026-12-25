@@ -1881,7 +1881,10 @@ private fun autoSyncStatusLabel(state: AutoSyncState): StringResource = when (st
 private fun PlayerScreenRuntime.buildPlayerControlSubtitleSelection(): PlayerControlSubtitleSelection {
     val autoSync by AutoSyncSyncedSubtitle.status.collectAsState()
     val selectedAddon = selectedAddonSubtitle
-    val syncState = autoSync?.takeIf { it.url == selectedAddon?.url }?.state
+    val syncState = autoSync
+        ?.takeIf { it.url == selectedAddon?.url }
+        ?.state
+        ?.takeUnless { it == AutoSyncState.NO_REFERENCE }
     val syncStateLabel = syncState?.let { stringResource(autoSyncStatusLabel(it)) }.orEmpty()
     var selectedLanguageKey = "__off__"
     var selectedOptionId = ""

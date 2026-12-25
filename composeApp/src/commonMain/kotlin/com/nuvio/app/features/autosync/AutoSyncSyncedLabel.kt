@@ -115,7 +115,11 @@ private val AutoSyncNoFitViolet = Color(0xFFAB47BC)
 @Composable
 internal fun AutoSyncStatusIndicator(subtitleUrl: String?, modifier: Modifier = Modifier) {
     val status by AutoSyncSyncedSubtitle.status.collectAsState()
-    val state = status?.takeIf { subtitleUrl != null && it.url == subtitleUrl }?.state ?: return
+    val state = status
+        ?.takeIf { subtitleUrl != null && it.url == subtitleUrl }
+        ?.state
+        ?.takeUnless { it == AutoSyncState.NO_REFERENCE }
+        ?: return
 
     val colors = MaterialTheme.nuvio.colors
     val (icon, color, label) = when (state) {
