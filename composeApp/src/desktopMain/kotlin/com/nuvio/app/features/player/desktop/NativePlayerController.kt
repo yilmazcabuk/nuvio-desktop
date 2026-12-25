@@ -31,7 +31,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -96,6 +96,7 @@ internal class NativePlayerController(
 
     private val lifecycleLock = Any()
     private val stateReadLock = Any()
+    private val subtitleAttachLock = Any()
     private val subtitleScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile
     private var primarySubtitleLoadJob: Job? = null
@@ -980,7 +981,7 @@ internal class NativePlayerController(
         primarySubtitleLoadJob = null
         secondarySubtitleLoadJob?.cancel()
         secondarySubtitleLoadJob = null
-        subtitleScope.cancel()
+        subtitleScope.coroutineContext.cancelChildren()
         host.resetCursorVisibility()
         val accepted = synchronized(lifecycleLock) {
             if (releaseRequested) {
@@ -1286,15 +1287,20 @@ internal class NativePlayerController(
         primarySubtitleLoadJob?.cancel()
         val current = handle.takeIf { it != 0L } ?: return
         if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
-            NativePlayerBridge.clearExternalSubtitles(current)
-            NativePlayerBridge.addSubtitleUrl(current, url)
+            synchronized(subtitleAttachLock) {
+                NativePlayerBridge.clearExternalSubtitles(current)
+                NativePlayerBridge.addSubtitleUrl(current, url)
+            }
             return
         }
         primarySubtitleLoadJob = subtitleScope.launch {
             val resolved = DesktopSubtitleNormalizer.prepareForMpv(url)
             if (!isActive || handle != current) return@launch
-            NativePlayerBridge.clearExternalSubtitles(current)
-            NativePlayerBridge.addSubtitleUrl(current, resolved)
+            synchronized(subtitleAttachLock) {
+                if (handle != current) return@synchronized
+                NativePlayerBridge.clearExternalSubtitles(current)
+                NativePlayerBridge.addSubtitleUrl(current, resolved)
+            }
         }
     }
 
@@ -1303,13 +1309,18 @@ internal class NativePlayerController(
         secondarySubtitleLoadJob?.cancel()
         val current = handle.takeIf { it != 0L } ?: return
         if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
-            NativePlayerBridge.addSecondarySubtitleUrl(current, url)
+            synchronized(subtitleAttachLock) {
+                NativePlayerBridge.addSecondarySubtitleUrl(current, url)
+            }
             return
         }
         secondarySubtitleLoadJob = subtitleScope.launch {
             val resolved = DesktopSubtitleNormalizer.prepareForMpv(url)
             if (!isActive || handle != current) return@launch
-            NativePlayerBridge.addSecondarySubtitleUrl(current, resolved)
+            synchronized(subtitleAttachLock) {
+                if (handle != current) return@synchronized
+                NativePlayerBridge.addSecondarySubtitleUrl(current, resolved)
+            }
         }
     }
 
