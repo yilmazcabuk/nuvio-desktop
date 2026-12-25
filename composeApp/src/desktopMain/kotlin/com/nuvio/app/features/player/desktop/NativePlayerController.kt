@@ -13,26 +13,15 @@ import com.nuvio.app.features.player.mpvHttpStatusCode
 import com.nuvio.app.features.player.mpvMediaInfo
 import com.nuvio.app.features.player.PlayerPlaybackSnapshot
 import com.nuvio.app.features.player.PlayerResizeMode
-import com.nuvio.app.features.player.SUBTITLE_DELAY_MAX_MS
 import com.nuvio.app.features.player.findPreferredAudioTrackIndex
-import com.nuvio.app.features.player.SUBTITLE_DELAY_MIN_MS
-import com.nuvio.app.features.player.SubtitleFontResolver
 import com.nuvio.app.features.player.SubtitleStyleState
 import com.nuvio.app.features.player.SubtitleTrack
 import com.nuvio.app.features.player.mpvChapters
-import com.nuvio.app.features.player.mpvSubtitleTrack
-import com.nuvio.app.features.player.resolveMpvTrackId
 import com.nuvio.app.features.player.resumeStartFraction
-import com.nuvio.app.features.player.toMpvColorString
-import com.nuvio.app.features.player.toMpvHexByte
-import com.nuvio.app.features.player.toMpvSubtitleFontSize
-import com.nuvio.app.features.player.toMpvSubtitlePosition
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancelChildren
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -96,12 +85,13 @@ internal class NativePlayerController(
 
     private val lifecycleLock = Any()
     private val stateReadLock = Any()
-    private val subtitleAttachLock = Any()
-    private val subtitleScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    @Volatile
-    private var primarySubtitleLoadJob: Job? = null
-    @Volatile
-    private var secondarySubtitleLoadJob: Job? = null
+    private val stateChangeSignal = Channel<Unit>(Channel.CONFLATED)
+    private val subtitleCoordinator = NativePlayerSubtitleCoordinator(
+        currentHandle = { handle },
+        decodeSubtitleTracks = { decodeTracks { NativePlayerBridge.subtitleTracksJson(it) } },
+        log = log,
+        formatLogKey = { it.toPlaybackLogKey() },
+    )
     private var currentNowPlayingTitle: String = ""
     private var currentNowPlayingSubtitle: String = ""
     private var currentArtworkUrl: String = ""
@@ -132,14 +122,19 @@ internal class NativePlayerController(
     private var pictureInPictureActive = false
     @Volatile
     private var currentVolumeLevel = rememberedVolumeLevel.coerceDesktopPlayerVolumeLevel()
-    private var pendingSubtitleDelayMs: Int? = null
-    private var pendingSubtitleStyle: SubtitleStyleState? = null
-    private var pendingUseLibass: Boolean = false
     private var lastSentControlsStructureKey: NativeControlsStructureKey? = null
     private var onAction: (PlayerControlsAction) -> Boolean = { false }
     private var onEvent: (String, Double) -> Boolean = { _, _ -> false }
     private var onScrubChange: (Long) -> Boolean = { false }
     private var onScrubFinished: (Long) -> Boolean = { false }
+
+    suspend fun awaitStateChange() {
+        stateChangeSignal.receive()
+    }
+
+    private fun signalStateChanged() {
+        stateChangeSignal.trySend(Unit)
+    }
     private fun eventSinkFor(source: PendingSource): NativePlayerEventSink {
         val errorLog = MpvErrorLog()
         return object : NativePlayerEventSink {
@@ -462,7 +457,8 @@ internal class NativePlayerController(
                         if (currentNowPlayingTitle.isNotEmpty() || currentArtworkUrl.isNotEmpty()) {
                             setNowPlayingMetadata(currentNowPlayingTitle, currentNowPlayingSubtitle, currentArtworkUrl)
                         }
-                        applyPendingSubtitleSettings()
+                        subtitleCoordinator.applyPendingSubtitleSettings()
+                        signalStateChanged()
                     }
                 }.onFailure { error ->
                     log.w(error) { "attach failed source=${pending.sourceUrl.toPlaybackLogKey()}" }
@@ -667,6 +663,9 @@ internal class NativePlayerController(
     }
 
     private fun handlePlayerEvent(type: String, value: Double) {
+        if (type != "cursorActivity") {
+            signalStateChanged()
+        }
         if (type.shouldLogNativeControlEvent()) {
             log.d { "event received handle=$handle type=$type value=$value" }
         }
@@ -977,11 +976,8 @@ internal class NativePlayerController(
     }
 
     fun dispose() {
-        primarySubtitleLoadJob?.cancel()
-        primarySubtitleLoadJob = null
-        secondarySubtitleLoadJob?.cancel()
-        secondarySubtitleLoadJob = null
-        subtitleScope.coroutineContext.cancelChildren()
+        subtitleCoordinator.cancelPendingLoads()
+        signalStateChanged()
         host.resetCursorVisibility()
         val accepted = synchronized(lifecycleLock) {
             if (releaseRequested) {
@@ -1103,29 +1099,42 @@ internal class NativePlayerController(
 
     override fun play() {
         log.d { "play handle=$handle" }
-        handle.takeIf { it != 0L }?.let { NativePlayerBridge.setPaused(it, false) }
+        handle.takeIf { it != 0L }?.let {
+            NativePlayerBridge.setPaused(it, false)
+            signalStateChanged()
+        }
     }
 
     override fun pause() {
         log.d { "pause handle=$handle" }
-        handle.takeIf { it != 0L }?.let { NativePlayerBridge.setPaused(it, true) }
+        handle.takeIf { it != 0L }?.let {
+            NativePlayerBridge.setPaused(it, true)
+            signalStateChanged()
+        }
     }
 
     override fun seekTo(positionMs: Long) {
         log.d { "seekTo positionMs=$positionMs handle=$handle" }
-        handle.takeIf { it != 0L }?.let { nativeSeekTo(it, positionMs) }
+        handle.takeIf { it != 0L }?.let {
+            nativeSeekTo(it, positionMs)
+            signalStateChanged()
+        }
     }
 
     override fun trySeekTo(positionMs: Long): Boolean {
         val current = handle.takeIf { it != 0L } ?: return false
         log.d { "trySeekTo positionMs=$positionMs handle=$current" }
         nativeSeekTo(current, positionMs)
+        signalStateChanged()
         return true
     }
 
     override fun seekBy(offsetMs: Long) {
         log.d { "seekBy offsetMs=$offsetMs handle=$handle" }
-        handle.takeIf { it != 0L }?.let { NativePlayerBridge.seekBy(it, offsetMs) }
+        handle.takeIf { it != 0L }?.let {
+            NativePlayerBridge.seekBy(it, offsetMs)
+            signalStateChanged()
+        }
     }
 
     override fun playWithoutAudio() {
@@ -1167,7 +1176,10 @@ internal class NativePlayerController(
 
     override fun setPlaybackSpeed(speed: Float) {
         log.d { "setPlaybackSpeed speed=$speed handle=$handle" }
-        handle.takeIf { it != 0L }?.let { NativePlayerBridge.setSpeed(it, speed) }
+        handle.takeIf { it != 0L }?.let {
+            NativePlayerBridge.setSpeed(it, speed)
+            signalStateChanged()
+        }
     }
 
     override fun getAudioTracks(): List<AudioTrack> =
@@ -1196,35 +1208,8 @@ internal class NativePlayerController(
         return mpvMediaInfo { name -> NativePlayerBridge.stringProperty(current, name).takeIf { it.isNotBlank() } }
     }
 
-    override fun getSubtitleTracks(): List<SubtitleTrack> {
-        val externalTrackIds = externalSubtitleTrackIds()
-        return decodeTracks { NativePlayerBridge.subtitleTracksJson(it) }
-            .filterNot { it.id in externalTrackIds }
-            .map { track ->
-                mpvSubtitleTrack(
-                    index = track.index,
-                    id = track.id,
-                    label = track.label,
-                    language = track.language,
-                    selected = track.selected,
-                    forced = track.forced,
-                    codec = track.codec,
-                    hideRedundantLanguage = true,
-                )
-            }
-    }
-
-    private fun externalSubtitleTrackIds(): Set<String> {
-        val current = handle.takeIf { it != 0L } ?: return emptySet()
-        val count = NativePlayerBridge.stringProperty(current, "track-list/count").toIntOrNull() ?: return emptySet()
-        return (0 until count)
-            .filter { index ->
-                NativePlayerBridge.stringProperty(current, "track-list/$index/type") == "sub" &&
-                    NativePlayerBridge.stringProperty(current, "track-list/$index/external") == "yes"
-            }
-            .map { index -> NativePlayerBridge.stringProperty(current, "track-list/$index/id") }
-            .toSet()
-    }
+    override fun getSubtitleTracks(): List<SubtitleTrack> =
+        subtitleCoordinator.getSubtitleTracks()
 
     override fun applyAudioLanguagePreferences(languages: List<String>) {
         handle.takeIf { it != 0L }?.let { NativePlayerBridge.setAudioLanguages(it, languages.joinToString(",")) }
@@ -1235,7 +1220,7 @@ internal class NativePlayerController(
     override fun selectAudioTrack(index: Int) {
         val current = handle.takeIf { it != 0L } ?: return
         val tracks = decodeTracks { NativePlayerBridge.audioTracksJson(it) }
-        val trackId = resolveTrackId(index, tracks) ?: run {
+        val trackId = resolveNativeMpvTrackId(index, tracks) ?: run {
             log.w { "selectAudioTrack missing track index=$index count=${tracks.size} handle=$current" }
             return
         }
@@ -1245,167 +1230,36 @@ internal class NativePlayerController(
 
     override val supportsSecondarySubtitles: Boolean = true
 
-    override fun selectSubtitleTrack(index: Int) {
-        primarySubtitleLoadJob?.cancel()
-        primarySubtitleLoadJob = null
-        val current = handle.takeIf { it != 0L } ?: return
-        if (index < 0) {
-            log.d { "selectSubtitleTrack off handle=$current" }
-            NativePlayerBridge.selectSubtitleTrack(current, -1)
-            return
-        }
-        val tracks = decodeTracks { NativePlayerBridge.subtitleTracksJson(it) }
-        val trackId = resolveTrackId(index, tracks) ?: run {
-            log.w { "selectSubtitleTrack missing track index=$index count=${tracks.size} handle=$current" }
-            return
-        }
-        log.d { "selectSubtitleTrack index=$index trackId=$trackId count=${tracks.size} handle=$current" }
-        NativePlayerBridge.selectSubtitleTrack(current, trackId)
-        applyPendingSubtitleSettings()
-    }
+    override fun selectSubtitleTrack(index: Int) =
+        subtitleCoordinator.selectSubtitleTrack(index)
 
-    override fun selectSecondarySubtitleTrack(index: Int) {
-        secondarySubtitleLoadJob?.cancel()
-        secondarySubtitleLoadJob = null
-        val current = handle.takeIf { it != 0L } ?: return
-        if (index < 0) {
-            log.d { "selectSecondarySubtitleTrack off handle=$current" }
-            NativePlayerBridge.selectSecondarySubtitleTrack(current, -1)
-            return
-        }
-        val tracks = decodeTracks { NativePlayerBridge.subtitleTracksJson(it) }
-        val trackId = resolveTrackId(index, tracks) ?: run {
-            log.w { "selectSecondarySubtitleTrack missing track index=$index count=${tracks.size} handle=$current" }
-            return
-        }
-        log.d { "selectSecondarySubtitleTrack index=$index trackId=$trackId count=${tracks.size} handle=$current" }
-        NativePlayerBridge.selectSecondarySubtitleTrack(current, trackId)
-    }
+    override fun selectSecondarySubtitleTrack(index: Int) =
+        subtitleCoordinator.selectSecondarySubtitleTrack(index)
 
-    override fun setSubtitleUri(url: String) {
-        log.d { "setSubtitleUri ${url.toPlaybackLogKey()} handle=$handle" }
-        primarySubtitleLoadJob?.cancel()
-        val current = handle.takeIf { it != 0L } ?: return
-        if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
-            synchronized(subtitleAttachLock) {
-                NativePlayerBridge.clearExternalSubtitles(current)
-                NativePlayerBridge.addSubtitleUrl(current, url)
-            }
-            return
-        }
-        primarySubtitleLoadJob = subtitleScope.launch {
-            val resolved = DesktopSubtitleNormalizer.prepareForMpv(url)
-            if (!isActive || handle != current) return@launch
-            synchronized(subtitleAttachLock) {
-                if (handle != current) return@synchronized
-                NativePlayerBridge.clearExternalSubtitles(current)
-                NativePlayerBridge.addSubtitleUrl(current, resolved)
-            }
-        }
-    }
+    override fun setSubtitleUri(url: String) =
+        subtitleCoordinator.setSubtitleUri(url)
 
-    override fun setSecondarySubtitleUri(url: String) {
-        log.d { "setSecondarySubtitleUri ${url.toPlaybackLogKey()} handle=$handle" }
-        secondarySubtitleLoadJob?.cancel()
-        val current = handle.takeIf { it != 0L } ?: return
-        if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
-            synchronized(subtitleAttachLock) {
-                NativePlayerBridge.addSecondarySubtitleUrl(current, url)
-            }
-            return
-        }
-        secondarySubtitleLoadJob = subtitleScope.launch {
-            val resolved = DesktopSubtitleNormalizer.prepareForMpv(url)
-            if (!isActive || handle != current) return@launch
-            synchronized(subtitleAttachLock) {
-                if (handle != current) return@synchronized
-                NativePlayerBridge.addSecondarySubtitleUrl(current, resolved)
-            }
-        }
-    }
+    override fun setSecondarySubtitleUri(url: String) =
+        subtitleCoordinator.setSecondarySubtitleUri(url)
 
-    override fun clearExternalSubtitle() {
-        primarySubtitleLoadJob?.cancel()
-        primarySubtitleLoadJob = null
-        log.d { "clearExternalSubtitle handle=$handle" }
-        handle.takeIf { it != 0L }?.let(NativePlayerBridge::clearExternalSubtitles)
-    }
+    override fun clearExternalSubtitle() =
+        subtitleCoordinator.clearExternalSubtitle()
 
-    override fun clearExternalSubtitleAndSelect(trackIndex: Int) {
-        primarySubtitleLoadJob?.cancel()
-        primarySubtitleLoadJob = null
-        val current = handle.takeIf { it != 0L } ?: return
-        val trackId = if (trackIndex < 0) {
-            -1
-        } else {
-            val tracks = decodeTracks { NativePlayerBridge.subtitleTracksJson(it) }
-            resolveTrackId(trackIndex, tracks) ?: run {
-                log.w { "clearExternalSubtitleAndSelect missing track index=$trackIndex count=${tracks.size} handle=$current" }
-                return
-            }
-        }
-        log.d { "clearExternalSubtitleAndSelect trackIndex=$trackIndex trackId=$trackId handle=$current" }
-        NativePlayerBridge.clearExternalSubtitlesAndSelect(current, trackId)
-        applyPendingSubtitleSettings()
-    }
+    override fun clearExternalSubtitleAndSelect(trackIndex: Int) =
+        subtitleCoordinator.clearExternalSubtitleAndSelect(trackIndex)
 
-    override fun setSubtitleVisible(visible: Boolean) {
-        handle.takeIf { it != 0L }?.let { NativePlayerBridge.setSubtitleVisible(it, visible) }
-    }
+    override fun setSubtitleVisible(visible: Boolean) =
+        subtitleCoordinator.setSubtitleVisible(visible)
 
-    override fun setSubtitleDelayMs(delayMs: Int) {
-        val clamped = delayMs.coerceIn(SUBTITLE_DELAY_MIN_MS, SUBTITLE_DELAY_MAX_MS)
-        pendingSubtitleDelayMs = clamped
-        handle.takeIf { it != 0L }?.let { current ->
-            NativePlayerBridge.setSubtitleDelayMs(current, clamped)
-        }
-    }
+    override fun setSubtitleDelayMs(delayMs: Int) =
+        subtitleCoordinator.setSubtitleDelayMs(delayMs)
 
     override val supportsAssStyleCustomization = true
 
     override val rendersAssNatively = true
 
-    override fun applySubtitleStyle(style: SubtitleStyleState, useLibass: Boolean) {
-        pendingSubtitleStyle = style
-        pendingUseLibass = !style.appearance.customizeAss
-        handle.takeIf { it != 0L }?.let { current ->
-            applySubtitleStyle(current, style, !style.appearance.customizeAss)
-        }
-    }
-
-    private fun applyPendingSubtitleSettings() {
-        val current = handle.takeIf { it != 0L } ?: return
-        pendingSubtitleDelayMs?.let { delayMs ->
-            NativePlayerBridge.setSubtitleDelayMs(current, delayMs)
-        }
-        pendingSubtitleStyle?.let { style ->
-            applySubtitleStyle(current, style, pendingUseLibass)
-        }
-    }
-
-    private fun applySubtitleStyle(handle: Long, style: SubtitleStyleState, useLibass: Boolean) {
-        val shadow = style.toMpvSubtitleShadow()
-        NativePlayerBridge.applySubtitleStyle(
-            handle = handle,
-            textColor = style.textColor.toMpvColorString(),
-            backgroundColor = style.backgroundColor.toMpvColorString(),
-            outlineColor = shadow.outlineColor,
-            outlineSize = shadow.outlineSize,
-            bold = style.bold,
-            fontSize = style.toMpvSubtitleFontSize(maximum = 120f),
-            subPos = style.toMpvSubtitlePosition(),
-            useLibass = useLibass,
-            stripSdh = style.stripSdh,
-        )
-        NativePlayerBridge.setSubtitleAppearance(
-            handle = handle,
-            font = SubtitleFontResolver.mpvFontName(style.appearance.fontId),
-            fontsDir = SubtitleFontResolver.fontsDir(),
-            shadowColor = shadow.color,
-            shadowOffset = shadow.offset,
-            shadowBlur = shadow.blur,
-        )
-    }
+    override fun applySubtitleStyle(style: SubtitleStyleState, useLibass: Boolean) =
+        subtitleCoordinator.applySubtitleStyle(style, useLibass)
 
     private fun decodeTracks(readJson: (Long) -> String): List<NativeMpvTrack> {
         val current = handle.takeIf { it != 0L } ?: return emptyList()
@@ -1435,7 +1289,7 @@ private fun String.shouldLogNativeControlEvent(): Boolean {
 }
 
 @Serializable
-private data class NativeMpvTrack(
+internal data class NativeMpvTrack(
     val index: Int = 0,
     val id: String = "",
     val label: String = "",
@@ -1444,44 +1298,6 @@ private data class NativeMpvTrack(
     val selected: Boolean = false,
     val forced: Boolean = false,
 )
-
-private fun resolveTrackId(index: Int, tracks: List<NativeMpvTrack>): Int? =
-    resolveMpvTrackId(index, tracks.size, { tracks[it].index }, { tracks[it].id })
-
-private const val OUTLINED_SHADOW_OPACITY_SCALE = 0.47f
-
-private data class MpvSubtitleShadow(
-    val color: String,
-    val offset: Float,
-    val blur: Float,
-    val outlineColor: String,
-    val outlineSize: Float,
-)
-
-private fun SubtitleStyleState.toMpvSubtitleShadow(): MpvSubtitleShadow {
-    val outlineSize = if (outlineEnabled) outlineWidth.toFloat() else 0f
-    val outlineColor = outlineColor.toMpvColorString()
-    if (!appearance.shadowEnabled) {
-        return MpvSubtitleShadow(
-            color = "#00000000",
-            offset = 0f,
-            blur = 0f,
-            outlineColor = outlineColor,
-            outlineSize = outlineSize,
-        )
-    }
-    val softened = backgroundColor.alpha == 0f
-    val needsGlyphGuard = softened && outlineSize == 0f
-    val opacityScale = if (softened && !needsGlyphGuard) OUTLINED_SHADOW_OPACITY_SCALE else 1f
-    val shadowAlpha = (appearance.shadowOpacity * 255 / 100 * opacityScale).roundToInt().coerceIn(0, 255)
-    return MpvSubtitleShadow(
-        color = "#" + shadowAlpha.toMpvHexByte() + "000000",
-        offset = appearance.shadowSize.toFloat(),
-        blur = if (softened) (appearance.shadowSize * 0.5f + 1f).coerceIn(1.5f, 4f) else 0f,
-        outlineColor = if (needsGlyphGuard) "#00000000" else outlineColor,
-        outlineSize = if (needsGlyphGuard) 1f else outlineSize,
-    )
-}
 
 private data class PendingSource(
     val sourceUrl: String,

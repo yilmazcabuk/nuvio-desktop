@@ -46,6 +46,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 actual fun PlatformPlayerSurface(
@@ -343,15 +344,22 @@ private fun NativePlayerSurface(
     }
 
     LaunchedEffect(controller) {
+        var isActivePlayback = true
         while (true) {
             if (!controller.isReleasing) {
                 val (snapshot, paused) = withContext(Dispatchers.IO) {
                     controller.snapshot() to controller.isPausedForMediaControls()
                 }
+                isActivePlayback = !paused && !snapshot.isEnded
                 onSnapshot(snapshot)
                 mprisPlayer?.setPlaying(!paused)
+            } else {
+                isActivePlayback = false
             }
-            delay(250L)
+            val pollIntervalMs = if (isActivePlayback) 250L else 1_000L
+            withTimeoutOrNull(pollIntervalMs) {
+                controller.awaitStateChange()
+            }
         }
     }
 
