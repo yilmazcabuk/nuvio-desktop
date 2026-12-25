@@ -18,7 +18,10 @@ internal object DesktopStorage {
     private val stores = mutableMapOf<String, Store>()
 
     val rootDir: Path by lazy {
-        resolveAppDataDir().also { Files.createDirectories(it) }
+        resolveAppDataDir().also { dir ->
+            Files.createDirectories(dir)
+            DesktopSecretProtector.applyOwnerOnlyPermissions(dir, isDirectory = true)
+        }
     }
 
     val cacheDir: Path by lazy {
@@ -83,6 +86,7 @@ internal object DesktopStorage {
 
     internal class Store(
         private val file: Path,
+        private val secretCipher: SecretCipher = DesktopSecretProtector.defaultCipher,
     ) {
         private val lock = Any()
         private val properties = Properties()
@@ -95,13 +99,23 @@ internal object DesktopStorage {
 
         fun getString(key: String): String? = synchronized(lock) {
             ensureLoaded()
-            properties.getProperty(key)
+            val raw = properties.getProperty(key) ?: return@synchronized null
+            if (DesktopSecretProtector.isSensitiveKey(key)) secretCipher.unprotect(raw) else raw
         }
 
         fun putString(key: String, value: String?) = synchronized(lock) {
             ensureLoaded()
             val changed = if (value == null) {
                 properties.remove(key) != null
+            } else if (DesktopSecretProtector.isSensitiveKey(key)) {
+                val existingRaw = properties.getProperty(key)
+                val existingPlain = existingRaw?.let(secretCipher::unprotect)
+                if (existingPlain == value && existingRaw != null && (existingRaw != existingPlain || secretCipher.protect(value) == value)) {
+                    false
+                } else {
+                    properties.setProperty(key, secretCipher.protect(value))
+                    true
+                }
             } else {
                 properties.setProperty(key, value) != value
             }
@@ -184,7 +198,9 @@ internal object DesktopStorage {
                     Files.newOutputStream(pending).use { output ->
                         properties.store(output, "Nuvio desktop preferences")
                     }
+                    DesktopSecretProtector.applyOwnerOnlyPermissions(pending, isDirectory = false)
                 }
+                DesktopSecretProtector.applyOwnerOnlyPermissions(file, isDirectory = false)
             }.onFailure { error -> log.w(error) { "could not save ${file.fileName}" } }
         }
     }
