@@ -3895,10 +3895,13 @@ window.playerUpdate = update => {
   const volumeLevel = Number.isFinite(reportedVolumeLevel)
     ? clampVolumeLevel(reportedVolumeLevel)
     : state.volumeLevel;
-  const audioTracks = normalizeTracks(update.audioTracks);
-  const subtitleTracks = normalizeTracks(update.subtitleTracks);
-  const audioTracksChanged = trackListSignature(audioTracks) !== trackListSignature(state.audioTracks);
-  const subtitleTracksChanged = trackListSignature(subtitleTracks) !== trackListSignature(state.subtitleTracks);
+  // Progress updates omit unchanged lists. An explicit [] clears a previous list.
+  const audioTracks = "audioTracks" in update ? normalizeTracks(update.audioTracks) : state.audioTracks;
+  const subtitleTracks = "subtitleTracks" in update ? normalizeTracks(update.subtitleTracks) : state.subtitleTracks;
+  const audioTracksChanged = audioTracks !== state.audioTracks &&
+    trackListSignature(audioTracks) !== trackListSignature(state.audioTracks);
+  const subtitleTracksChanged = subtitleTracks !== state.subtitleTracks &&
+    trackListSignature(subtitleTracks) !== trackListSignature(state.subtitleTracks);
   const nativeIsPlaying = !Boolean(update.paused);
   lastNativeIsPlaying = nativeIsPlaying;
   if (pendingIsPlaying !== null && nativeIsPlaying === pendingIsPlaying) {

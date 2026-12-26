@@ -38,6 +38,29 @@ const hidden = page => page.locator("#playerRoot").evaluate(el => el.classList.c
 const commands = page => page.evaluate(() => window.events.splice(0).map(e => e.type)
   .filter(type => type !== "keepChromeVisible" && type !== "cursorActivity"));
 
+test("progress keeps the last tracks, selection changes and removals replace them", async t => {
+  const page = await player(t);
+  await page.evaluate(() => {
+    window.playerUpdate({ duration: 100, position: 30, paused: true,
+      audioTracks: [{ id: "3", selected: true }, { id: "8" }], subtitleTracks: [{ index: 4 }] });
+    window.playerUpdate({ duration: 100, position: 31, paused: true });
+  });
+  await page.keyboard.press("b");
+  await page.keyboard.press("v");
+  const selections = () => page.evaluate(() => window.events.splice(0).filter(e => e.type.startsWith("select")));
+  assert.deepEqual(await selections(), [
+    { type: "selectAudioTrack", value: 8 }, { type: "selectBuiltInSubtitleTrack", value: 4 },
+  ]);
+  await page.evaluate(() => window.playerUpdate({ duration: 100, position: 31, paused: true,
+    audioTracks: [{ id: "3" }, { id: "8", selected: true }], subtitleTracks: [] }));
+  await page.keyboard.press("b");
+  await page.keyboard.press("v");
+  assert.deepEqual(await selections(), [{ type: "selectAudioTrack", value: 3 }]);
+  await page.evaluate(() => window.playerUpdate({ duration: 100, position: 31, paused: true, audioTracks: [] }));
+  await page.keyboard.press("b");
+  assert.deepEqual(await selections(), []);
+});
+
 test("the wheel adjusts volume off the timeline and seeks over it or with shift", async t => {
   const page = await player(t);
   for (const selector of ["#volumeSlider", "#volumeButton", "#playerRoot"]) {

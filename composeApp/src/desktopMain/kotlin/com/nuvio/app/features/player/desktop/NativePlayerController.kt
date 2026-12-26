@@ -23,9 +23,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.json.Json
 import java.awt.Component
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
@@ -63,7 +60,6 @@ internal class NativePlayerController(
     private val onCreateWaitCompleted: () -> Unit = {},
 ) : PlayerEngineController {
     private companion object {
-        val json = Json { ignoreUnknownKeys = true }
         val log = Logger.withTag("NativePlayerControls")
         val errorFormatScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -85,9 +81,10 @@ internal class NativePlayerController(
     private val lifecycleLock = Any()
     private val stateReadLock = Any()
     private val stateChangeSignal = Channel<Unit>(Channel.CONFLATED)
+    private val tracks = NativeTrackCache { player, revision -> NativePlayerBridge.tracksIfChanged(player, revision) }
     private val subtitleCoordinator = NativePlayerSubtitleCoordinator(
         currentHandle = { handle },
-        decodeSubtitleTracks = { decodeTracks { NativePlayerBridge.subtitleTracksJson(it) } },
+        decodeSubtitleTracks = { tracks.read(handle).subtitleTracks },
         log = log,
         formatLogKey = { it.toPlaybackLogKey() },
     )
@@ -1150,16 +1147,7 @@ internal class NativePlayerController(
         }
     }
 
-    override fun getAudioTracks(): List<AudioTrack> =
-        decodeTracks { NativePlayerBridge.audioTracksJson(it) }.map { track ->
-            AudioTrack(
-                index = track.index,
-                id = track.id,
-                label = track.label,
-                language = track.language.takeUnless(String::isBlank),
-                isSelected = track.selected,
-            )
-        }
+    override fun getAudioTracks(): List<AudioTrack> = tracks.read(handle).audio
 
     override suspend fun getChapters(): List<PlayerChapter> {
         if (!PlayerSettingsRepository.uiState.value.chaptersEnabled) return emptyList()
@@ -1176,8 +1164,7 @@ internal class NativePlayerController(
         return mpvMediaInfo { name -> NativePlayerBridge.stringProperty(current, name).takeIf { it.isNotBlank() } }
     }
 
-    override fun getSubtitleTracks(): List<SubtitleTrack> =
-        subtitleCoordinator.getSubtitleTracks()
+    override fun getSubtitleTracks(): List<SubtitleTrack> = tracks.read(handle).builtInSubtitles
 
     override fun applyAudioLanguagePreferences(languages: List<String>) {
         handle.takeIf { it != 0L }?.let { NativePlayerBridge.setAudioLanguages(it, languages.joinToString(",")) }
@@ -1187,12 +1174,12 @@ internal class NativePlayerController(
 
     override fun selectAudioTrack(index: Int) {
         val current = handle.takeIf { it != 0L } ?: return
-        val tracks = decodeTracks { NativePlayerBridge.audioTracksJson(it) }
-        val trackId = resolveNativeMpvTrackId(index, tracks) ?: run {
-            log.w { "selectAudioTrack missing track index=$index count=${tracks.size} handle=$current" }
+        val audioTracks = tracks.read(current).audioTracks
+        val trackId = resolveNativeMpvTrackId(index, audioTracks) ?: run {
+            log.w { "selectAudioTrack missing track index=$index count=${audioTracks.size} handle=$current" }
             return
         }
-        log.d { "selectAudioTrack index=$index trackId=$trackId count=${tracks.size} handle=$current" }
+        log.d { "selectAudioTrack index=$index trackId=$trackId count=${audioTracks.size} handle=$current" }
         NativePlayerBridge.selectAudioTrack(current, trackId)
     }
 
@@ -1228,13 +1215,6 @@ internal class NativePlayerController(
 
     override fun applySubtitleStyle(style: SubtitleStyleState, useLibass: Boolean) =
         subtitleCoordinator.applySubtitleStyle(style, useLibass)
-
-    private fun decodeTracks(readJson: (Long) -> String): List<NativeMpvTrack> {
-        val current = handle.takeIf { it != 0L } ?: return emptyList()
-        return runCatching {
-            json.decodeFromString<List<NativeMpvTrack>>(readJson(current))
-        }.getOrDefault(emptyList())
-    }
 }
 
 private fun String.toPlaybackLogKey(): String {
@@ -1255,17 +1235,6 @@ private fun String.shouldLogNativeControlEvent(): Boolean {
         normalized == "resize" ||
         normalized == "toggle"
 }
-
-@Serializable
-internal data class NativeMpvTrack(
-    val index: Int = 0,
-    val id: String = "",
-    val label: String = "",
-    val language: String = "",
-    val codec: String = "",
-    val selected: Boolean = false,
-    val forced: Boolean = false,
-)
 
 private data class PendingSource(
     val sourceUrl: String,

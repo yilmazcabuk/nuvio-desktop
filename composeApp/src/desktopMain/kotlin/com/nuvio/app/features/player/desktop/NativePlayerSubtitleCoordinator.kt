@@ -5,8 +5,6 @@ import com.nuvio.app.features.player.SUBTITLE_DELAY_MAX_MS
 import com.nuvio.app.features.player.SUBTITLE_DELAY_MIN_MS
 import com.nuvio.app.features.player.SubtitleFontResolver
 import com.nuvio.app.features.player.SubtitleStyleState
-import com.nuvio.app.features.player.SubtitleTrack
-import com.nuvio.app.features.player.mpvSubtitleTrack
 import com.nuvio.app.features.player.resolveMpvTrackId
 import com.nuvio.app.features.player.toMpvColorString
 import com.nuvio.app.features.player.toMpvHexByte
@@ -51,36 +49,6 @@ internal class NativePlayerSubtitleCoordinator(
         secondarySubtitleLoadJob?.cancel()
         secondarySubtitleLoadJob = null
         subtitleScope.coroutineContext.cancelChildren()
-    }
-
-    fun getSubtitleTracks(): List<SubtitleTrack> {
-        val externalTrackIds = externalSubtitleTrackIds()
-        return decodeSubtitleTracks()
-            .filterNot { it.id in externalTrackIds }
-            .map { track ->
-                mpvSubtitleTrack(
-                    index = track.index,
-                    id = track.id,
-                    label = track.label,
-                    language = track.language,
-                    selected = track.selected,
-                    forced = track.forced,
-                    codec = track.codec,
-                    hideRedundantLanguage = true,
-                )
-            }
-    }
-
-    private fun externalSubtitleTrackIds(): Set<String> {
-        val current = currentHandle().takeIf { it != 0L } ?: return emptySet()
-        val count = NativePlayerBridge.stringProperty(current, "track-list/count").toIntOrNull() ?: return emptySet()
-        return (0 until count)
-            .filter { index ->
-                NativePlayerBridge.stringProperty(current, "track-list/$index/type") == "sub" &&
-                    NativePlayerBridge.stringProperty(current, "track-list/$index/external") == "yes"
-            }
-            .map { index -> NativePlayerBridge.stringProperty(current, "track-list/$index/id") }
-            .toSet()
     }
 
     fun selectSubtitleTrack(index: Int) {

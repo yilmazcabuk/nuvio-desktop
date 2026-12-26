@@ -51,7 +51,10 @@ typedef enum mpv_event_id {
     MPV_EVENT_SHUTDOWN = 1,
     MPV_EVENT_LOG_MESSAGE = 2,
     MPV_EVENT_END_FILE = 7,
+    MPV_EVENT_FILE_LOADED = 8,
     MPV_EVENT_VIDEO_RECONFIG = 17,
+    MPV_EVENT_PROPERTY_CHANGE = 22,
+    MPV_EVENT_QUEUE_OVERFLOW = 24,
 } mpv_event_id;
 
 typedef enum mpv_end_file_reason {
@@ -543,6 +546,7 @@ struct MpvApi {
     using mpv_set_property_fn = int (*)(mpv_handle *, const char *, mpv_format, void *);
     using mpv_set_property_string_fn = int (*)(mpv_handle *, const char *, const char *);
     using mpv_get_property_fn = int (*)(mpv_handle *, const char *, mpv_format, void *);
+    using mpv_observe_property_fn = int (*)(mpv_handle *, uint64_t, const char *, mpv_format);
     using mpv_command_fn = int (*)(mpv_handle *, const char **);
     using mpv_error_string_fn = const char *(*)(int);
     using mpv_free_fn = void (*)(void *);
@@ -562,6 +566,7 @@ struct MpvApi {
     mpv_set_property_fn setProperty = nullptr;
     mpv_set_property_string_fn setPropertyString = nullptr;
     mpv_get_property_fn getProperty = nullptr;
+    mpv_observe_property_fn observeProperty = nullptr;
     mpv_command_fn command = nullptr;
     mpv_error_string_fn errorString = nullptr;
     mpv_free_fn freeValue = nullptr;
@@ -622,6 +627,7 @@ struct MpvApi {
         setProperty = loadSymbol<mpv_set_property_fn>("mpv_set_property");
         setPropertyString = loadSymbol<mpv_set_property_string_fn>("mpv_set_property_string");
         getProperty = loadSymbol<mpv_get_property_fn>("mpv_get_property");
+        observeProperty = loadSymbol<mpv_observe_property_fn>("mpv_observe_property");
         command = loadSymbol<mpv_command_fn>("mpv_command");
         errorString = loadSymbol<mpv_error_string_fn>("mpv_error_string");
         freeValue = loadSymbol<mpv_free_fn>("mpv_free");
@@ -1248,12 +1254,22 @@ public:
         return stringProperty(name, "");
     }
 
-    std::string audioTracksJson() {
-        return tracksJsonForType("audio");
-    }
+    struct TrackLists {
+        uint64_t revision;
+        std::string audio;
+        std::string subtitles;
+    };
 
-    std::string subtitleTracksJson() {
-        return tracksJsonForType("sub");
+    // Compose and the overlay consume the same list independently. A change during
+    // enumeration advances the revision again, so neither reader can lose it.
+    std::shared_ptr<const TrackLists> tracksIfChanged(uint64_t knownRevision) {
+        std::lock_guard<std::mutex> lock(trackCacheMutex);
+        uint64_t revision = observingTracks ? trackRevision.load() : ++trackRevision;
+        if (knownRevision == revision) return nullptr;
+        if (!cachedTracks || cachedTracks->revision != revision) {
+            cachedTracks = std::make_shared<TrackLists>(readTrackLists(revision));
+        }
+        return cachedTracks;
     }
 
     void selectAudioTrackId(int trackId) {
@@ -1261,10 +1277,11 @@ public:
         if (!mpv) return;
         if (trackId < 0) {
             mpvApi().setPropertyString(mpv, "aid", "no");
-            return;
+        } else {
+            int64_t id = trackId;
+            mpvApi().setProperty(mpv, "aid", MPV_FORMAT_INT64, &id);
         }
-        int64_t id = trackId;
-        mpvApi().setProperty(mpv, "aid", MPV_FORMAT_INT64, &id);
+        ++trackRevision;
     }
 
     void setAudioLanguages(const std::string &languages) {
@@ -1272,6 +1289,7 @@ public:
         if (!mpv) return;
         mpvApi().setPropertyString(mpv, "alang", languages.c_str());
         mpvApi().setPropertyString(mpv, "aid", "auto");
+        ++trackRevision;
     }
 
     void selectSubtitleTrackId(int trackId) {
@@ -1279,10 +1297,11 @@ public:
         if (!mpv) return;
         if (trackId < 0) {
             mpvApi().setPropertyString(mpv, "sid", "no");
-            return;
+        } else {
+            int64_t id = trackId;
+            mpvApi().setProperty(mpv, "sid", MPV_FORMAT_INT64, &id);
         }
-        int64_t id = trackId;
-        mpvApi().setProperty(mpv, "sid", MPV_FORMAT_INT64, &id);
+        ++trackRevision;
     }
 
     void selectSecondarySubtitleTrackId(int trackId) {
@@ -1302,6 +1321,7 @@ public:
         if (previousExternal >= 0 && previousExternal != trackId) {
             command({"sub-remove", std::to_string(previousExternal)});
         }
+        ++trackRevision;
     }
 
     void addSecondarySubtitleUrl(const std::string &url) {
@@ -1321,6 +1341,7 @@ public:
                     secondaryExternalTrackId = trackId;
                     int64_t id = trackId;
                     mpvApi().setProperty(mpv, "secondary-sid", MPV_FORMAT_INT64, &id);
+                    ++trackRevision;
                     return;
                 }
             }
@@ -1330,11 +1351,13 @@ public:
     void addSubtitleUrl(const std::string &url) {
         if (url.empty()) return;
         command({"sub-add", url, "select"});
+        ++trackRevision;
     }
 
     void removeExternalSubtitles() {
         removeExternalSubtitleTracks();
         setStringProperty("sid", "no");
+        ++trackRevision;
     }
 
     void removeExternalSubtitlesAndSelect(int trackId) {
@@ -1343,6 +1366,7 @@ public:
             selectSubtitleTrackId(trackId);
         } else {
             setStringProperty("sid", "no");
+            ++trackRevision;
         }
     }
 
@@ -1530,6 +1554,11 @@ private:
 
     std::mutex mpvMutex;
     mpv_handle *mpv = nullptr;
+    std::atomic<uint64_t> trackRevision{1};
+    bool observingTracks = false;
+    std::mutex trackCacheMutex;
+    std::shared_ptr<const TrackLists> cachedTracks;
+    uint64_t overlayTrackRevision = 0;
     int64_t secondaryExternalTrackId = -1;
     std::thread eventThread;
     std::atomic_bool stopping = false;
@@ -1967,6 +1996,13 @@ private:
                 throw std::runtime_error(std::string("mpv_initialize failed: ") + api.errorText(initResult));
             }
 
+            // Coalesce notifications until a consumer needs the lists. If an
+            // alternative runtime rejects an observer, keep polling as before.
+            observingTracks = api.observeProperty(mpv, 1, "track-list", MPV_FORMAT_NONE) >= 0 &&
+                api.observeProperty(mpv, 2, "aid", MPV_FORMAT_STRING) >= 0 &&
+                api.observeProperty(mpv, 3, "sid", MPV_FORMAT_STRING) >= 0 &&
+                api.observeProperty(mpv, 4, "secondary-sid", MPV_FORMAT_STRING) >= 0 &&
+                api.observeProperty(mpv, 5, "current-tracks/sub/codec", MPV_FORMAT_STRING) >= 0;
             audioErrorSeen = false;
             std::vector<const char *> loadCommand = {"loadfile", sourceUrl.c_str()};
             std::string loadOptions;
@@ -2056,16 +2092,14 @@ private:
     }
 
     void syncControls() {
-        if (!webView) return;
+        if (!webView || !controlsWebReady.load()) return;
         double duration = doubleProperty("duration", 0.0);
         double position = doubleProperty("time-pos", 0.0);
         double bufferedPosition = (double)(bufferedPositionMs() / 1000.0);
         double volumeLevel = volume();
         bool paused = isPaused();
         bool loading = isLoading();
-        syncSubtitleTrackOverride();
-        std::string audioTracks = audioTracksJson();
-        std::string subtitleTracks = subtitleTracksJson();
+        auto tracks = tracksIfChanged(overlayTrackRevision);
 
         std::ostringstream script;
         script << "window.playerUpdate({duration:" << duration
@@ -2073,12 +2107,17 @@ private:
                << ",bufferedPosition:" << bufferedPosition
                << ",volumeLevel:" << volumeLevel
                << ",paused:" << (paused ? "true" : "false")
-               << ",loading:" << (loading ? "true" : "false")
-               << ",audioTracks:" << audioTracks
-               << ",subtitleTracks:" << subtitleTracks
-               << "})";
+               << ",loading:" << (loading ? "true" : "false");
+        if (tracks) {
+            syncSubtitleTrackOverride();
+            script << ",audioTracks:" << tracks->audio
+                   << ",subtitleTracks:" << tracks->subtitles;
+        }
+        script << "})";
         std::wstring wideScript = toWide(script.str());
-        webView->ExecuteScript(wideScript.c_str(), nullptr);
+        if (SUCCEEDED(webView->ExecuteScript(wideScript.c_str(), nullptr)) && tracks) {
+            overlayTrackRevision = tracks->revision;
+        }
     }
 
     void handleWebMessage(const std::wstring &messageJson) {
@@ -2088,6 +2127,7 @@ private:
 
         if (type == "controlsReady") {
             controlsWebReady.store(true);
+            overlayTrackRevision = 0;
             flushPendingControlsJsonIfReady();
             syncControls();
             return;
@@ -2224,6 +2264,11 @@ private:
             if (!event) continue;
             if (event->event_id == MPV_EVENT_SHUTDOWN) {
                 return;
+            }
+            if (event->event_id == MPV_EVENT_PROPERTY_CHANGE ||
+                event->event_id == MPV_EVENT_FILE_LOADED ||
+                event->event_id == MPV_EVENT_QUEUE_OVERFLOW) {
+                ++trackRevision;
             }
             if (event->event_id == MPV_EVENT_LOG_MESSAGE) {
                 const auto *message = static_cast<const mpv_event_log_message *>(event->data);
@@ -2426,16 +2471,18 @@ private:
         }
     }
 
-    std::string tracksJsonForType(const std::string &wantedType) {
+    TrackLists readTrackLists(uint64_t revision) {
         long long count = int64Property("track-list/count", 0);
-        std::ostringstream json;
-        json << "[";
-        int logicalIndex = 0;
-        bool first = true;
+        std::ostringstream audio, subtitles;
+        audio << "[";
+        subtitles << "[";
+        int audioIndex = 0, subtitleIndex = 0;
         for (long long index = 0; index < count; index++) {
             std::string prefix = "track-list/" + std::to_string(index);
             std::string type = stringProperty((prefix + "/type").c_str(), "");
-            if (type != wantedType) continue;
+            if (type != "audio" && type != "sub") continue;
+            auto &json = type == "audio" ? audio : subtitles;
+            int logicalIndex = type == "audio" ? audioIndex++ : subtitleIndex++;
 
             long long trackId = int64Property((prefix + "/id").c_str(), logicalIndex + 1);
             std::string title = trackStringAtIndex(index, "title");
@@ -2446,10 +2493,10 @@ private:
             long long channelCount = int64Property((prefix + "/demux-channel-count").c_str(), 0);
             bool selected = flagProperty((prefix + "/selected").c_str(), false);
             bool forced = flagProperty((prefix + "/forced").c_str(), false);
+            bool external = type == "sub" && flagProperty((prefix + "/external").c_str(), false);
             std::string label = formatTrackTitle(type, logicalIndex, title, language, codec, decoderDescription, channels, (int)channelCount);
 
-            if (!first) json << ",";
-            first = false;
+            if (logicalIndex > 0) json << ",";
             json << "{"
                  << "\"index\":" << logicalIndex << ","
                  << "\"id\":\"" << jsonEscape(std::to_string(trackId)) << "\","
@@ -2457,12 +2504,13 @@ private:
                  << "\"language\":\"" << jsonEscape(language) << "\","
                  << "\"codec\":\"" << jsonEscape(codec) << "\","
                  << "\"selected\":" << (selected ? "true" : "false") << ","
+                 << "\"external\":" << (external ? "true" : "false") << ","
                  << "\"forced\":" << (forced ? "true" : "false")
                  << "}";
-            logicalIndex++;
         }
-        json << "]";
-        return json.str();
+        audio << "]";
+        subtitles << "]";
+        return {revision, audio.str(), subtitles.str()};
     }
 
     std::string trackStringAtIndex(long long index, const std::string &field) {
@@ -3144,21 +3192,21 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setResizeMode(JNIE
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_audioTracksJson(JNIEnv *env, jobject, jlong handle) {
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_tracksIfChanged(
+    JNIEnv *env, jobject, jlong handle, jlong knownRevision
+) {
     auto player = playerFromHandle(handle);
-    return newJavaStringUtf8(env, player ? player->audioTracksJson() : "[]");
+    if (!player) return nullptr;
+    auto tracks = player->tracksIfChanged(knownRevision);
+    if (!tracks) return nullptr;
+    return newJavaStringUtf8(env, "{\"revision\":" + std::to_string(tracks->revision) +
+        ",\"audioTracks\":" + tracks->audio + ",\"subtitleTracks\":" + tracks->subtitles + "}");
 }
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_stringProperty(JNIEnv *env, jobject, jlong handle, jstring name) {
     auto player = playerFromHandle(handle);
     return newJavaStringUtf8(env, player ? player->mpvStringProperty(jstringToUtf8(env, name).c_str()) : "");
-}
-
-extern "C" JNIEXPORT jstring JNICALL
-Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_subtitleTracksJson(JNIEnv *env, jobject, jlong handle) {
-    auto player = playerFromHandle(handle);
-    return newJavaStringUtf8(env, player ? player->subtitleTracksJson() : "[]");
 }
 
 extern "C" JNIEXPORT void JNICALL
