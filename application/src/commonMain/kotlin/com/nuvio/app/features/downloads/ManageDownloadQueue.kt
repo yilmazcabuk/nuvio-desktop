@@ -34,8 +34,8 @@ class ManageDownloadQueue<T : DownloadEntry>(
         persist()
     }
 
-    fun restoreQueue(stored: List<T>, normalizeUri: (T) -> T, initialize: (List<T>) -> Unit) {
-        val normalized = stored.map { normalizeUri(restore(it)) }
+    fun restoreQueue(stored: List<T>, initialize: (List<T>) -> Unit) {
+        val normalized = stored.map(restore)
         initialize(normalized)
         if (normalized != stored) persist()
         normalized.filter { it.isDownloading() }.forEach { transfers.begin(it.id) }

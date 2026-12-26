@@ -47,6 +47,7 @@ import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.core.ui.ProvideWindowsMotion
 import com.nuvio.app.core.ui.platformTouchScroll
 import com.nuvio.app.features.discordrpc.DiscordPresenceManager
+import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.p2p.P2pStreamingEngine
 import com.nuvio.app.features.player.PlatformPlayerSurface
 import com.nuvio.app.features.player.desktop.DesktopAppFullscreenController
@@ -134,6 +135,8 @@ fun main(args: Array<String>) {
         val fullscreenController = remember { DesktopAppFullscreenController() }
         val quitApplication = {
             AppUpdaterPlatform.registerShutdownHandler(null)
+            DesktopWindowModeStorage.flush()
+            DownloadsRepository.flushProgress()
             singleInstance?.close()
             P2pStreamingEngine.shutdown()
             DiscordPresenceManager.shutdown()
@@ -272,6 +275,7 @@ fun main(args: Array<String>) {
                 }
             }
             LaunchedEffect(windowState) {
+                var lastMaximized = wasMaximizedOnLastExit
                 // Only persist geometry while windowed: fullscreen/native-Windows-fullscreen
                 // coordinates aren't a meaningful "windowed position" to restore later.
                 snapshotFlow {
@@ -279,7 +283,11 @@ fun main(args: Array<String>) {
                 }.collect { geometry ->
                     val (placement, position, size) = geometry ?: return@collect
                     if (fullscreenController.isFullscreen(window)) return@collect
-                    DesktopWindowModeStorage.saveWasMaximized(placement == WindowPlacement.Maximized)
+                    val maximized = placement == WindowPlacement.Maximized
+                    if (lastMaximized != maximized) {
+                        DesktopWindowModeStorage.saveWasMaximized(maximized)
+                        lastMaximized = maximized
+                    }
                     if (placement == WindowPlacement.Floating && position.isSpecified) {
                         DesktopWindowModeStorage.saveWindowedGeometry(
                             DesktopWindowGeometry(

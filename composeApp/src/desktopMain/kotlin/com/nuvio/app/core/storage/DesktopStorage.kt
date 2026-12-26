@@ -81,7 +81,20 @@ internal object DesktopStorage {
 
         fun putString(key: String, value: String?) = synchronized(lock) {
             ensureLoaded()
-            val changed = if (value == null) {
+            if (update(key, value)) persist()
+        }
+
+        fun putStrings(values: Map<String, String>) = synchronized(lock) {
+            ensureLoaded()
+            var changed = false
+            values.forEach { (key, value) ->
+                if (update(key, value)) changed = true
+            }
+            if (changed) persist()
+        }
+
+        private fun update(key: String, value: String?): Boolean =
+            if (value == null) {
                 properties.remove(key) != null
             } else if (DesktopSecretProtector.isSensitiveKey(key)) {
                 val existingRaw = properties.getProperty(key)
@@ -95,8 +108,6 @@ internal object DesktopStorage {
             } else {
                 properties.setProperty(key, value) != value
             }
-            if (changed) persist()
-        }
 
         fun getBoolean(key: String): Boolean? =
             getString(key)?.toBooleanStrictOrNull()

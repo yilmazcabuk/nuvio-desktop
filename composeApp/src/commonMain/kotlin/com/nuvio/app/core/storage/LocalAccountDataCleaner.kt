@@ -10,6 +10,7 @@ import com.nuvio.app.features.collection.CollectionMobileSettingsRepository
 import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
+import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.HomeRepository
 import com.nuvio.app.features.calendar.CalendarRepository
@@ -54,7 +55,10 @@ internal object LocalAccountDataCleaner {
         clearProgress = { WatchProgressRepository.clearLocalState() },
         clearWatched = { WatchedRepository.clearLocalState() },
         withLibraryWritesStopped = { wipe -> LibraryRepository.runAccountStorageWipe(wipe) },
-        wipeStorage = { PlatformLocalAccountDataCleaner.wipe() },
+        wipeStorage = {
+            DownloadsRepository.clearLocalState()
+            PlatformLocalAccountDataCleaner.wipe()
+        },
         resetRepositories = ::resetRepositories,
     )
 

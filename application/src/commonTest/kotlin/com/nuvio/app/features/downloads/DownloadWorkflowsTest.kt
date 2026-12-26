@@ -40,7 +40,7 @@ class DownloadWorkflowsTest {
             },
             removeFiles = {}, publish = {}, persist = { events += "persist" },
         )
-        queue.restoreQueue(stored, { it }) { events += "initialize" }
+        queue.restoreQueue(stored) { events += "initialize" }
         assertEquals(listOf("initialize", "persist", "begin active"), events)
         transfers.cancelAll()
     }

@@ -10,6 +10,28 @@ import kotlin.test.assertTrue
 
 class DesktopStorageTest {
     @Test
+    fun batch_round_trips_all_fields_and_skips_unchanged_snapshots() {
+        val directory = Files.createTempDirectory("desktop-storage-batch-test")
+        val file = directory.resolve("window.properties")
+        try {
+            val store = DesktopStorage.Store(file)
+            store.putBoolean("maximized", true)
+            val values = mapOf("x" to "-20.0", "y" to "0.0", "width" to "1280.0", "height" to "900.0")
+            store.putStrings(values)
+            val restored = DesktopStorage.Store(file)
+            values.forEach { (key, value) -> assertEquals(value, restored.getString(key)) }
+            assertEquals(true, restored.getBoolean("maximized"))
+            val sentinel = FileTime.fromMillis(1_000L)
+            Files.setLastModifiedTime(file, sentinel)
+            restored.putStrings(values)
+            assertEquals(sentinel, Files.getLastModifiedTime(file))
+        } finally {
+            Files.deleteIfExists(file)
+            Files.deleteIfExists(directory)
+        }
+    }
+
+    @Test
     fun unchanged_operations_do_not_rewrite_the_store() {
         val directory = Files.createTempDirectory("desktop-storage-test")
         val file = directory.resolve("preferences.properties")

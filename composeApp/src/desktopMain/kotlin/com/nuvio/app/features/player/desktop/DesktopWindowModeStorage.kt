@@ -1,6 +1,9 @@
 package com.nuvio.app.features.player.desktop
 
+import com.nuvio.app.core.storage.BufferedStoreWrite
 import com.nuvio.app.core.storage.DesktopStorage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 
 /**
  * Persists desktop window mode/geometry across launches:
@@ -34,6 +37,19 @@ internal object DesktopWindowModeStorage {
     private const val WindowWidthKey = "window_width"
     private const val WindowHeightKey = "window_height"
     private val store = DesktopStorage.store("nuvio_window_state")
+    private val geometryWrites = BufferedStoreWrite<DesktopWindowGeometry>(
+        scope = CoroutineScope(Dispatchers.IO),
+        intervalMs = 300L,
+    ) { geometry ->
+        store.putStrings(
+            mapOf(
+                WindowXKey to geometry.x.toString(),
+                WindowYKey to geometry.y.toString(),
+                WindowWidthKey to geometry.width.toString(),
+                WindowHeightKey to geometry.height.toString(),
+            ),
+        )
+    }
 
     fun loadWasFullscreen(): Boolean =
         store.getBoolean(WasFullscreenKey) ?: false
@@ -71,9 +87,8 @@ internal object DesktopWindowModeStorage {
 
     fun saveWindowedGeometry(geometry: DesktopWindowGeometry) {
         if (!geometry.hasUsableSize) return
-        store.putFloat(WindowXKey, geometry.x)
-        store.putFloat(WindowYKey, geometry.y)
-        store.putFloat(WindowWidthKey, geometry.width)
-        store.putFloat(WindowHeightKey, geometry.height)
+        geometryWrites.schedule(geometry)
     }
+
+    fun flush() = geometryWrites.flush()
 }

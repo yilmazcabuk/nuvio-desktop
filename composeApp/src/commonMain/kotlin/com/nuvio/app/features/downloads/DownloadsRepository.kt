@@ -1,11 +1,17 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.storage.BufferedStoreWrite
 import com.nuvio.app.features.p2p.P2pSettingsRepository
+import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.player.SubtitleRequestExtras
 import com.nuvio.app.features.player.addonSubtitleRequests
 import com.nuvio.app.features.streams.StreamItem
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +31,14 @@ object DownloadsRepository {
     val hasUnseenCompleted: StateFlow<Boolean> = _hasUnseenCompleted.asStateFlow()
 
     private val storageLock = SynchronizedObject()
+    // The active profile may already have changed by the time a pending write runs.
+    private data class Checkpoint(val profileId: Int, val items: List<DownloadItem>)
+    private val writes = BufferedStoreWrite<Checkpoint>(
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        intervalMs = 5_000L,
+    ) { snapshot ->
+        DownloadsStorage.savePayload(snapshot.profileId, DownloadsCodec.encodeItems(snapshot.items))
+    }
     private val transfers = TransferDownloads(
         start = start@ { id, callbacks ->
             val item = _uiState.value.items.firstOrNull { it.id == id } ?: return@start null
@@ -49,25 +63,30 @@ object DownloadsRepository {
         publish = ::publish,
         persist = ::persist,
     )
-    private var hasLoaded = false
+    private var loadedProfileId: Int? = null
     private var nextDownloadOrdinal = 0L
 
-    fun ensureLoaded() {
-        if (hasLoaded) return
+    fun ensureLoaded() = synchronized(storageLock) {
+        if (loadedProfileId == null) loadFromDisk()
+    }
+
+    fun onProfileChanged() = synchronized(storageLock) {
+        if (loadedProfileId == ProfileRepository.activeProfileId) return@synchronized
+        transfers.cancelAll()
+        writes.flush()
         loadFromDisk()
     }
 
-    fun onProfileChanged() {
-        loadFromDisk()
-    }
+    internal fun flushProgress() = synchronized(storageLock) { writes.flush() }
 
     fun markCompletedSeen() {
         _hasUnseenCompleted.value = false
     }
 
-    fun clearLocalState() {
+    fun clearLocalState() = synchronized(storageLock) {
         transfers.cancelAll()
-        hasLoaded = false
+        writes.discard()
+        loadedProfileId = null
         _hasUnseenCompleted.value = false
         _uiState.value = DownloadsUiState()
         notifyLiveStatusPlatform()
@@ -75,7 +94,7 @@ object DownloadsRepository {
 
     fun findPlayableDownloadByVideoId(videoId: String?): DownloadItem? {
         ensureLoaded()
-        return _uiState.value.items.playableDownload(videoId) { it.hasPlayableLocalFile() }
+        return _uiState.value.items.playableDownload(videoId) { isPlayableDownload(it) }
     }
 
     fun findPlayableDownload(
@@ -86,7 +105,7 @@ object DownloadsRepository {
     ): DownloadItem? {
         ensureLoaded()
         return _uiState.value.items.playableDownload(videoId, parentMetaId, seasonNumber, episodeNumber) {
-            it.hasPlayableLocalFile()
+            isPlayableDownload(it)
         }
     }
 
@@ -235,7 +254,7 @@ object DownloadsRepository {
     }
 
     internal fun reattachBackgroundDownload(downloadId: String) {
-        if (hasLoaded) queue.reattach(downloadId)
+        if (loadedProfileId != null) queue.reattach(downloadId)
     }
 
     fun cancelDownload(downloadId: String) {
@@ -250,21 +269,23 @@ object DownloadsRepository {
 
     private fun loadFromDisk() {
         _hasUnseenCompleted.value = false
-        hasLoaded = true
-        val payload = DownloadsStorage.loadPayload().orEmpty().trim()
+        val profileId = ProfileRepository.activeProfileId
+        loadedProfileId = profileId
+        val payload = DownloadsStorage.loadPayload(profileId).orEmpty().trim()
         if (payload.isEmpty()) {
             _uiState.value = DownloadsUiState()
             notifyLiveStatusPlatform()
             return
         }
 
-        queue.restoreQueue(DownloadsCodec.decodeItems(payload), ::normalizeCompletedLocalFileUri) { normalized ->
+        // Resolve moved files on playback or removal, without scanning the disk at profile entry.
+        queue.restoreQueue(DownloadsCodec.decodeItems(payload)) { normalized ->
             _uiState.value = DownloadsUiState(normalized)
             notifyLiveStatusPlatform()
         }
     }
 
-    private fun mutateItem(downloadId: String, transform: (DownloadItem) -> DownloadItem) {
+    private fun mutateItem(downloadId: String, transform: (DownloadItem) -> DownloadItem): Unit = synchronized(storageLock) {
         while (true) {
             val snapshot = _uiState.value
             val index = snapshot.items.indexOfFirst { it.id == downloadId }
@@ -278,7 +299,11 @@ object DownloadsRepository {
                 _hasUnseenCompleted.value = true
             }
             notifyLiveStatusPlatform()
-            persist()
+            if (current.status == DownloadStatus.Downloading && updated.status == DownloadStatus.Downloading) {
+                loadedProfileId?.let { writes.schedule(Checkpoint(it, items)) }
+            } else {
+                persist()
+            }
             return
         }
     }
@@ -300,9 +325,8 @@ object DownloadsRepository {
     }
 
     private fun persist() = synchronized(storageLock) {
-        DownloadsStorage.savePayload(
-            DownloadsCodec.encodeItems(_uiState.value.items),
-        )
+        val profileId = loadedProfileId ?: return@synchronized
+        writes.flush(Checkpoint(profileId, _uiState.value.items))
     }
 
     private fun nextDownloadId(nowEpochMs: Long): String {
@@ -314,24 +338,11 @@ object DownloadsRepository {
         }
     }
 
-    private fun normalizeCompletedLocalFileUri(item: DownloadItem): DownloadItem {
-        if (item.status != DownloadStatus.Completed) return item
-        val resolvedUri = DownloadsPlatformDownloader.resolveLocalFileUri(
-            localFileUri = item.localFileUri,
-            destinationFileName = item.fileName,
-        ) ?: return item
-        return if (resolvedUri != item.localFileUri) {
-            item.copy(localFileUri = resolvedUri)
-        } else {
-            item
-        }
-    }
-
-    private fun DownloadItem.hasPlayableLocalFile(): Boolean =
-        status == DownloadStatus.Completed &&
+    internal fun isPlayableDownload(item: DownloadItem): Boolean =
+        item.status == DownloadStatus.Completed &&
             DownloadsPlatformDownloader.resolveLocalFileUri(
-                localFileUri = localFileUri,
-                destinationFileName = fileName,
+                localFileUri = item.localFileUri,
+                destinationFileName = item.fileName,
             ) != null
 }
 
