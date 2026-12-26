@@ -80,6 +80,11 @@ import nuvio.composeapp.generated.resources.desktop_tray_quit
 private val NuvioDesktopNativeBackground = AwtColor(0x0D, 0x0D, 0x0D)
 private val log = Logger.withTag("DesktopMain")
 
+internal fun flushDesktopWrites() {
+    DesktopWindowModeStorage.flush()
+    DownloadsRepository.flushProgress()
+}
+
 fun main(args: Array<String>) {
     DesktopDevelopmentServer.connect()
     val smokePlayerUrl = (
@@ -96,6 +101,8 @@ fun main(args: Array<String>) {
     } else {
         null
     }
+    // Direct platform exits and the updater fallback can bypass the window close handler.
+    Runtime.getRuntime().addShutdownHook(Thread(::flushDesktopWrites, "nuvio-flush-writes"))
     applyDesktopRendererPreference()
     SentryInitializer.start()
     DesktopJnaBootstrap.configure()
@@ -135,8 +142,7 @@ fun main(args: Array<String>) {
         val fullscreenController = remember { DesktopAppFullscreenController() }
         val quitApplication = {
             AppUpdaterPlatform.registerShutdownHandler(null)
-            DesktopWindowModeStorage.flush()
-            DownloadsRepository.flushProgress()
+            flushDesktopWrites()
             singleInstance?.close()
             P2pStreamingEngine.shutdown()
             DiscordPresenceManager.shutdown()

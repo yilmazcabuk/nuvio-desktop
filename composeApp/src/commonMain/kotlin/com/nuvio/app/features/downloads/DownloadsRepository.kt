@@ -30,6 +30,8 @@ object DownloadsRepository {
     private val _hasUnseenCompleted = MutableStateFlow(false)
     val hasUnseenCompleted: StateFlow<Boolean> = _hasUnseenCompleted.asStateFlow()
 
+    // A queue operation publishes a whole list. Serialize its read through commit with progress
+    // callbacks, so it cannot roll back a completed transfer or write into a newly loaded profile.
     private val storageLock = SynchronizedObject()
     // The active profile may already have changed by the time a pending write runs.
     private data class Checkpoint(val profileId: Int, val items: List<DownloadItem>)
@@ -147,7 +149,7 @@ object DownloadsRepository {
         episodeTitle: String?,
         episodeThumbnail: String?,
         stream: StreamItem,
-    ): DownloadEnqueueResult {
+    ): DownloadEnqueueResult = synchronized(storageLock) {
         ensureLoaded()
 
         val source = when (val plan = stream.planDownload(P2pSettingsRepository.isVisible) {
@@ -155,7 +157,7 @@ object DownloadsRepository {
             P2pSettingsRepository.uiState.value.p2pEnabled
         }) {
             is DownloadPlan.Source -> plan
-            is DownloadPlan.Rejected -> return plan.reason
+            is DownloadPlan.Rejected -> return@synchronized plan.reason
         }
         val sourceUrl = source.url
         val torrentSource = source.torrent
@@ -167,7 +169,7 @@ object DownloadsRepository {
             episodeNumber = episodeNumber,
         )
 
-        return enqueueDownload(
+        enqueueDownload(
             items = _uiState.value.items,
             logicalKey = logicalKey,
             cancel = transfers::cancel,
@@ -229,22 +231,22 @@ object DownloadsRepository {
         )
     }
 
-    fun pauseDownload(downloadId: String) {
+    fun pauseDownload(downloadId: String) = synchronized(storageLock) {
         ensureLoaded()
         transfers.pause(downloadId)
     }
 
-    fun pauseActiveDownloads() {
+    fun pauseActiveDownloads() = synchronized(storageLock) {
         ensureLoaded()
         queue.pauseActive()
     }
 
-    fun resumePausedDownloads() {
+    fun resumePausedDownloads() = synchronized(storageLock) {
         ensureLoaded()
         queue.resumePaused()
     }
 
-    fun resumeDownload(downloadId: String) {
+    fun resumeDownload(downloadId: String) = synchronized(storageLock) {
         ensureLoaded()
         transfers.resume(downloadId)
     }
@@ -253,11 +255,11 @@ object DownloadsRepository {
         resumeDownload(downloadId)
     }
 
-    internal fun reattachBackgroundDownload(downloadId: String) {
+    internal fun reattachBackgroundDownload(downloadId: String) = synchronized(storageLock) {
         if (loadedProfileId != null) queue.reattach(downloadId)
     }
 
-    fun cancelDownload(downloadId: String) {
+    fun cancelDownload(downloadId: String) = synchronized(storageLock) {
         ensureLoaded()
         queue.cancel(downloadId)
     }
@@ -286,25 +288,22 @@ object DownloadsRepository {
     }
 
     private fun mutateItem(downloadId: String, transform: (DownloadItem) -> DownloadItem): Unit = synchronized(storageLock) {
-        while (true) {
-            val snapshot = _uiState.value
-            val index = snapshot.items.indexOfFirst { it.id == downloadId }
-            if (index < 0) return
-            val current = snapshot.items[index]
-            val updated = transform(current)
-            if (updated == current) return
-            val items = snapshot.items.toMutableList().apply { set(index, updated) }
-            if (!_uiState.compareAndSet(snapshot, DownloadsUiState(items))) continue
-            if (updated.status == DownloadStatus.Completed && current.status != DownloadStatus.Completed) {
-                _hasUnseenCompleted.value = true
-            }
-            notifyLiveStatusPlatform()
-            if (current.status == DownloadStatus.Downloading && updated.status == DownloadStatus.Downloading) {
-                loadedProfileId?.let { writes.schedule(Checkpoint(it, items)) }
-            } else {
-                persist()
-            }
-            return
+        val snapshot = _uiState.value
+        val index = snapshot.items.indexOfFirst { it.id == downloadId }
+        if (index < 0) return@synchronized
+        val current = snapshot.items[index]
+        val updated = transform(current)
+        if (updated == current) return@synchronized
+        val items = snapshot.items.toMutableList().apply { set(index, updated) }
+        _uiState.value = DownloadsUiState(items)
+        if (updated.status == DownloadStatus.Completed && current.status != DownloadStatus.Completed) {
+            _hasUnseenCompleted.value = true
+        }
+        notifyLiveStatusPlatform()
+        if (current.status == DownloadStatus.Downloading && updated.status == DownloadStatus.Downloading) {
+            loadedProfileId?.let { writes.schedule(Checkpoint(it, items)) }
+        } else {
+            persist()
         }
     }
 

@@ -1,6 +1,7 @@
 package com.nuvio.app.features.settings
 
 import com.nuvio.app.core.storage.DesktopStorage
+import com.nuvio.app.flushDesktopWrites
 import java.nio.file.Files
 import java.nio.file.Paths
 import kotlin.system.exitProcess
@@ -37,6 +38,7 @@ internal actual object AppIconPlatform {
                 val currentLauncher = ProcessHandle.current().info().command().orElse(null)?.let { Paths.get(it) }
                 val launcher = sequenceOf(installedLauncher, parentLauncher, currentLauncher).filterNotNull().firstOrNull(Files::isRegularFile)
                     ?: return@runCatching
+                flushDesktopWrites()
                 ProcessBuilder(launcher.toString()).start()
                 exitProcess(0)
             }
