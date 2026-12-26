@@ -55,7 +55,9 @@ internal actual fun CollectionCardRemoteImage(
         }
 
         LaunchedEffect(imageUrl) {
-            if (codecHolder == null && !isGifLoadResolved(imageUrl)) {
+            // Prefetch can finish after remember read an empty cache. The loader atomically
+            // returns the cached result or joins the in-flight decode in either case.
+            if (codecHolder == null) {
                 codecHolder = loadDesktopGifCodec(imageUrl)
             }
         }

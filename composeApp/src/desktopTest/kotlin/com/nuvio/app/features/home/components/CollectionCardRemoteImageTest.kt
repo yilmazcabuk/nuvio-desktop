@@ -21,6 +21,8 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.net.InetSocketAddress
 import java.util.Base64
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import javax.imageio.IIOImage
 import javax.imageio.ImageIO
@@ -36,6 +38,10 @@ class CollectionCardRemoteImageTest {
 
     @Test
     fun animatedGifStillPlaysOnHover() = assertHoverPlayback("focus.gif", GIF)
+
+    @Test
+    fun hoverDuringPrefetchPlaysTheSharedAnimation() =
+        assertHoverPlayback("pending.gif", GIF, deferAnimationUntilHover = true)
 
     @Test
     fun animatedImageDoesNotRequireAFileExtension() = assertHoverPlayback("focus", WEBP)
@@ -108,8 +114,9 @@ class CollectionCardRemoteImageTest {
         return output.toByteArray()
     }
 
-    private fun assertHoverPlayback(path: String, encodedImage: String) {
+    private fun assertHoverPlayback(path: String, encodedImage: String, deferAnimationUntilHover: Boolean = false) {
         val requests = AtomicInteger()
+        val releaseAnimation = CountDownLatch(if (deferAnimationUntilHover) 1 else 0)
         val cover = ByteArrayOutputStream().apply {
             ImageIO.write(BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB).apply {
                 for (x in 0..1) for (y in 0..1) setRGB(x, y, 0x0000ff)
@@ -119,7 +126,10 @@ class CollectionCardRemoteImageTest {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->
             val isCover = exchange.requestURI.path == "/cover.png"
-            if (!isCover) requests.incrementAndGet()
+            if (!isCover) {
+                requests.incrementAndGet()
+                releaseAnimation.await(5, TimeUnit.SECONDS)
+            }
             val bytes = if (isCover) cover else animation
             exchange.sendResponseHeaders(200, bytes.size.toLong())
             exchange.responseBody.use { it.write(bytes) }
@@ -148,14 +158,20 @@ class CollectionCardRemoteImageTest {
                     }
                 }
             }
-            waitForColor(2)
+            if (deferAnimationUntilHover) {
+                compose.waitUntil(timeoutMillis = 5_000) { requests.get() > 0 }
+            } else {
+                waitForColor(2)
+            }
             card.performMouseInput { enter(center) }
+            releaseAnimation.countDown()
             waitForColor(0)
             waitForColor(1)
             assertEquals(1, requests.get())
             card.performMouseInput { exit() }
             waitForColor(2)
         } finally {
+            releaseAnimation.countDown()
             server.stop(0)
         }
     }
