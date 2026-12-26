@@ -189,61 +189,24 @@ fun LibraryScreen(
         else listOfNotNull(uiState.sections.firstOrNull { it.type == displaySettings.selectedSectionKey }?.type
             ?: uiState.sections.firstOrNull()?.type)
     }
-    val providerOrders = rememberLibraryProviderOrders(uiState.sourceMode, orderListKeys, effectiveSortOption)
-    val visibleSortOption = if (providerOrders.failed) LibrarySortOption.DEFAULT else effectiveSortOption
-    val sortedSections = remember(uiState.sections, displaySettings, uiState.sourceMode, sourceMode, providerOrders) {
-        if (sourceMode == LibraryViewMode.Saved && displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) {
-            sortLibrarySections(
-                sections = uiState.sections,
-                selected = visibleSortOption,
-                sourceMode = uiState.sourceMode,
-                providerOrders = providerOrders.ranks,
-            )
-        } else {
-            emptyList()
-        }
+    val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
+    val profileId = profileState.activeProfile?.profileIndex ?: ProfileRepository.activeProfileId
+    val providerOrders = rememberLibraryProviderOrders(profileId, uiState.sourceMode, orderListKeys, effectiveSortOption)
+    val rows = if (sourceMode == LibraryViewMode.Saved && uiState.isLoaded && uiState.sections.isNotEmpty()) {
+        rememberLibraryRows(
+            profileId = profileId,
+            sections = uiState.sections,
+            source = uiState.sourceMode,
+            orders = providerOrders,
+            filters = LibraryFilters(displaySettings, libraryGenre, libraryYear, libraryWatchedFilter),
+            watchedKeys = watchedUiState.watchedKeys,
+            seriesKeys = fullyWatchedSeriesKeys,
+        )
+    } else {
+        null
     }
-    val verticalProjection = remember(
-        uiState.sections,
-        uiState.sourceMode,
-        libraryGenre,
-        libraryYear,
-        libraryWatchedFilter,
-        watchedUiState.watchedKeys,
-        fullyWatchedSeriesKeys,
-        displaySettings,
-        sourceMode,
-        providerOrders,
-    ) {
-        if (sourceMode == LibraryViewMode.Saved && displaySettings.layoutMode == LibraryLayoutMode.VERTICAL) {
-            buildLibraryVerticalProjection(
-                sections = uiState.sections,
-                sourceMode = uiState.sourceMode,
-                selectedSectionKey = displaySettings.selectedSectionKey,
-                selectedType = displaySettings.selectedType,
-                sortOption = visibleSortOption,
-                providerOrders = providerOrders.ranks,
-                selectedGenre = libraryGenre,
-                selectedYear = libraryYear,
-                watchedFilter = libraryWatchedFilter,
-                isWatched = { item ->
-                    WatchingState.isPosterWatched(
-                        watchedKeys = watchedUiState.watchedKeys,
-                        item = item.toMetaPreview(),
-                        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                    )
-                },
-            )
-        } else {
-            LibraryVerticalProjection(
-                availableSections = emptyList(),
-                selectedSectionKey = null,
-                availableTypes = emptyList(),
-                selectedType = null,
-                entries = emptyList(),
-            )
-        }
-    }
+    val sortedSections = rows?.horizontal.orEmpty()
+    val verticalProjection = rows?.vertical ?: EmptyVerticalProjection
     val retryLibraryLoad: () -> Unit = {
         NetworkStatusRepository.requestRefresh(force = true)
         coroutineScope.launch {
@@ -324,7 +287,7 @@ fun LibraryScreen(
         // Reveal the result group once, even when a filter leaves the first poster (the row key)
         // in place. Keep the header and controls stationary and ignore scroll and resize events.
         val filterReveal = Modifier.windowsGroupReveal(
-            key = listOf(displaySettings, libraryGenre, libraryYear, libraryWatchedFilter),
+            key = rows?.filters,
             enabled = sourceMode == LibraryViewMode.Saved && displaySettings.layoutMode == LibraryLayoutMode.VERTICAL,
             animateInitial = false,
         )
@@ -472,7 +435,7 @@ fun LibraryScreen(
                 )
             } else {
                 when {
-                    !uiState.isLoaded || (uiState.isLoading && uiState.sections.isEmpty()) -> {
+                    !uiState.isLoaded || (uiState.isLoading && uiState.sections.isEmpty()) || (uiState.sections.isNotEmpty() && rows == null) -> {
                         if (displaySettings.layoutMode == LibraryLayoutMode.VERTICAL) {
                             libraryVerticalSkeletonItems(gridColumns)
                         } else {

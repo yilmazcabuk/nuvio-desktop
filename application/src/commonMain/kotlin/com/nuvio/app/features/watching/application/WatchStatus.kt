@@ -17,10 +17,17 @@ class WatchStatus(private val animeFallback: (String, Int) -> Boolean) {
         watchedKeys: Set<String>,
         item: MetaPreview,
         fullyWatchedSeriesKeys: Set<String> = emptySet(),
+    ): Boolean = isPosterWatched(watchedKeys, item.type, item.id, fullyWatchedSeriesKeys)
+
+    fun isPosterWatched(
+        watchedKeys: Set<String>,
+        type: String,
+        id: String,
+        fullyWatchedSeriesKeys: Set<String>,
     ): Boolean {
-        val posterKeys = watchedItemKeys(type = item.type, id = item.id)
+        val posterKeys = watchedItemKeys(type = type, id = id)
         if (posterKeys.any(watchedKeys::contains)) return true
-        return item.type.isSeriesLikeWatchingContentType(includeAnime = true) &&
+        return type.isSeriesLikeWatchingContentType(includeAnime = true) &&
             posterKeys.any(fullyWatchedSeriesKeys::contains)
     }
 

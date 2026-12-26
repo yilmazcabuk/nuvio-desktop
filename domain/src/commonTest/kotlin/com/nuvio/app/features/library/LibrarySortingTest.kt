@@ -5,6 +5,26 @@ import kotlin.test.assertEquals
 
 class LibrarySortingTest {
     @Test
+    fun `prepared sort keys preserve provider ranks and stable ties across both directions`() {
+        val items = listOf(
+            item("z", name = "A Film", releaseInfo = "2020"),
+            item("b", name = "The Film", releaseInfo = "2020"),
+            item("a", name = "The Film", releaseInfo = "2020"),
+        )
+        val orders = mapOf("movie:z" to 1, "movie:b" to 0)
+        for (sort in listOf(LibrarySortOption.TITLE_ASC, LibrarySortOption.TITLE_DESC)) {
+            val sorted = sortLibraryItems(items, sort, LibrarySourceMode.MDBLIST, providerOrder = orders)
+            assertEquals(listOf("a", "b", "z"), sorted.map { it.id })
+        }
+        for (sort in listOf(LibrarySortOption.RELEASED_ASC, LibrarySortOption.RELEASED_DESC)) {
+            val sorted = sortLibraryItems(items, sort, LibrarySourceMode.MDBLIST)
+            assertEquals(listOf("z", "a", "b"), sorted.map { it.id })
+            val ranked = sortLibraryItems(items, sort, LibrarySourceMode.MDBLIST, providerOrder = orders)
+            assertEquals(listOf("b", "z", "a"), ranked.map { it.id })
+        }
+    }
+
+    @Test
     fun `local default resolves to recently added while remote trackers preserve provider order`() {
         assertEquals(
             LibrarySortOption.ADDED_DESC,
