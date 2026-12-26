@@ -180,6 +180,7 @@ class LoadHome(
                         isLoading = true,
                         requestKey = requestKey,
                         heroSourcesResolved = heroSourcesResolved,
+                        keepHeroItems = heroSourcesPublished,
                         pendingCatalogKeys = pendingKeys.toSet(),
                     )
                     heroSourcesPublished = heroSourcesResolved
@@ -196,6 +197,7 @@ class LoadHome(
             publishCurrentState(
                 isLoading = false,
                 requestKey = requestKey,
+                keepHeroItems = heroSourcesPublished,
             )
             ensureCollectionHeroFallback(
                 addons = activeAddons,
@@ -280,12 +282,14 @@ class LoadHome(
                 )
             }
 
-        if (snapshot.heroEnabled && !heroSourcesResolved && _uiState.value.heroItems.isNotEmpty()) {
+        // Once all banner sources have answered, unrelated rows cannot affect their ordering.
+        if (snapshot.heroEnabled && (keepHeroItems || !heroSourcesResolved) && _uiState.value.heroItems.isNotEmpty()) {
             _uiState.value = HomeUiState(
                 isLoading = isLoading,
                 heroItems = _uiState.value.heroItems,
                 sections = sections,
                 pendingCatalogKeys = pendingCatalogKeys,
+                hasCatalogResult = !isLoading && requestKey != null,
                 errorMessage = if (sections.isEmpty()) lastErrorMessage else null,
             )
             return
@@ -313,10 +317,8 @@ class LoadHome(
             emptyList()
         }
         lastPublishedCatalogHeroEmpty = snapshot.heroEnabled && catalogHeroItems.isEmpty()
-        val currentHeroItems = _uiState.value.heroItems
         val heroItems = when {
             !snapshot.heroEnabled -> emptyList()
-            keepHeroItems && currentHeroItems.isNotEmpty() -> currentHeroItems
             else -> catalogHeroItems.ifEmpty { cachedCollectionHeroItems }
         }
 

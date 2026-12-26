@@ -39,6 +39,30 @@ class LoadHomeTest {
     }
 
     @Test
+    fun completingAnUnrelatedRowDoesNotReshuffleTheBanner() = runTest {
+        val second = CompletableDeferred<Unit>()
+        val unrelated = CompletableDeferred<Unit>()
+        val home = loader(this, listOf("one", "two", "other"), nonHeroKey = "other") { id ->
+            if (id == "two") second.await()
+            if (id == "other") unrelated.await()
+            listOf(MetaPreview(id, "movie", id))
+        }
+        home.refresh(emptyList())
+        testScheduler.runCurrent()
+        val preview = home.uiState.value.heroItems.single()
+        second.complete(Unit)
+        testScheduler.runCurrent()
+        val banner = home.uiState.value.heroItems
+        assertEquals(preview, banner.first())
+        assertEquals(2, banner.size)
+        unrelated.complete(Unit)
+        testScheduler.runCurrent()
+        assertEquals(banner, home.uiState.value.heroItems)
+        assertTrue(home.uiState.value.hasCatalogResult)
+        assertEquals(3, home.uiState.value.sections.size)
+    }
+
+    @Test
     fun emptyOrFailedCatalogIsConclusiveOnlyAfterRefresh() = runTest {
         for (id in listOf("empty", "failed")) {
             val home = loader(this, listOf(id)) {
@@ -62,6 +86,7 @@ class LoadHomeTest {
     private fun loader(
         scope: CoroutineScope,
         ids: List<String>,
+        nonHeroKey: String? = null,
         fetch: suspend (String) -> List<MetaPreview>,
     ) = LoadHome(
         scope = scope,
@@ -80,7 +105,10 @@ class LoadHomeTest {
             override suspend fun trakt(source: CollectionSource, page: Int) = error("unused")
             override suspend fun server(target: CatalogTarget.Server, skip: Int, limit: Int) = error("unused")
         },
-        settings = { HomeCatalogSettingsSnapshot(true, true, false, emptyMap()) },
+        settings = {
+            val preferences = nonHeroKey?.let { mapOf(it to HomeCatalogPreference("", true, false, 2)) }.orEmpty()
+            HomeCatalogSettingsSnapshot(true, true, false, preferences)
+        },
         collections = { emptyList() },
         addons = { emptyList() },
         buildDefinitions = {
