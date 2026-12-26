@@ -21,7 +21,19 @@ data class HomeUiState(
     val heroItems: List<MetaPreview> = emptyList(),
     val sections: List<HomeCatalogSection> = emptyList(),
     val errorMessage: String? = null,
-)
+    val pendingCatalogKeys: Set<String> = emptySet(),
+    val hasCatalogResult: Boolean = false,
+) {
+    /** Empty content is only conclusive after the manifest and catalog checks have finished. */
+    fun readyForDisplay(
+        hasVisibleContinueWatching: Boolean,
+        hasCollectionRows: Boolean,
+        hasVisibleHero: Boolean,
+        manifestsLoading: Boolean,
+        noSources: Boolean,
+    ): Boolean = hasVisibleContinueWatching || hasCollectionRows || hasVisibleHero || sections.isNotEmpty() ||
+        (!manifestsLoading && !isLoading && (noSources || hasCatalogResult))
+}
 
 data class HomeCatalogDefinition(
     val key: String,

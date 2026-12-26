@@ -96,7 +96,12 @@ class LoadHome(
         }
 
         activeJob?.cancel()
-        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        val pendingKeys = requests.asSequence()
+            .filter { it.cacheKey !in cachedSections }
+            .mapTo(mutableSetOf(), HomeCatalogDefinition::key)
+        _uiState.update {
+            it.copy(isLoading = true, errorMessage = null, pendingCatalogKeys = pendingKeys.toSet(), hasCatalogResult = false)
+        }
         activeJob = scope.launch {
             val settingsSnapshot = settings()
             val prioritizedRequests = prioritizeDefinitions(
@@ -117,11 +122,8 @@ class LoadHome(
             var heroSourcesPublished = false
             var firstErrorMessage: String? = null
 
-            // Up to HOME_CATALOG_FETCH_BATCH_SIZE catalogs load at a time, in priority order, and a
-            // slot goes to the next catalog as soon as its own one answers. With fixed batches one
-            // slow addon held back every row after it until it answered. The first rows are still
-            // published together, once all of them have answered, so the top of the home does not
-            // shift while it fills in.
+            // Publish the top rows individually. Each pending key keeps its place on screen even
+            // if a lower priority catalog finishes first. Batch updates further down the page.
             val firstRowKeys = prioritizedRequests
                 .take(HOME_CATALOG_FETCH_BATCH_SIZE)
                 .mapTo(mutableSetOf(), HomeCatalogDefinition::cacheKey)
@@ -134,10 +136,9 @@ class LoadHome(
                     }
                 }
             }
-            var firstRowsPublished = false
             var finishedSincePublish = 0
 
-            repeat(prioritizedRequests.size) {
+            repeat(prioritizedRequests.size) { index ->
                 val (request, result) = finished.receive()
                 if (activeRequestKey != requestKey) {
                     fetches.forEach(Job::cancel)
@@ -163,26 +164,25 @@ class LoadHome(
                     firstErrorMessage = result.exceptionOrNull()?.message
                 }
                 attemptedKeys += request.cacheKey
+                pendingKeys -= request.key
                 finishedSincePublish++
                 val heroSourcesResolved = attemptedKeys.containsAll(heroSourceKeys)
-                val firstRowsReady = attemptedKeys.containsAll(firstRowKeys)
-                cachedSections = loadedSections.toMap()
-                lastErrorMessage = firstErrorMessage
+                if (index == prioritizedRequests.lastIndex) return@repeat
                 if (
-                    (firstRowsReady && !firstRowsPublished) ||
-                    (
-                        firstRowsPublished &&
-                            finishedSincePublish >= HOME_CATALOG_FETCH_BATCH_SIZE * HOME_CATALOG_PUBLISH_INTERVAL
-                        ) ||
-                    (firstRowsReady && heroSourcesResolved && !heroSourcesPublished)
+                    request.cacheKey in firstRowKeys ||
+                    _uiState.value.sections.isEmpty() ||
+                    finishedSincePublish >= HOME_CATALOG_FETCH_BATCH_SIZE * HOME_CATALOG_PUBLISH_INTERVAL ||
+                    (heroSourcesResolved && !heroSourcesPublished)
                 ) {
+                    cachedSections = loadedSections.toMap()
+                    lastErrorMessage = firstErrorMessage
                     publishCurrentState(
                         isLoading = true,
                         requestKey = requestKey,
                         heroSourcesResolved = heroSourcesResolved,
+                        pendingCatalogKeys = pendingKeys.toSet(),
                     )
                     heroSourcesPublished = heroSourcesResolved
-                    firstRowsPublished = true
                     finishedSincePublish = 0
                 }
             }
@@ -249,6 +249,7 @@ class LoadHome(
         requestKey: String?,
         heroSourcesResolved: Boolean = !isLoading,
         keepHeroItems: Boolean = false,
+        pendingCatalogKeys: Set<String> = if (isLoading) _uiState.value.pendingCatalogKeys else emptySet(),
     ) {
         val snapshot = settings()
         val preferences = snapshot.preferences
@@ -279,11 +280,12 @@ class LoadHome(
                 )
             }
 
-        if (snapshot.heroEnabled && !heroSourcesResolved) {
+        if (snapshot.heroEnabled && !heroSourcesResolved && _uiState.value.heroItems.isNotEmpty()) {
             _uiState.value = HomeUiState(
                 isLoading = isLoading,
                 heroItems = _uiState.value.heroItems,
                 sections = sections,
+                pendingCatalogKeys = pendingCatalogKeys,
                 errorMessage = if (sections.isEmpty()) lastErrorMessage else null,
             )
             return
@@ -291,14 +293,22 @@ class LoadHome(
 
         val catalogHeroItems = if (snapshot.heroEnabled) {
             val heroRandom = Random((requestKey?.hashCode() ?: 0).absoluteValue + 1)
-            currentDefinitions
+            val candidates = currentDefinitions
                 .filter { definition -> preferences[definition.key]?.heroSourceEnabled != false }
                 .mapNotNull { definition -> cachedSections[definition.cacheKey] }
                 .map { section -> section.withPosterOverlay().withReleaseFilter() }
                 .flatMap { section -> section.items }
-                .distinctBy { item -> "${item.type}:${item.id}" }
+                .distinctBy(MetaPreview::stableKey)
                 .shuffled(heroRandom)
-                .take(HOME_HERO_ITEM_LIMIT)
+            // A single preview lets the banner open before the slowest source. Preserve its
+            // position when the rest arrive, as long as it still passes the user's filters.
+            val preview = _uiState.value.takeIf { it.isLoading }?.heroItems?.singleOrNull()
+            val anchor = preview?.let { first -> candidates.find { it.stableKey() == first.stableKey() } }
+            when {
+                !heroSourcesResolved -> candidates.take(1)
+                anchor != null -> (listOf(anchor) + (candidates - anchor)).take(HOME_HERO_ITEM_LIMIT)
+                else -> candidates.take(HOME_HERO_ITEM_LIMIT)
+            }
         } else {
             emptyList()
         }
@@ -314,6 +324,8 @@ class LoadHome(
             isLoading = isLoading,
             heroItems = heroItems,
             sections = sections,
+            pendingCatalogKeys = pendingCatalogKeys,
+            hasCatalogResult = !isLoading && requestKey != null,
             errorMessage = if (sections.isEmpty()) lastErrorMessage else null,
         )
         if (_uiState.value != nextState) _uiState.value = nextState

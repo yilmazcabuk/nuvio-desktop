@@ -777,7 +777,13 @@ fun HomeScreen(
         homeCatalogLoading = homeUiState.isLoading,
     )
     val showNoSources = !hasActiveAddons && !hasServerLibraries && !hasRenderableCollectionRows
-    val initialContentReady = hasRenderableHomeRows || (showNoSources && !isInitialHomeContentLoading)
+    val initialContentReady = homeUiState.readyForDisplay(
+        hasVisibleContinueWatching = continueWatchingPreferences.isVisible && hasContinueWatchingRows,
+        hasCollectionRows = hasRenderableCollectionRows,
+        hasVisibleHero = showHeroSlot && homeUiState.heroItems.isNotEmpty(),
+        manifestsLoading = addonManifestsLoading,
+        noSources = showNoSources,
+    )
     var initialContentReported by remember { mutableStateOf(false) }
 
     LaunchedEffect(initialContentReady, onInitialContentRendered) {
@@ -1111,7 +1117,14 @@ fun HomeScreen(
                             }
                         } else {
                             val section = sectionsMap[settingsItem.key]
-                            if (section != null && section.items.isNotEmpty()) {
+                            if (section == null && settingsItem.key in homeUiState.pendingCatalogKeys) {
+                                item(key = keyedSettingsItem.lazyKey, contentType = "skeleton") {
+                                    HomeSkeletonRow(
+                                        modifier = Modifier.padding(bottom = 12.dp),
+                                        horizontalPadding = homeSectionPadding,
+                                    )
+                                }
+                            } else if (section != null && section.items.isNotEmpty()) {
                                 item(key = keyedSettingsItem.lazyKey, contentType = "catalog") {
                                     val viewAllClick = remember(onCatalogClick, section, homeCatalogPreviewLimit) {
                                         if (section.canOpenCatalog(homeCatalogPreviewLimit)) {
@@ -1133,14 +1146,6 @@ fun HomeScreen(
                                     )
                                 }
                             }
-                        }
-                    }
-
-                    if (homeUiState.isLoading) {
-                        item(key = "home_loading_more_catalogs", contentType = "skeleton") {
-                            HomeSkeletonRow(
-                                horizontalPadding = homeSectionPadding,
-                            )
                         }
                     }
                 }
