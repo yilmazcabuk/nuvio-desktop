@@ -70,8 +70,6 @@ import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.home.components.homeSectionHorizontalPaddingForWidth
 import com.nuvio.app.features.home.components.HomeSkeletonRow
 import com.nuvio.app.core.ui.posterGridColumnCountForCatalogWidth
-import com.nuvio.app.features.home.components.posterGridColumnCountForWidth
-import com.nuvio.app.isDesktop
 import com.nuvio.app.features.watched.WatchedRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -113,7 +111,6 @@ fun SearchScreen(
     ScreenActivityEffect(listState) { screenActive ->
         if (!screenActive) {
             isSearchFocused = false
-            if (!isDesktop) focusRequester.freeFocus()
             listState.stopScroll()
         }
     }
@@ -236,15 +233,11 @@ fun SearchScreen(
         modifier = modifier.fillMaxSize(),
     ) {
         val posterCardStyle = rememberPosterCardStyleUiState()
-        val discoverColumns = remember(maxWidth, maxHeight, posterCardStyle.widthDp, isDesktop) {
-            if (isDesktop) {
-                posterGridColumnCountForCatalogWidth(
-                    screenWidth = maxWidth,
-                    basePosterWidthDp = posterCardStyle.widthDp,
-                )
-            } else {
-                posterGridColumnCountForWidth(maxWidth)
-            }
+        val discoverColumns = remember(maxWidth, posterCardStyle.widthDp) {
+            posterGridColumnCountForCatalogWidth(
+                screenWidth = maxWidth,
+                basePosterWidthDp = posterCardStyle.widthDp,
+            )
         }
         val homeSectionPadding = remember(maxWidth) {
             homeSectionHorizontalPaddingForWidth(maxWidth.value)
@@ -300,7 +293,7 @@ fun SearchScreen(
                     androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(6.dp))
                     androidx.compose.foundation.layout.Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                         ScreenActivityEffect(searchFocusRequestCount) { screenActive ->
-                            if (screenActive && (isDesktop || searchFocusRequestCount > 0)) {
+                            if (screenActive) {
                                 val fresh = searchFocusRequestCount > handledFocusRequests
                                 handledFocusRequests = searchFocusRequestCount
                                 if (fresh || !ControllerManager.isNavigationActive.value) {
@@ -310,10 +303,7 @@ fun SearchScreen(
                         }
                         NuvioInputField(
                             value = query,
-                            onValueChange = {
-                                if (!isDesktop) focusRequester.captureFocus()
-                                query = it
-                            },
+                            onValueChange = { query = it },
                             placeholder = stringResource(Res.string.compose_search_placeholder),
                             textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
                             shape = RoundedCornerShape(NuvioTokens.Radius.xl),
@@ -326,15 +316,12 @@ fun SearchScreen(
                                     isTextInput = true,
                                     selectLabel = "Search",
                                     secondaryActionLabel = stringResource(Res.string.compose_search_clear),
-                                    onSecondaryAction = if (isDesktop && query.isNotEmpty()) {
+                                    onSecondaryAction = if (query.isNotEmpty()) {
                                         { query = "" }
                                     } else null,
                                     onSelect = { focusRequester.requestFocus() },
                                 )
-                                .onFocusChanged {
-                                    isSearchFocused = it.isFocused
-                                    if (!isDesktop && query.isNotBlank()) focusRequester.captureFocus()
-                                },
+                                .onFocusChanged { isSearchFocused = it.isFocused },
                             trailingContent = if (query.isNotBlank()) {
                                 {
                                     IconButton(onClick = { query = "" }) {
@@ -357,7 +344,6 @@ fun SearchScreen(
 
         if (query.isBlank()) {
             if (isSearchFocused && recentSearches.isNotEmpty()) {
-                if (!isDesktop) focusRequester.captureFocus()
                 item(key = "recent_searches") {
                     SearchRecentSection(
                         recentSearches = recentSearches,
@@ -554,7 +540,7 @@ internal fun SearchRecentRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .focusProperties { canFocus = !isDesktop }
+            .focusProperties { canFocus = false }
             .clickable(onClick = onSearchPress)
             .padding(vertical = 2.dp)
             .background(
@@ -575,7 +561,7 @@ internal fun SearchRecentRow(
         )
         IconButton(
             onClick = onRemovePress,
-            modifier = Modifier.focusProperties { canFocus = !isDesktop },
+            modifier = Modifier.focusProperties { canFocus = false },
         ) {
             Icon(
                 imageVector = SolarIcons.Close,

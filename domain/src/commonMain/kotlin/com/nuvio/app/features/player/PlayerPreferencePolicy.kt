@@ -9,41 +9,22 @@ enum class PlayerSettingSync {
     val clearBeforeRestore: Boolean get() = this == REPLACE || this == CLEAR_ONLY
 }
 
-/** Differences in playback preferences between mobile and desktop clients. */
-enum class PlayerPreferencePlatform {
-    ANDROID, IOS, DESKTOP;
+object PlayerPreferencePolicy {
+    // Buffer settings reset on replacement even though they are never uploaded.
+    val bufferSync = PlayerSettingSync.CLEAR_ONLY
+    val externalAppSync = PlayerSettingSync.LOCAL
+    val externalSkipSegmentsSync = PlayerSettingSync.REPLACE
+    val introSubmitSync = PlayerSettingSync.IMPORT_ONLY
+    val desktopSubtitleSync = PlayerSettingSync.REPLACE
 
-    // Desktop has historically reset buffer settings even though they are never uploaded.
-    val bufferSync: PlayerSettingSync
-        get() = if (this == DESKTOP) PlayerSettingSync.CLEAR_ONLY else PlayerSettingSync.LOCAL
-    val externalAppSync: PlayerSettingSync
-        get() = if (this == DESKTOP) PlayerSettingSync.LOCAL else PlayerSettingSync.REPLACE
-    val externalSkipSegmentsSync: PlayerSettingSync
-        get() = if (this == IOS) PlayerSettingSync.CLEAR_ONLY else PlayerSettingSync.REPLACE
-    val introSubmitSync: PlayerSettingSync
-        get() = if (this == IOS) PlayerSettingSync.LOCAL else PlayerSettingSync.IMPORT_ONLY
-    val desktopSubtitleSync: PlayerSettingSync
-        get() = if (this == DESKTOP) PlayerSettingSync.REPLACE else PlayerSettingSync.LOCAL
-    val supportsLibassSettings: Boolean get() = this != IOS
-
-    fun vodCacheSizeMb(sizeMb: Int): Int =
-        if (this == ANDROID) sizeMb.coerceIn(VodCacheSizing.MIN_SIZE_MB, VodCacheSizing.MAX_SIZE_MB) else sizeMb
-
-    /** Desktop ignores a forced flag without a track. Mobile retains it even if false. */
+    /** Ignore forced flags without a track selection. */
     fun selectedTracks(preference: PersistedPlayerTrackPreference): PersistedPlayerTrackPreference? {
-        val empty = if (this == DESKTOP) {
-            PersistedPlayerTrackPreference(
-                subtitleIsForced = preference.subtitleIsForced,
-                secondarySubtitleIsForced = preference.secondarySubtitleIsForced,
-            )
-        } else {
-            PersistedPlayerTrackPreference()
-        }
+        val empty = PersistedPlayerTrackPreference(
+            subtitleIsForced = preference.subtitleIsForced,
+            secondarySubtitleIsForced = preference.secondarySubtitleIsForced,
+        )
         return preference.takeUnless { it == empty }
     }
-
-    fun audioDelayPreference(delayMs: Int): Int? =
-        if (delayMs == 0 && this != DESKTOP) null else boundedAudioDelayMs(delayMs)
 }
 
 fun boundedAudioDelayMs(delayMs: Int): Int = delayMs.coerceIn(AUDIO_DELAY_MIN_MS, AUDIO_DELAY_MAX_MS)

@@ -12,20 +12,20 @@ class InstallUpdateTest {
 
     @Test
     fun downloadReportsUnknownAndBoundedProgress() = runTest {
-        val update = AppUpdate("1.0.0", "Nuvio", "", null, "app.apk", "https://example.test/app.apk", null)
+        val update = AppUpdate("1.0.0", "Nuvio", "", null, "app.msi", "https://example.test/app.msi", null)
         val progress = mutableListOf<Float?>()
         val path = installation.download(update) { progress += it }.getOrThrow()
-        assertEquals("app.apk", path)
+        assertEquals("app.msi", path)
         assertEquals(listOf(null, null, 0f, 0.5f, 1f), progress)
     }
 
     @Test
     fun permissionIsCheckedAgainWhenRetryingInstallation() {
-        assertEquals(InstallResult.PermissionRequired, installation.install("app.apk"))
+        assertEquals(InstallResult.PermissionRequired, installation.install("app.msi"))
         assertNull(installer.started)
         installer.allowed = true
-        assertEquals(InstallResult.Started, installation.install("app.apk"))
-        assertEquals("app.apk", installer.started)
+        assertEquals(InstallResult.Started, installation.install("app.msi"))
+        assertEquals("app.msi", installer.started)
     }
 
     @Test
@@ -33,7 +33,7 @@ class InstallUpdateTest {
         installer.allowed = true
         val failure = IllegalStateException("file missing")
         installer.result = Result.failure(failure)
-        assertEquals(InstallResult.Failed(failure), installation.install("app.apk"))
+        assertEquals(InstallResult.Failed(failure), installation.install("app.msi"))
     }
 
     private class Installer : UpdateInstaller {

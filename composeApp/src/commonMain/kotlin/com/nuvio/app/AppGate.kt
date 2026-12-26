@@ -37,8 +37,6 @@ import com.nuvio.app.core.auth.DeviceSessionRegistration
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.LocalWindowsMotion
-import com.nuvio.app.core.ui.NativeProfileSwitcherController
-import com.nuvio.app.core.ui.NativeTabBridge
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.nuvio
@@ -53,11 +51,9 @@ import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfileEditScreen
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.profiles.ProfileSelectionScreen
-import com.nuvio.app.features.profiles.profileAvatarImageUrl
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.features.settings.rememberPreloadedWordmark
 import com.nuvio.app.features.settings.wordmarkResource
-import com.nuvio.app.navigation.AppRoute
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -70,59 +66,14 @@ private enum class AppGateScreen {
 }
 
 @Composable
-internal fun AppGate(
-    initialTab: AppScreenTab,
-    initialRoute: AppRoute,
-    useNativeNavigation: Boolean,
-    useNativeTabBar: Boolean,
-    useTabletFloatingTabBar: Boolean,
-    ownsAppRuntime: Boolean,
-    bypassAppGate: Boolean,
-    renderMainContent: Boolean,
-    onNavigate: ((AppRoute, launchSingleTop: Boolean) -> Unit)?,
-    onGoBack: (() -> Unit)?,
-    onReplace: ((AppRoute) -> Unit)?,
-    onActivate: ((AppScreenTab) -> Unit)?,
-    onAppReady: ((Boolean) -> Unit)?,
-    onMainContentMountChanged: ((Boolean) -> Unit)?,
-    onMainContentVisibleChanged: ((Boolean) -> Unit)?,
-    onTabTitles: ((home: String, search: String, library: String, profile: String, switchProfile: String, addProfile: String) -> Unit)?,
-    nativeProfileSwitcherController: NativeProfileSwitcherController?,
-    appGateController: AppGateController?,
-) {
-    val wordmark = rememberPreloadedWordmark(launchWordmarkIcon)
+internal fun AppGate() {
+    val wordmark = rememberPreloadedWordmark(icon = null)
     val launchIcon = LocalLaunchIcon.current
-    if (bypassAppGate) {
-        MainAppContent(
-            initialTab = initialTab,
-            initialRoute = initialRoute,
-            useNativeNavigation = useNativeNavigation,
-            useNativeTabBar = useNativeTabBar,
-            useTabletFloatingTabBar = useTabletFloatingTabBar,
-            ownsAppRuntime = ownsAppRuntime,
-            onNavigate = onNavigate,
-            onGoBack = onGoBack,
-            onReplace = onReplace,
-            onActivate = onActivate,
-            onTabTitles = onTabTitles,
-            appGateController = appGateController,
-            onRootContentReady = appGateController?.let { controller ->
-                controller::reportMainContentReady
-            },
-            onSwitchProfile = appGateController?.let { controller ->
-                controller::requestProfileSelection
-            } ?: {},
-        )
-        return
-    }
-
     LaunchedEffect(Unit) {
-        if (!ownsAppRuntime) return@LaunchedEffect
         AuthRepository.initialize()
     }
 
     LaunchedEffect(Unit) {
-        if (!ownsAppRuntime) return@LaunchedEffect
         NetworkStatusRepository.ensureStarted()
         MemberAccessRepository.ensureStarted()
         ProfileRepository.loadCachedProfiles()
@@ -131,34 +82,12 @@ internal fun AppGate(
 
     val authState by AuthRepository.state.collectAsStateWithLifecycle()
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
-    val profileAvatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
     val networkStatusUiState by remember {
         NetworkStatusRepository.uiState
     }.collectAsStateWithLifecycle()
 
     LaunchedEffect(authState) {
-        if (!ownsAppRuntime) return@LaunchedEffect
         DeviceSessionRegistration.registerIfAuthenticated(force = true)
-    }
-
-    LaunchedEffect(
-        profileState.activeProfile?.profileIndex,
-        profileState.activeProfile?.name,
-        profileState.activeProfile?.avatarColorHex,
-        profileState.activeProfile?.avatarId,
-        profileState.activeProfile?.avatarUrl,
-        profileAvatars,
-    ) {
-        val activeProfile = profileState.activeProfile
-        val avatarItem = activeProfile?.avatarId?.let { avatarId ->
-            profileAvatars.find { it.id == avatarId }
-        }
-        NativeTabBridge.publishProfileTabIcon(
-            name = activeProfile?.name,
-            avatarColorHex = activeProfile?.avatarColorHex,
-            avatarImageUrl = activeProfile?.let { profileAvatarImageUrl(it, avatarItem) },
-            avatarBackgroundColorHex = avatarItem?.bgColor,
-        )
     }
 
     var gateScreen by rememberSaveable { mutableStateOf(AppGateScreen.Loading.name) }
@@ -168,25 +97,17 @@ internal fun AppGate(
     var profileSelectionLoading by rememberSaveable { mutableStateOf(false) }
     var pendingProfileIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     var profilePreload by remember { mutableStateOf<Job?>(null) }
-    var skipProfileSelectionEnterAnimation by remember { mutableStateOf(false) }
-    var mainContentStarted by rememberSaveable { mutableStateOf(false) }
     var hoveredProfileColor by remember { mutableStateOf<Color?>(null) }
     var switchingProfile by remember { mutableStateOf<NuvioProfile?>(null) }
-    var renderedContentReady by rememberSaveable { mutableStateOf(false) }
+    var mainContentReady by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val profilesWorkflow = remember(scope) { openProfiles(scope) }
     val motionEnabled = LocalWindowsMotion.current.enabled
     var introPending by rememberSaveable {
         mutableStateOf(
-            motionEnabled && ownsAppRuntime && wordmark == launchIcon.wordmarkResource &&
+            motionEnabled && wordmark == launchIcon.wordmarkResource &&
                 scope.coroutineContext[MotionDurationScale]?.scaleFactor != 0f,
         )
-    }
-    val externalMainContentReady = if (!renderMainContent && appGateController != null) {
-        val ready by appGateController.mainContentReady.collectAsStateWithLifecycle()
-        ready
-    } else {
-        false
     }
 
     fun startProfileSelection(profileIndex: Int) {
@@ -195,95 +116,12 @@ internal fun AppGate(
         profilePreload = scope.launch { ProfileRepository.preload(profileIndex) }
     }
 
-    fun reportAppReady(ready: Boolean) {
-        appGateController?.reportAppReady(ready)
-        onAppReady?.invoke(ready)
-    }
-
-    LaunchedEffect(gateScreen, onAppReady) {
-        if (gateScreen != AppGateScreen.Main.name) {
-            reportAppReady(false)
-        }
-    }
-
     suspend fun selectProfile(profile: NuvioProfile, sync: Boolean) {
-        if (!renderMainContent) {
-            appGateController?.beginContentReload()
-        }
         switchingProfile = profile
         try {
             profilesWorkflow.select(profile.profileIndex, sync)
         } finally {
             switchingProfile = null
-        }
-    }
-
-    LaunchedEffect(gateScreen, renderMainContent, onMainContentMountChanged) {
-        if (renderMainContent) return@LaunchedEffect
-        when (gateScreen) {
-            AppGateScreen.Main.name -> {
-                mainContentStarted = true
-                onMainContentMountChanged?.invoke(true)
-            }
-            AppGateScreen.Loading.name,
-            AppGateScreen.Auth.name,
-            -> {
-                mainContentStarted = false
-                appGateController?.reportMainContentReady(false)
-                onMainContentMountChanged?.invoke(false)
-            }
-            else -> onMainContentMountChanged?.invoke(mainContentStarted)
-        }
-    }
-
-    LaunchedEffect(appGateController, renderMainContent) {
-        if (renderMainContent) return@LaunchedEffect
-        appGateController?.profileSelectionRequests?.collect {
-            autoSkipProfileSelection = false
-            profileSelectionLoading = false
-            skipProfileSelectionEnterAnimation = true
-            gateScreen = AppGateScreen.ProfileSelection.name
-        }
-    }
-
-    LaunchedEffect(nativeProfileSwitcherController, appGateController, renderMainContent) {
-        if (renderMainContent || appGateController == null) return@LaunchedEffect
-        nativeProfileSwitcherController?.requestedManageProfiles?.collect {
-            appGateController.requestProfileSelection()
-        }
-    }
-
-    LaunchedEffect(nativeProfileSwitcherController, appGateController, renderMainContent) {
-        if (renderMainContent || appGateController == null) return@LaunchedEffect
-        nativeProfileSwitcherController?.selectedProfileIndices?.collect { profileIndex ->
-            if (profileIndex == ProfileRepository.state.value.activeProfile?.profileIndex) return@collect
-            val profile = ProfileRepository.state.value.profiles
-                .firstOrNull { it.profileIndex == profileIndex }
-                ?: return@collect
-            autoSkipProfileSelection = false
-            profileSelectionLoading = true
-            skipProfileSelectionEnterAnimation = true
-            startProfileSelection(profile.profileIndex)
-        }
-    }
-
-    LaunchedEffect(externalMainContentReady, renderMainContent) {
-        if (!renderMainContent && externalMainContentReady) {
-            profileSelectionLoading = false
-        }
-    }
-
-    LaunchedEffect(
-        renderMainContent,
-        gateScreen,
-        externalMainContentReady,
-        introPending,
-        onMainContentVisibleChanged,
-    ) {
-        if (!renderMainContent) {
-            onMainContentVisibleChanged?.invoke(
-                gateScreen == AppGateScreen.Main.name && externalMainContentReady && !introPending,
-            )
         }
     }
 
@@ -303,9 +141,6 @@ internal fun AppGate(
             }
             selectProfile(profile, sync = authState is AuthState.Authenticated)
             gateScreen = AppGateScreen.Main.name
-            if (!renderMainContent) {
-                onActivate?.invoke(AppScreenTab.Home)
-            }
         }
     }
 
@@ -375,7 +210,6 @@ internal fun AppGate(
         }
     }
 
-    val mainContentReady = if (renderMainContent) renderedContentReady else externalMainContentReady
     val launchScreenVisible = introPending || when (gateScreen) {
         AppGateScreen.Loading.name, AppGateScreen.ProfileSelection.name -> true
         AppGateScreen.Main.name -> profileSelectionLoading || !mainContentReady
@@ -389,25 +223,6 @@ internal fun AppGate(
     if (launchScreenVisible) {
         launchScreenShowsProfiles =
             !introPending && gateScreen == AppGateScreen.ProfileSelection.name && !profileSelectionLoading
-    }
-
-    LaunchedEffect(
-        renderMainContent,
-        gateScreen,
-        externalMainContentReady,
-        profileSelectionLoading,
-        launchScreenState.currentState,
-        launchScreenState.isIdle,
-        onAppReady,
-    ) {
-        if (renderMainContent) return@LaunchedEffect
-        val launchScreenHidden = launchScreenState.isIdle && !launchScreenState.currentState
-        reportAppReady(
-            gateScreen == AppGateScreen.Main.name &&
-                externalMainContentReady &&
-                !profileSelectionLoading &&
-                launchScreenHidden,
-        )
     }
 
     val showAuth = gateScreen == AppGateScreen.Auth.name
@@ -454,47 +269,29 @@ internal fun AppGate(
                     )
                 }
                 AppGateScreen.Main.name -> {
-                    if (renderMainContent) {
-                        DisposableEffect(Unit) {
-                            onDispose { renderedContentReady = false }
-                        }
-                        MainAppContent(
-                            initialTab = initialTab,
-                            initialRoute = initialRoute,
-                            useNativeNavigation = useNativeNavigation,
-                            useNativeTabBar = useNativeTabBar,
-                            useTabletFloatingTabBar = useTabletFloatingTabBar,
-                            ownsAppRuntime = ownsAppRuntime,
-                            onNavigate = onNavigate,
-                            onGoBack = onGoBack,
-                            onReplace = onReplace,
-                            onActivate = onActivate,
-                            onTabTitles = onTabTitles,
-                            appGateController = appGateController,
-                            onRootContentReady = { ready ->
-                                renderedContentReady = ready
-                                if (ready) {
-                                    profileSelectionLoading = false
-                                }
-                                onAppReady?.invoke(
-                                    ready && gateScreen == AppGateScreen.Main.name,
-                                )
-                            },
-                            onSwitchProfile = {
-                                autoSkipProfileSelection = false
-                                profileSelectionLoading = false
-                                skipProfileSelectionEnterAnimation = false
-                                gateScreen = AppGateScreen.ProfileSelection.name
-                            },
-                        )
+                    DisposableEffect(Unit) {
+                        onDispose { mainContentReady = false }
                     }
+                    MainAppContent(
+                        onRootContentReady = { ready ->
+                            mainContentReady = ready
+                            if (ready) {
+                                profileSelectionLoading = false
+                            }
+                        },
+                        onSwitchProfile = {
+                            autoSkipProfileSelection = false
+                            profileSelectionLoading = false
+                            gateScreen = AppGateScreen.ProfileSelection.name
+                        },
+                    )
                 }
             }
         }
 
         androidx.compose.animation.AnimatedVisibility(
             visibleState = launchScreenState,
-            enter = if (!motionEnabled || skipProfileSelectionEnterAnimation) {
+            enter = if (!motionEnabled) {
                 EnterTransition.None
             } else {
                 fadeIn(tween(400))
@@ -543,7 +340,6 @@ internal fun AppGate(
             ) {
                 val onBack: (() -> Unit)? = if (!autoSkipProfileSelection) {
                     {
-                        skipProfileSelectionEnterAnimation = false
                         gateScreen = AppGateScreen.Main.name
                     }
                 } else {
@@ -561,19 +357,16 @@ internal fun AppGate(
                             (autoSkipProfileSelection || profile.profileIndex != ProfileRepository.state.value.activeProfile?.profileIndex)
                         ) {
                             profileSelectionLoading = true
-                            skipProfileSelectionEnterAnimation = false
                             startupUnlockProfileIndex = null
                             startProfileSelection(profile.profileIndex)
                         }
                     },
                     onEditProfile = { profile ->
                         editingProfile = profile
-                        skipProfileSelectionEnterAnimation = false
                         gateScreen = AppGateScreen.ProfileEdit.name
                     },
                     onAddProfile = {
                         editingProfile = null
-                        skipProfileSelectionEnterAnimation = false
                         gateScreen = AppGateScreen.ProfileEdit.name
                     },
                     startupUnlockProfileIndex = startupUnlockProfileIndex,

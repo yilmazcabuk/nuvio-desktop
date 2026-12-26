@@ -3,10 +3,6 @@ package com.nuvio.app.core.storage
 import co.touchlab.kermit.Logger
 import com.sun.jna.platform.win32.Crypt32Util
 import java.nio.charset.StandardCharsets
-import java.nio.file.Files
-import java.nio.file.Path
-import java.nio.file.attribute.PosixFileAttributeView
-import java.nio.file.attribute.PosixFilePermission
 import java.util.Base64
 import java.util.Locale
 
@@ -35,40 +31,11 @@ internal object DesktopSecretProtector {
         "refresh_key",
     )
 
-    private val isWindows: Boolean =
-        System.getProperty("os.name").orEmpty().lowercase(Locale.ROOT).contains("win")
-
-    val defaultCipher: SecretCipher = if (isWindows) WindowsDpapiSecretCipher else NoOpSecretCipher
+    val defaultCipher: SecretCipher = WindowsDpapiSecretCipher
 
     fun isSensitiveKey(key: String): Boolean {
         val normalized = key.lowercase(Locale.ROOT)
         return sensitiveKeyFragments.any { fragment -> normalized.contains(fragment) }
-    }
-
-    fun applyOwnerOnlyPermissions(path: Path, isDirectory: Boolean = false) {
-        runCatching {
-            val view = Files.getFileAttributeView(path, PosixFileAttributeView::class.java) ?: return
-            val perms = if (isDirectory) {
-                setOf(
-                    PosixFilePermission.OWNER_READ,
-                    PosixFilePermission.OWNER_WRITE,
-                    PosixFilePermission.OWNER_EXECUTE,
-                )
-            } else {
-                setOf(
-                    PosixFilePermission.OWNER_READ,
-                    PosixFilePermission.OWNER_WRITE,
-                )
-            }
-            view.setPermissions(perms)
-        }.onFailure { error ->
-            log.w(error) { "Could not apply owner-only permissions to ${path.fileName}" }
-        }
-    }
-
-    private object NoOpSecretCipher : SecretCipher {
-        override fun protect(plaintext: String): String = plaintext
-        override fun unprotect(stored: String): String = stored
     }
 
     private object WindowsDpapiSecretCipher : SecretCipher {

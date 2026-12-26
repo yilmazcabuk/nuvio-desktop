@@ -1,7 +1,6 @@
 package com.nuvio.app.core.window
 
 import co.touchlab.kermit.Logger
-import com.nuvio.app.core.storage.DesktopSecretProtector
 import java.io.BufferedReader
 import java.io.Closeable
 import java.io.InputStreamReader
@@ -75,7 +74,6 @@ internal class DesktopSingleInstance private constructor(
                 StandardOpenOption.CREATE,
                 StandardOpenOption.WRITE,
             )
-            DesktopSecretProtector.applyOwnerOnlyPermissions(lockFile, isDirectory = false)
             val lock = runCatching { channel.tryLock() }.getOrNull()
             if (lock == null) {
                 runCatching { channel.close() }
@@ -97,7 +95,6 @@ internal class DesktopSingleInstance private constructor(
                 StandardOpenOption.TRUNCATE_EXISTING,
                 StandardOpenOption.WRITE,
             )
-            DesktopSecretProtector.applyOwnerOnlyPermissions(ipcFile, isDirectory = false)
 
             val closed = AtomicBoolean(false)
             val instance = DesktopSingleInstance(

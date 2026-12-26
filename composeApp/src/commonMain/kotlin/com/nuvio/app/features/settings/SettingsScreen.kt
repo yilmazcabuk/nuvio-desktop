@@ -8,7 +8,6 @@ import com.nuvio.app.controller.ControllerManager
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.ui.FocusPresence
 import com.nuvio.app.core.ui.nuvioDesktopDragScroll
-import com.nuvio.app.isDesktop
 
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
@@ -72,7 +71,6 @@ import com.nuvio.app.core.ui.NuvioReorderableLazyColumn
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.PlatformBackHandler
-import com.nuvio.app.core.ui.isLiquidGlassNativeTabBarSupported
 import com.nuvio.app.features.addons.AddonListRow
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
@@ -110,10 +108,8 @@ import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesUiState
-import com.nuvio.app.navigation.LocalUseNativeNavigation
 import com.nuvio.app.features.party.PartyRepository
 import com.nuvio.app.features.p2p.P2pSettingsRepository
-import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_settings_page_root
 import kotlinx.coroutines.delay
@@ -140,7 +136,6 @@ private fun SettingsPage.isEnabledByPolicy(): Boolean =
         SettingsPage.Usenet, SettingsPage.UsenetSorting, SettingsPage.UsenetDiagnostics, SettingsPage.UsenetStats ->
             UsenetRepository.isSupported
         SettingsPage.PlaybackPlayer -> playerSelectionAvailable
-        SettingsPage.PlaybackBuffer -> !isIos && !isDesktop
         SettingsPage.Notifications -> AppFeaturePolicy.notificationsEnabled
         else -> true
     }
@@ -193,10 +188,6 @@ fun SettingsScreen(
             ThemeSettingsRepository.selectedTheme
         }.collectAsStateWithLifecycle()
         val amoledEnabled by remember { ThemeSettingsRepository.amoledEnabled }.collectAsStateWithLifecycle()
-        val useNativeNavigation = LocalUseNativeNavigation.current
-        val liquidGlassNativeTabBarSupported = remember(useNativeNavigation) {
-            !useNativeNavigation && isLiquidGlassNativeTabBarSupported()
-        }
         val selectedAppLanguage by remember { ThemeSettingsRepository.selectedAppLanguage }.collectAsStateWithLifecycle()
         val appIconState by remember {
             AppIconRepository.ensureLoaded()
@@ -305,8 +296,8 @@ fun SettingsScreen(
         }
         var searchQuery by rememberSaveable { mutableStateOf("") }
         var searchResultPage by rememberSaveable { mutableStateOf<String?>(null) }
-        val searching = isDesktop && page == SettingsPage.Root && searchQuery.isNotEmpty()
-        val previousPage = if (isDesktop && searchQuery.isNotEmpty() && page.name == searchResultPage) {
+        val searching = page == SettingsPage.Root && searchQuery.isNotEmpty()
+        val previousPage = if (searchQuery.isNotEmpty() && page.name == searchResultPage) {
             SettingsPage.Root
         } else {
             page.previousPage()
@@ -457,7 +448,6 @@ fun SettingsScreen(
                         onThemeSelected = ThemeSettingsRepository::setTheme,
                         amoledEnabled = amoledEnabled,
                         onAmoledToggle = ThemeSettingsRepository::setAmoled,
-                        liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
                         appIconState = appIconState,
                         onAppIconSelected = onAppIconSelected,
                         onAppIconFailureDismissed = AppIconRepository::clearFailure,
@@ -507,7 +497,6 @@ fun SettingsScreen(
                         onThemeSelected = ThemeSettingsRepository::setTheme,
                         amoledEnabled = amoledEnabled,
                         onAmoledToggle = ThemeSettingsRepository::setAmoled,
-                        liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
                         appIconState = appIconState,
                         onAppIconSelected = onAppIconSelected,
                         onAppIconFailureDismissed = AppIconRepository::clearFailure,
@@ -570,7 +559,6 @@ private fun MobileSettingsScreen(
     onThemeSelected: (AppTheme) -> Unit,
     amoledEnabled: Boolean,
     onAmoledToggle: (Boolean) -> Unit,
-    liquidGlassNativeTabBarSupported: Boolean,
     appIconState: AppIconSettingsState,
     onAppIconSelected: (AppIconOption) -> Unit,
     onAppIconFailureDismissed: () -> Unit,
@@ -614,7 +602,7 @@ private fun MobileSettingsScreen(
     val saveableStateHolder = rememberSaveableStateHolder()
     val pageMotion = Modifier.windowsGroupReveal(page, animateInitial = false, offsetX = 6.dp)
     saveableStateHolder.SaveableStateProvider(page.name) {
-        var rootSearchVisible by rememberSaveable { mutableStateOf(isDesktop) }
+        var rootSearchVisible by rememberSaveable { mutableStateOf(true) }
         var rootSearchRevealAnimating by rememberSaveable { mutableStateOf(false) }
         val listState = rememberLazyListState()
         ScreenActivityEffect(listState) { screenActive ->
@@ -707,7 +695,6 @@ private fun MobileSettingsScreen(
                                 notificationsEnabled = AppFeaturePolicy.notificationsEnabled,
                                 externalPlayerSupported = AppFeaturePolicy.externalPlayerSupported,
                                 supportersContributorsPageEnabled = AppFeaturePolicy.supportersContributorsPageEnabled,
-                                liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
                                 switchProfileAvailable = onSwitchProfile != null,
                                 checkForUpdatesAvailable = onCheckForUpdatesClick != null,
                             )
@@ -748,7 +735,6 @@ private fun MobileSettingsScreen(
                 SettingsPage.PlaybackAudio,
                 SettingsPage.PlaybackSubtitles,
                 SettingsPage.PlaybackVideo,
-                SettingsPage.PlaybackBuffer,
                 SettingsPage.PlaybackP2p -> playbackSettingsContent(
                     isTablet = false,
                     page = page,
@@ -771,7 +757,6 @@ private fun MobileSettingsScreen(
                 )
                 SettingsPage.Layout -> layoutSettingsContent(
                     isTablet = isTabletLayout,
-                    liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
                     onHomescreenClick = onHomescreenClick,
                     onMetaScreenClick = onMetaScreenClick,
                     onStreamsClick = { onPageChange(SettingsPage.Streams) },
@@ -952,7 +937,6 @@ private fun TabletSettingsScreen(
     onThemeSelected: (AppTheme) -> Unit,
     amoledEnabled: Boolean,
     onAmoledToggle: (Boolean) -> Unit,
-    liquidGlassNativeTabBarSupported: Boolean,
     appIconState: AppIconSettingsState,
     onAppIconSelected: (AppIconOption) -> Unit,
     onAppIconFailureDismissed: () -> Unit,
@@ -1037,7 +1021,7 @@ private fun TabletSettingsScreen(
                         icon = category.icon,
                         selected = category == activeCategory,
                         onClick = {
-                            if (isDesktop) onSearchQueryChange("")
+                            onSearchQueryChange("")
                             selectedCategory = category.name
                             if (page != SettingsPage.Root) {
                                 onPageChange(SettingsPage.Root)
@@ -1066,7 +1050,7 @@ private fun TabletSettingsScreen(
         }
 
         saveableStateHolder.SaveableStateProvider(page.name) {
-            var rootSearchVisible by rememberSaveable { mutableStateOf(isDesktop) }
+            var rootSearchVisible by rememberSaveable { mutableStateOf(true) }
             var rootSearchRevealAnimating by rememberSaveable { mutableStateOf(false) }
             val hapticFeedback = LocalHapticFeedback.current
             val hapticScope = rememberCoroutineScope()
@@ -1159,7 +1143,6 @@ private fun TabletSettingsScreen(
                                         notificationsEnabled = AppFeaturePolicy.notificationsEnabled,
                                         externalPlayerSupported = AppFeaturePolicy.externalPlayerSupported,
                                         supportersContributorsPageEnabled = AppFeaturePolicy.supportersContributorsPageEnabled,
-                                        liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
                                         switchProfileAvailable = onSwitchProfile != null,
                                         checkForUpdatesAvailable = onCheckForUpdatesClick != null,
                                     )
@@ -1201,7 +1184,6 @@ private fun TabletSettingsScreen(
                         SettingsPage.PlaybackAudio,
                         SettingsPage.PlaybackSubtitles,
                         SettingsPage.PlaybackVideo,
-                        SettingsPage.PlaybackBuffer,
                         SettingsPage.PlaybackP2p -> playbackSettingsContent(
                             isTablet = true,
                             page = page,
@@ -1224,7 +1206,6 @@ private fun TabletSettingsScreen(
                         )
                         SettingsPage.Layout -> layoutSettingsContent(
                             isTablet = true,
-                            liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
                             onHomescreenClick = { openInlinePage(SettingsPage.Homescreen) },
                             onMetaScreenClick = { openInlinePage(SettingsPage.MetaScreen) },
                             onStreamsClick = { openInlinePage(SettingsPage.Streams) },
@@ -1345,15 +1326,13 @@ private fun TabletSettingsScreen(
                         )
                     }
                 }
-                if (isDesktop) {
-                    NuvioDesktopVerticalScrollbar(
-                        state = listState,
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .fillMaxHeight()
-                            .padding(top = topOffset, bottom = 8.dp, end = 4.dp),
-                    )
-                }
+                NuvioDesktopVerticalScrollbar(
+                    state = listState,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                        .padding(top = topOffset, bottom = 8.dp, end = 4.dp),
+                )
             }
         }
     }

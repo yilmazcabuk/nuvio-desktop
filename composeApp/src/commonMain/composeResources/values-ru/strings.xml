@@ -47,11 +47,6 @@
     <string name="addons_configure">Настроить аддон</string>
     <string name="addons_delete">Удалить аддон</string>
     <string name="addons_delete_confirm_title">Удалить аддон?</string>
-    <string name="addons_appstore_add_description">Перенесите свою библиотеку в Nuvio с помощью используемых вами дополнений.</string>
-    <string name="addons_appstore_empty_subtitle">Добавьте дополнение, чтобы начать создавать свою библиотеку.</string>
-    <string name="addons_appstore_empty_title">Сделайте Nuvio своим.</string>
-    <string name="addons_appstore_input_placeholder">Аддон URL</string>
-    <string name="addons_appstore_install_button">Добавить аддон</string>
     <string name="store_empty_unavailable_title">Здесь пока ничего</string>
     <string name="store_empty_unavailable_message">Вашим текущим аддонам здесь нечего показывать.</string>
     <string name="addons_empty_subtitle">Добавьте манифест URL, чтобы начать загрузку каталогов, метаданных, потоков или субтитров в Nuvio.</string>
@@ -537,9 +532,7 @@
     <string name="compose_settings_root_check_updates_description">Скачать последнюю версию</string>
     <string name="compose_settings_root_check_updates_title">Проверьте наличие обновлений</string>
     <string name="compose_settings_root_content_discovery_description">Управляйте надстройками и источниками обнаружения.</string>
-    <string name="compose_settings_root_content_discovery_description_appstore">Управляйте аддонами и выбирайте, что появится в Nuvio.</string>
     <string name="compose_settings_root_downloads_description">Управляйте загруженными фильмами и эпизодами.</string>
-    <string name="compose_settings_root_downloads_description_appstore">Управляйте тем, что вы сохранили на этом устройстве.</string>
     <string name="compose_settings_root_downloads_title">Загрузки</string>
     <string name="compose_settings_root_general_section">ОБЩИЕ</string>
     <string name="compose_settings_root_integrations_description">Управление доступными интеграциями</string>
@@ -565,8 +558,7 @@
     <string name="settings_advanced_opengl_renderer_description">Может устранить подёргивания или мерцание интерфейса с NVIDIA G-SYNC и некоторыми дисплеями с высокой частотой обновления. Перезапустите Nuvio для применения.</string>
     <string name="settings_advanced_opengl_renderer_external_description">Рендерер интерфейса задаётся через SKIKO_RENDER_API или skiko.renderApi. Уберите это переопределение, чтобы изменять настройку здесь.</string>
     <string name="settings_advanced_sentry_reports">Sentry Отчеты о сбоях</string>
-    <string name="settings_advanced_sentry_reports_subtitle">Отправляйте отчеты о сбоях и ANR в безопасном контексте. Включено по умолчанию.</string>
-    <string name="settings_advanced_sentry_reports_subtitle_desktop">Отправлять отчёты о сбоях с безопасным диагностическим контекстом. Включено по умолчанию.</string>
+    <string name="settings_advanced_sentry_reports_subtitle">Отправлять отчёты о сбоях с безопасным диагностическим контекстом. Включено по умолчанию.</string>
     <string name="settings_advanced_discord_rich_presence">Discord Rich Presence</string>
     <string name="settings_advanced_discord_rich_presence_description">Показывать в профиле Discord, что вы просматриваете или смотрите. Выключено по умолчанию.</string>
     <string name="settings_advanced_controller_input">Ввод с контроллера</string>
@@ -574,17 +566,13 @@
     <string name="settings_advanced_controller_sounds">Звуки контроллера и клавиатуры</string>
     <string name="settings_advanced_controller_sounds_description">Воспроизводить звуковой отклик при навигации с клавиатуры и контроллера.</string>
     <string name="sentry_enable_dialog_title">Включить отчеты о сбоях?</string>
-    <string name="sentry_enable_dialog_subtitle">Отчеты о сбоях помогают выявить сбои конкретных устройств, не требуя воспроизвести проблему с помощью журналов ADB.</string>
-    <string name="sentry_enable_dialog_subtitle_desktop">Отчёты о сбоях помогают находить ошибки на Windows и macOS без ручного сбора логов.</string>
+    <string name="sentry_enable_dialog_subtitle">Отчёты о сбоях помогают находить ошибки на Windows без ручного сбора логов.</string>
     <string name="sentry_disable_dialog_title">Отключить отчеты о сбоях?</string>
-    <string name="sentry_disable_dialog_subtitle">Будущие сбои и текущие ошибки ANR с этого устройства не будут сообщаться. Это может значительно усложнить исправление ошибок, связанных с конкретным устройством.</string>
-    <string name="sentry_disable_dialog_subtitle_desktop">Будущие сбои приложения на этом компьютере не будут отправляться. Это может сильно усложнить исправление ошибок, специфичных для платформы.</string>
+    <string name="sentry_disable_dialog_subtitle">Будущие сбои приложения на этом компьютере не будут отправляться. Это может сильно усложнить исправление ошибок, специфичных для платформы.</string>
     <string name="sentry_help_title">Как это помогает</string>
-    <string name="sentry_help_body">Отчеты сгруппированы по версии приложения, модели устройства, версии Android и трассировке стека, поэтому наиболее распространенные реальные сбои можно устранить в первую очередь.</string>
-    <string name="sentry_help_body_desktop">Отчёты группируются по версии приложения, ОС, архитектуре и стектрейсу, чтобы в первую очередь исправлять самые частые реальные сбои.</string>
+    <string name="sentry_help_body">Отчёты группируются по версии приложения, ОС, архитектуре и стектрейсу, чтобы в первую очередь исправлять самые частые реальные сбои.</string>
     <string name="sentry_sent_title">Отправлено</string>
-    <string name="sentry_sent_body">Сбои, текущие ошибки ANR, трассировки стека, версия приложения, тип сборки, версия, метаданные устройства и ОС, а также безопасная сетевая цепочка с методом, хостом, путем, статусом, длительностью и типом исключения.</string>
-    <string name="sentry_sent_body_desktop">Необработанные ошибки приложения, стектрейсы, версия приложения, ОС, архитектура, метаданные среды Java и безопасные диагностические метки.</string>
+    <string name="sentry_sent_body">Необработанные ошибки приложения, стектрейсы, версия приложения, ОС, архитектура, метаданные среды Java и безопасные диагностические метки.</string>
     <string name="sentry_not_sent_title">Не отправлено</string>
     <string name="sentry_not_sent_body">Пароли, токены доступа, токены обновления, тела запросов, тела ответов, заголовки, файлы cookie, снимки экрана, иерархия представлений, воспроизведение сеанса, необработанная диагностика и потоковые значения запроса или фрагмента URL.</string>
     <string name="sentry_keep_enabled">Продолжай</string>
@@ -615,12 +603,6 @@
     <string name="settings_licenses_attributions_mdblist_body">Nuvio использует MDBList для рейтингов и данных внешнего поставщика оценок. Nuvio не связан с MDBList и не одобрен ею.</string>
     <string name="settings_licenses_attributions_introdb_title">IntroDB</string>
     <string name="settings_licenses_attributions_introdb_body">Nuvio использует IntroDB API для предоставленных сообществом временных меток вступлений, кратких пересказов, титров и превью, которые используются кнопками пропуска. Nuvio не связан с IntroDB и не одобрен этим сервисом.</string>
-    <string name="settings_licenses_attributions_mpvkit_title">MPVKit</string>
-    <string name="settings_licenses_attributions_mpvkit_body">Используется для воспроизведения на сборках iOS.</string>
-    <string name="settings_licenses_attributions_mpvkit_license">Только исходный код MPVKit лицензируется по лицензии LGPL v3.0. Пакеты MPVKit, включая библиотеки libmpv и FFmpeg, также лицензируются по лицензии LGPL v3.0.</string>
-    <string name="settings_licenses_attributions_exoplayer_title">AndroidX Media3 ExoPlayer 1.8.0</string>
-    <string name="settings_licenses_attributions_exoplayer_body">Используется для воспроизведения на сборках Android.</string>
-    <string name="settings_licenses_attributions_exoplayer_license">Лицензия Apache, версия 2.0.</string>
     <string name="settings_licenses_attributions_mpv_title">mpv / libmpv</string>
     <string name="settings_licenses_attributions_mpv_body">Используется для воспроизведения в сборках для ПК.</string>
     <string name="settings_licenses_attributions_mpv_license">Исходный код и условия лицензии доступны в репозитории mpv.</string>
@@ -686,8 +668,8 @@
     <string name="settings_appearance_amoled_description">Используйте чистый черный фон для экранов OLED.</string>
     <string name="settings_appearance_app_icon">Значок приложения</string>
     <string name="settings_appearance_app_icon_arctic_blue">Арктический синий</string>
-    <string name="settings_appearance_app_icon_android_confirmation_message">Изменение на %1$s приведет к закрытию Nuvio. Нажмите «ОК», чтобы продолжить.</string>
-    <string name="settings_appearance_app_icon_android_confirmation_title">Изменить значок приложения?</string>
+    <string name="settings_appearance_app_icon_confirmation_message">Изменение на %1$s приведет к закрытию Nuvio. Нажмите «ОК», чтобы продолжить.</string>
+    <string name="settings_appearance_app_icon_confirmation_title">Изменить значок приложения?</string>
     <string name="settings_appearance_app_icon_change_failed">Значок не удалось изменить. Пожалуйста, попробуйте еще раз.</string>
     <string name="settings_appearance_app_icon_copper">Медь</string>
     <string name="settings_appearance_app_icon_emerald">Изумрудный</string>
@@ -715,8 +697,6 @@
     <string name="settings_appearance_desktop_navigation_top_bar">Верхняя панель</string>
     <string name="settings_appearance_desktop_navigation_bottom_bar">Нижняя панель</string>
     <string name="settings_appearance_hover_preview_description">Настройка карточек предпросмотра при наведении и задержки их открытия.</string>
-    <string name="settings_appearance_liquid_glass">Жидкое стекло</string>
-    <string name="settings_appearance_liquid_glass_description">Используйте встроенную панель вкладок iPhone в iOS 26 и более поздних версиях.</string>
     <string name="settings_appearance_poster_customization_description">Настройте ширину карты и радиус угла.</string>
     <string name="settings_appearance_section_display">ДИСПЛЕЙ</string>
     <string name="settings_appearance_section_home">ГЛАВНАЯ</string>
@@ -863,7 +843,6 @@
     <string name="settings_content_discovery_section_home">ГЛАВНАЯ</string>
     <string name="settings_content_discovery_section_sources">ИСТОЧНИКИ</string>
     <string name="settings_content_discovery_addons_description">Устанавливайте, удаляйте, обновляйте и сортируйте источники контента.</string>
-    <string name="settings_content_discovery_addons_description_appstore">Добавляйте и управляйте надстройками, которые вы используете с Nuvio.</string>
     <string name="settings_content_discovery_plugins_description">Установите репозитории парсеров JavaScript и протестируйте поставщиков внутри компании.</string>
     <string name="settings_content_discovery_homescreen_description">Настройте главную, видимость контента и отображение постеров.</string>
     <string name="settings_content_discovery_meta_screen_description">Настройки для экранов подробностей и эпизодов.</string>
@@ -1097,13 +1076,11 @@
     <string name="settings_playback_enable_libass_description">Экспериментально: расширенный рендеринг ASS/SSA (стили, позиционирование, анимация)</string>
     <string name="settings_playback_external_player">Внешний проигрыватель</string>
     <string name="settings_playback_external_player_app">Приложение внешнего проигрывателя</string>
-    <string name="settings_playback_external_player_description_android">Откройте новое воспроизведение с помощью видеоприложения Android по умолчанию или средства выбора системы.</string>
     <string name="settings_playback_external_player_install">Выберите плеер в пункте «Приложение внешнего плеера», чтобы включить внешнее воспроизведение.</string>
     <string name="settings_playback_external_player_custom">Выбрать другой плеер…</string>
     <string name="settings_playback_external_player_invalid">Выберите приложение видеоплеера или исполняемый файл.</string>
     <string name="settings_playback_external_player_description_desktop">Оставляйте Nuvio открытым для отслеживания прогресса просмотра в mpv, IINA и VLC.</string>
     <string name="settings_playback_external_player_basic">Только видео · Без прогресса просмотра</string>
-    <string name="settings_playback_external_player_description_ios">Откройте новое воспроизведение с выбранным установленным плеером.</string>
     <string name="settings_playback_external_player_forward_subtitles">Переслать субтитры на внешний проигрыватель</string>
     <string name="settings_playback_external_player_forward_subtitles_description">Получите субтитры дополнения на предпочитаемом вами языке и передайте их внешнему проигрывателю.</string>
     <string name="settings_playback_external_player_send_skip_segments">Отправка временных меток вступления и завершения</string>
@@ -1169,10 +1146,6 @@
     <string name="settings_playback_secondary_audio_language">Дополнительный аудиоязык</string>
     <string name="settings_playback_secondary_subtitle_language">Дополнительный предпочтительный язык</string>
     <string name="settings_playback_section_decoder">ДЕКОДЕР</string>
-    <string name="settings_playback_engine">Механизм воспроизведения</string>
-    <string name="settings_playback_engine_auto_description">ExoPlayer для фильмов и сериалов · MPV для аниме</string>
-    <string name="settings_playback_engine_exoplayer_description">Используйте декодеры ExoPlayer и Android Media3.</string>
-    <string name="settings_playback_engine_libmpv_description">Используйте libmpv для воспроизведения Android.</string>
     <string name="settings_playback_libmpv_video_output">libmpv Рендерер</string>
     <string name="settings_playback_libmpv_video_output_dialog">libmpv Рендерер</string>
     <string name="settings_playback_libmpv_hardware_decoding">Аппаратное декодирование libmpv</string>
@@ -1237,8 +1210,6 @@
     <string name="settings_playback_timeout_instant">Мгновенный</string>
     <string name="settings_playback_timeout_seconds">%1$ss</string>
     <string name="settings_playback_timeout_unlimited">Безлимитный</string>
-    <string name="settings_playback_tunneled_playback">Туннельное воспроизведение</string>
-    <string name="settings_playback_tunneled_playback_description">Синхронизация аудио/видео на аппаратном уровне. Может улучшить воспроизведение на некоторых телевизионных устройствах Android.</string>
     <string name="settings_playback_chapters_description">Отмечать главы видео на полосе прогресса и отображать их список в плеере</string>
     <string name="settings_tmdb_enable_enrichment">Включить обогащение TMDB</string>
     <string name="settings_tmdb_enable_enrichment_description">Используйте TMDB в качестве источника метаданных для улучшения данных аддона.</string>
@@ -1965,51 +1936,15 @@
     <string name="player_action_video_settings">Настройки видео</string>
     <!-- CloudLibrary -->
     <string name="cloud_library_provider_unavailable">Облачная библиотека недоступна для %1$s.</string>
-    <!-- Player iOS video settings modal -->
-    <string name="player_video_settings_title">Видео</string>
-    <string name="player_video_settings_reset_tuning">Сбросить настройки</string>
-    <string name="player_video_settings_output_preset">Пресет вывода</string>
-    <string name="player_video_settings_hdr_peak_detection">Обнаружение пиков HDR</string>
-    <string name="player_video_settings_hdr_peak_detection_desc">Оцените пиковую яркость HDR, когда метаданные повреждены или отсутствуют.</string>
-    <string name="player_video_settings_tone_mapping">Отображение тонов</string>
-    <string name="player_video_settings_deband">Дебанд</string>
-    <string name="player_video_settings_deband_desc">Уменьшите цветные полосы при небольших затратах на производительность.</string>
-    <string name="player_video_settings_interpolation">Интерполяция кадров</string>
-    <string name="player_video_settings_interpolation_desc">Плавное движение, когда mpv может аккуратно использовать синхронизацию дисплея.</string>
-    <string name="player_video_settings_brightness">Яркость</string>
-    <string name="player_video_settings_contrast">Контраст</string>
-    <string name="player_video_settings_saturation">Насыщенность</string>
-    <string name="player_video_settings_gamma">Гамма</string>
-    <!-- iOS video output presets -->
-    <string name="player_ios_preset_native_edr_label">Нативный EDR</string>
-    <string name="player_ios_preset_native_edr_desc">Лучше всего подходит для iPhone и iPad с поддержкой HDR.</string>
-    <string name="player_ios_preset_sdr_tone_mapped_label">SDR тональная карта</string>
-    <string name="player_ios_preset_sdr_tone_mapped_desc">Более предсказуемые белые и черные цвета на выходе в стиле SDR.</string>
-    <string name="player_ios_preset_compatibility_label">Совместимость</string>
-    <string name="player_ios_preset_compatibility_desc">Наиболее близок к поведению более старого MPV iOS.</string>
-    <string name="player_ios_preset_custom_label">Пользовательский</string>
-    <string name="player_ios_preset_custom_desc">Используйте дополнительные значения ниже.</string>
-    <string name="player_ios_hardware_decoder_off">Выкл.</string>
+
+
     <string name="settings_playback_nvidia_rtx_video_section">NVIDIA RTX Video</string>
     <string name="settings_playback_nvidia_rtx_super_resolution">RTX Video Super Resolution</string>
     <string name="settings_playback_nvidia_rtx_super_resolution_desc">Повышать разрешение видео низкого качества с помощью NVIDIA RTX AI Super Resolution.</string>
     <string name="settings_playback_nvidia_rtx_hdr">RTX Video HDR</string>
     <string name="settings_playback_nvidia_rtx_hdr_desc">Преобразует видео SDR в HDR с помощью NVIDIA RTX AI для лучшего контраста, цветов и яркости. Требуется включённый HDR в Windows и дисплей с поддержкой HDR.</string>
-    <!-- Playback settings iOS video output -->
-    <string name="settings_playback_ios_video_output">iOS ВИДЕО ВЫХОД</string>
-    <string name="settings_playback_ios_hardware_decoder">Аппаратный декодер</string>
-    <string name="settings_playback_ios_extended_dynamic_range">Расширенный динамический диапазон</string>
-    <string name="settings_playback_ios_extended_dynamic_range_desc">Режим вывода Metal по умолчанию для новых сеансов воспроизведения.</string>
-    <string name="settings_playback_ios_display_color_hint">Цветовая подсказка дисплея</string>
-    <string name="settings_playback_ios_display_color_hint_desc">Пусть mpv по умолчанию нацеливается на активное цветовое пространство дисплея.</string>
-    <string name="settings_playback_ios_target_primaries">Целевые основные цвета</string>
-    <string name="settings_playback_ios_target_transfer">Целевой трансфер</string>
-    <!-- Playback settings iOS audio output -->
-    <string name="settings_playback_ios_audio_output_section">iOS АУДИОВЫХОД</string>
-    <string name="settings_playback_ios_audio_output">Аудиовыход</string>
-    <string name="settings_playback_ios_audio_output_auto_desc">Используйте AudioUnit, пока выход AVFoundation временно отключен.</string>
-    <string name="settings_playback_ios_audio_output_avfoundation_desc">Экспериментальная поддержка пространственного звука и многоканального вывода.</string>
-    <string name="settings_playback_ios_audio_output_audiounit_desc">Используйте устаревший вывод AudioUnit.</string>
+
+
     <!-- Debrid Result Management section -->
     <string name="settings_debrid_section_result_management">УПРАВЛЕНИЕ РЕЗУЛЬТАТОМ</string>
     <string name="settings_debrid_max_results">Максимальные результаты</string>
@@ -2108,11 +2043,7 @@
     <string name="submit_intro_end_time">ВРЕМЯ КОНЦА (ММ:СС)</string>
     <string name="submit_intro_submit">Отправить</string>
     <string name="submit_intro_capture">Захват</string>
-    <!-- iOS advanced playback -->
-    <string name="settings_playback_ios_hw_decoder_dialog">Аппаратный декодер</string>
-    <string name="settings_playback_ios_audio_output_dialog">Аудиовыход</string>
-    <string name="settings_playback_ios_target_primaries_dialog">Целевые основные цвета</string>
-    <string name="settings_playback_ios_target_transfer_dialog">Целевой трансфер</string>
+
     <!-- Collection editor -->
     <string name="collections_editor_resolved_trakt_list">Разрешенный список Trakt</string>
     <string name="collections_editor_tmdb_discover">TMDB Discover</string>
@@ -2277,7 +2208,6 @@
     <string name="cw_new_season">Новый сезон</string>
     <!-- Pass 4 — platform stubs and dynamic title fallbacks -->
     <string name="collections_editor_trakt_list_title_format">Trakt Список %1$s</string>
-    <string name="external_player_android_system">Системный проигрыватель Android</string>
     <string name="p2p_consent_title">P2P Потоковая передача</string>
     <string name="p2p_consent_body">В этом потоке используется одноранговая технология (P2P). Включая P2P, вы признаете и соглашаетесь с тем, что:\n\n• Ваш IP-адрес будет виден другим узлам в сети.\n• Вы несете единоличную ответственность за контент, к которому получаете доступ.\n• Вы подтверждаете, что имеете законное право на потоковую передачу этого контента в вашей юрисдикции\n• Nuvio не размещает, не распространяет и не контролирует какой-либо контент P2P.\n• Nuvio не несет ответственности за любые юридические последствия, возникающие в результате использования вами потоковой передачи P2P.\n\nВы используете эту функцию исключительно на свой страх и риск. P2P можно отключить в любое время в настройках.</string>
     <string name="p2p_consent_enable">Включить P2P</string>
@@ -2366,7 +2296,6 @@
     <string name="movie_status_post_production">Пост-продакшн</string>
     <string name="cd_switch_player_engine">Переключить движок плеера</string>
     <string name="cd_stream_info">Информация о потоке</string>
-    <string name="player_engine_switching_manual_message">Переключение на %1$s...</string>
     <string name="stream_info_section_source">ИСТОЧНИК</string>
     <string name="stream_info_section_video">ВИДЕО</string>
     <string name="stream_info_section_audio">АУДИО</string>
@@ -2387,6 +2316,4 @@
     <string name="window_menu_window">Окно</string>
     <string name="window_menu_close">Закрыть окно</string>
     <string name="window_menu_minimize">Свернуть</string>
-    <string name="player_android_libmpv_output_gpu_next_desc">Современный рендерер libmpv с более качественной обработкой.</string>
-    <string name="player_android_libmpv_output_gpu_desc">Рендерер совместимости для устройств с проблемами с GPU next.</string>
 </resources>

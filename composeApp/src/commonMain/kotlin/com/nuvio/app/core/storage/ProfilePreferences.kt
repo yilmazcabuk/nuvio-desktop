@@ -1,7 +1,5 @@
 package com.nuvio.app.core.storage
 
-import com.nuvio.app.isDesktop
-
 /** Resolve the active profile on each operation, including after a profile switch. */
 internal abstract class ProfilePreferences(name: String, vararg additional: PlatformPreferences) :
     PreferenceStorage(name, *additional) {
@@ -13,13 +11,10 @@ internal abstract class ProfilePreferences(name: String, vararg additional: Plat
     protected fun saveInt(key: String, value: Int) = store.putInt(ProfileScopedKey.of(key), value)
 }
 
-/** Some desktop properties predate the mobile payload names. Keep both on-disk formats. */
 internal abstract class ProfilePayloadStorage(
     name: String,
-    mobileKey: String,
-    desktopKey: String = mobileKey,
+    private val payloadKey: String,
 ) : ProfilePreferences(name) {
-    private val payloadKey = if (isDesktop) desktopKey else mobileKey
     fun loadPayload(): String? = loadString(payloadKey)
     fun savePayload(payload: String) = saveString(payloadKey, payload)
 }

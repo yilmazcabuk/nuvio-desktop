@@ -49,8 +49,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
 /**
- * Runs the engine for [UsenetSidecar]: a child process on Android, a library inside the app on iOS,
- * where an app cannot start one. Either way the engine serves its loopback HTTP API.
+ * Runs the engine for [UsenetSidecar] as a child process serving a loopback HTTP API.
  */
 internal interface UsenetEngineHost {
     /** Where the engine keeps downloaded NZBs. */

@@ -312,8 +312,8 @@ internal class PlexProvider(
     }
 
     /**
-     * ExoPlayer only plays some formats itself; anything else goes straight to Plex's conversion instead of failing
-     * first. A file Plex hasn't analysed yet is tried as it is, and the player falls back if it can't play it.
+     * Request Plex conversion for formats outside the direct-play profile.
+     * A file Plex hasn't analysed yet is tried as it is, and the player falls back if it can't play it.
      */
     private fun canDirectPlay(media: MediaWire, capabilities: ServerPlayerCapabilities): Boolean {
         if (capabilities.directPlayAll) return true

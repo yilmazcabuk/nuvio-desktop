@@ -59,7 +59,6 @@ import com.nuvio.app.core.ui.heroStretchHeight
 import com.nuvio.app.core.ui.heroStretchZoom
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.tmdb.originalTmdbImageUrl
-import com.nuvio.app.isDesktop
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
@@ -93,13 +92,7 @@ fun DetailHero(
         modifier = modifier.fillMaxWidth(),
     ) {
         val heroHeight = detailHeroHeight(maxWidth - verticalBarWidth(), viewportHeight, isTablet)
-        val foregroundHorizontalPadding = if (isDesktop) {
-            desktopPageHorizontalPaddingForWidth(maxWidth.value)
-        } else if (isTablet) {
-            32.dp
-        } else {
-            18.dp
-        }
+        val foregroundHorizontalPadding = desktopPageHorizontalPaddingForWidth(maxWidth.value)
         val allowMotion = LocalWindowsMotion.current.enabled
         val trailerAlpha by animateFloatAsState(
             targetValue = if (heroTrailerReady) 1f else 0f,
@@ -119,7 +112,7 @@ fun DetailHero(
         val heroBaseHeightPx = with(LocalDensity.current) { heroHeight.roundToPx() }
         LaunchedEffect(heroBaseHeightPx) { onHeightChanged(heroBaseHeightPx) }
 
-        val separateBackdrop = isDesktop && cinematicBackground
+        val separateBackdrop = cinematicBackground
         if (separateBackdrop && heroHeight < viewportHeight) {
             Box(
                 Modifier
@@ -159,7 +152,7 @@ fun DetailHero(
                     val backdropScale = if (isTablet) 1f else 1.08f
                     if (imageUrl != null) {
                         AsyncImage(
-                            model = if (isDesktop) originalTmdbImageUrl(imageUrl) else imageUrl,
+                            model = originalTmdbImageUrl(imageUrl),
                             contentDescription = meta.name,
                             desktopAnimation = NuvioDesktopAnimation.Always,
                             modifier = Modifier
@@ -230,7 +223,7 @@ fun DetailHero(
                             .padding(LocalVerticalBarPadding.current)
                             .padding(
                                 top = heroChromeTopPadding,
-                                end = if (isDesktop) foregroundHorizontalPadding else if (isTablet) 32.dp else 22.dp,
+                                end = foregroundHorizontalPadding,
                             )
                             .graphicsLayer {
                                 alpha = trailerAlpha * 0.72f

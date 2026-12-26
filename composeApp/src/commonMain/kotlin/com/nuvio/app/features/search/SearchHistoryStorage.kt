@@ -4,8 +4,7 @@ import com.nuvio.app.core.storage.ProfilePayloadStorage
 
 internal object SearchHistoryStorage : ProfilePayloadStorage(
     name = "nuvio_search_history",
-    mobileKey = "search_history_payload",
-    desktopKey = "search_history",
+    payloadKey = "search_history",
 ) {
     private const val enabledKey = "recent_searches_enabled"
 

@@ -1,7 +1,6 @@
 package com.nuvio.app.features.profiles
 
 import com.nuvio.app.core.storage.PreferenceStorage
-import com.nuvio.app.isDesktop
 
 internal object ProfilePinCacheStorage : PreferenceStorage("nuvio_profile_pin_cache") {
     fun loadPayload(profileIndex: Int): String? =
@@ -16,5 +15,5 @@ internal object ProfilePinCacheStorage : PreferenceStorage("nuvio_profile_pin_ca
     }
 
     private fun key(profileIndex: Int): String =
-        if (isDesktop) "profile_pin_$profileIndex" else "profile_pin_cache_$profileIndex"
+        "profile_pin_$profileIndex"
 }

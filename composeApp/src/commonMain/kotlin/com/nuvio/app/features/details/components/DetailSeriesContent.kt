@@ -82,7 +82,6 @@ import com.nuvio.app.core.ui.posterCardClickable
 import com.nuvio.app.core.ui.secondaryClick
 import com.nuvio.app.core.ui.windowsMotionColor
 import com.nuvio.app.features.details.MetaDetails
-import com.nuvio.app.isDesktop
 import com.nuvio.app.features.details.EpisodeRatingsVisibility
 import com.nuvio.app.features.details.MetaEpisodeCardStyle
 import com.nuvio.app.features.details.MetaVideo
@@ -191,7 +190,7 @@ fun DetailSeriesContent(
         val containerWidthDp = maxWidth.value
 
         Column(
-            verticalArrangement = Arrangement.spacedBy(if (isDesktop) 12.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SeriesSeasonSelector(
                 meta = meta,
@@ -224,7 +223,7 @@ fun DetailSeriesContent(
                 Column(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    if (!isDesktop || seasons.size <= 1) {
+                    if (seasons.size <= 1) {
                         DetailSectionTitle(
                             title = if (meta.type != "series" && seasonForContent <= 0) {
                                 stringResource(Res.string.details_videos)
@@ -308,7 +307,7 @@ internal fun DetailSeriesListHeader(
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val sizing = seriesContentSizing(maxWidth.value)
-        Column(verticalArrangement = Arrangement.spacedBy(if (isDesktop) 12.dp else 16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SeriesSeasonSelector(
                 meta = meta,
                 seasons = seasons,
@@ -405,11 +404,7 @@ private fun SeriesSeasonSelector(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = if (isDesktop) {
-                Arrangement.spacedBy(12.dp)
-            } else {
-                Arrangement.SpaceBetween
-            },
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -537,7 +532,7 @@ private fun SeasonTextChipScrollRow(
         modifier = Modifier
             .nuvioHorizontalScrollBleed(horizontalScrollPadding)
             .fillMaxWidth()
-            .let { if (isDesktop) it.padding(bottom = 4.dp) else it },
+            .padding(bottom = 4.dp),
         contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
         horizontalArrangement = Arrangement.spacedBy(sizing.seasonChipGap),
     ) {
@@ -616,7 +611,7 @@ private fun SeasonPosterScrollRow(
         modifier = Modifier
             .nuvioHorizontalScrollBleed(horizontalScrollPadding)
             .fillMaxWidth()
-            .let { if (isDesktop) it.padding(bottom = 4.dp) else it },
+            .padding(bottom = 4.dp),
         contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
         horizontalArrangement = Arrangement.spacedBy(sizing.seasonChipGap),
     ) {

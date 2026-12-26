@@ -37,8 +37,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.controller.rememberIsControllerNavigationActive
-import com.nuvio.app.isDesktop
-import com.nuvio.app.isWindows
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_next
@@ -63,11 +61,6 @@ internal fun ShelfRow(
             content = content,
         )
     }
-    if (!isDesktop) {
-        row()
-        return
-    }
-
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val scope = rememberCoroutineScope()
@@ -82,7 +75,7 @@ internal fun ShelfRow(
                     val width = layout.viewportSize.width - layout.beforeContentPadding - layout.afterContentPadding
                     val step = width.coerceAtLeast(1) * if (forward) 0.9f else -0.9f
                     scope.launch {
-                        if (isWindows && !animate) state.scrollBy(step)
+                        if (!animate) state.scrollBy(step)
                         else state.animateScrollBy(step, tween(240))
                     }
                 }

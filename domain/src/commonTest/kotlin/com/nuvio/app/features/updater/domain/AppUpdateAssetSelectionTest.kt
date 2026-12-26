@@ -58,15 +58,15 @@ class AppUpdateAssetSelectionTest {
     }
 
     @Test
-    fun `supports android apk content type when extension is missing`() {
+    fun `supports installer content type when extension is missing`() {
         val selected = selectBestUpdateAsset(
             assets = listOf(
-                asset("Nuvio-arm64", contentType = "application/vnd.android.package-archive"),
-                asset("Nuvio-x86", contentType = "application/vnd.android.package-archive"),
+                asset("Nuvio-arm64", contentType = "application/x-msi"),
+                asset("Nuvio-x86", contentType = "application/x-msi"),
             ),
             selector = AppUpdateAssetSelector(
-                fileExtensions = listOf(".apk"),
-                contentTypes = listOf("application/vnd.android.package-archive"),
+                fileExtensions = listOf(".msi"),
+                contentTypes = listOf("application/x-msi"),
                 preferredNameFragments = listOf("x86"),
             ),
         )

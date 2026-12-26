@@ -47,11 +47,6 @@
     <string name="addons_configure">Налаштувати аддон</string>
     <string name="addons_delete">Видалити аддон</string>
     <string name="addons_delete_confirm_title">Видалити аддон?</string>
-    <string name="addons_appstore_add_description">Перенесіть свою медіатеку в Nuvio за допомогою аддонів, якими користуєтеся.</string>
-    <string name="addons_appstore_empty_subtitle">Додайте аддон, щоб почати наповнювати медіатеку.</string>
-    <string name="addons_appstore_empty_title">Зробіть Nuvio своїм.</string>
-    <string name="addons_appstore_input_placeholder">URL-адреса аддона</string>
-    <string name="addons_appstore_install_button">Додати аддон</string>
     <string name="store_empty_unavailable_title">Тут поки порожньо</string>
     <string name="store_empty_unavailable_message">Вашим поточним аддонам тут нічого показати.</string>
     <string name="addons_empty_subtitle">Додайте URL маніфесту, щоб почати завантажувати каталоги, метадані, потоки або субтитри в Nuvio.</string>
@@ -536,9 +531,7 @@
     <string name="compose_settings_root_check_updates_description">Завантажити найновіший випуск</string>
     <string name="compose_settings_root_check_updates_title">Перевірити оновлення</string>
     <string name="compose_settings_root_content_discovery_description">Керування аддонами та джерелами контенту.</string>
-    <string name="compose_settings_root_content_discovery_description_appstore">Керуйте аддонами та вибирайте, що відображається в Nuvio.</string>
     <string name="compose_settings_root_downloads_description">Керування завантаженими фільмами та серіями.</string>
-    <string name="compose_settings_root_downloads_description_appstore">Керуйте збереженим на цьому пристрої контентом.</string>
     <string name="compose_settings_root_downloads_title">Завантаження</string>
     <string name="compose_settings_root_general_section">ЗАГАЛЬНІ</string>
     <string name="compose_settings_root_integrations_description">Керування доступними інтеграціями</string>
@@ -558,15 +551,10 @@
     <string name="settings_advanced_remember_last_profile">Запам’ятовувати останній профіль</string>
     <string name="settings_advanced_remember_last_profile_description">Запам’ятовувати останній вибраний профіль під час запуску</string>
     <string name="settings_advanced_sentry_reports">Звіти про збої Sentry</string>
-    <string name="settings_advanced_sentry_reports_subtitle">Надсилати звіти про збої та зависання (ANR) із безпечним контекстом. Увімкнено за замовчуванням.</string>
     <string name="sentry_enable_dialog_title">Увімкнути звіти про збої?</string>
-    <string name="sentry_enable_dialog_subtitle">Звіти про збої допомагають виявляти помилки на конкретних пристроях без потреби відтворювати проблему через журнали ADB.</string>
     <string name="sentry_disable_dialog_title">Вимкнути звіти про збої?</string>
-    <string name="sentry_disable_dialog_subtitle">Майбутні збої та поточні зависання (ANR) із цього пристрою не надсилатимуться. Це може значно ускладнити виправлення помилок, характерних для вашого пристрою.</string>
     <string name="sentry_help_title">Чим це допомагає</string>
-    <string name="sentry_help_body">Звіти групуються за версією додатка, моделлю пристрою, версією Android і трасуванням стека, щоб найпоширеніші збої виправлялися насамперед.</string>
     <string name="sentry_sent_title">Що надсилається</string>
-    <string name="sentry_sent_body">Збої, поточні зависання (ANR), трасування стека, версія додатка, тип і варіант збірки, метадані пристрою та ОС, а також безпечні мережеві події з методом, хостом, шляхом, статусом, тривалістю та типом винятку.</string>
     <string name="sentry_not_sent_title">Що не надсилається</string>
     <string name="sentry_not_sent_body">Паролі, токени доступу й оновлення, тіла запитів і відповідей, заголовки, файли cookie, знімки екрана, ієрархія інтерфейсу, записи сеансів, необроблена діагностика та параметри запиту чи фрагменти URL потоків.</string>
     <string name="sentry_keep_enabled">Залишити увімкненим</string>
@@ -601,12 +589,6 @@
     <string name="settings_licenses_attributions_mdblist_body">Nuvio використовує MDBList для рейтингів, історії переглядів і відстеження відтворення. Nuvio не пов’язаний із MDBList і не схвалений ним.</string>
     <string name="settings_licenses_attributions_introdb_title">IntroDB</string>
     <string name="settings_licenses_attributions_introdb_body">Nuvio використовує API IntroDB для наданих спільнотою часових міток заставок, повторів, титрів і прев’ю, які використовуються кнопками пропуску. Nuvio не пов’язаний з IntroDB і не схвалений ним.</string>
-    <string name="settings_licenses_attributions_mpvkit_title">MPVKit</string>
-    <string name="settings_licenses_attributions_mpvkit_body">Використовується для відтворення у збірках для iOS.</string>
-    <string name="settings_licenses_attributions_mpvkit_license">Вихідний код MPVKit ліцензовано за LGPL v3.0. Пакети MPVKit, включно з бібліотеками libmpv та FFmpeg, також ліцензовані за LGPL v3.0.</string>
-    <string name="settings_licenses_attributions_exoplayer_title">AndroidX Media3 ExoPlayer 1.8.0</string>
-    <string name="settings_licenses_attributions_exoplayer_body">Використовується для відтворення у збірках для Android.</string>
-    <string name="settings_licenses_attributions_exoplayer_license">Ліцензовано за Apache License, версія 2.0.</string>
     <string name="compose_trakt_list_picker_loading">Завантаження ваших списків Trakt…</string>
     <string name="compose_trakt_list_picker_subtitle">Виберіть, куди зберегти цей тайтл у Trakt</string>
     <string name="compose_tracking_list_picker_loading">Завантаження списків…</string>
@@ -670,8 +652,8 @@
     <string name="settings_appearance_amoled_description">Використовувати чисто чорний фон для OLED-екранів.</string>
     <string name="settings_appearance_app_icon">Іконка додатка</string>
     <string name="settings_appearance_app_icon_arctic_blue">Арктичний синій</string>
-    <string name="settings_appearance_app_icon_android_confirmation_message">Зміна на «%1$s» закриє Nuvio. Натисніть OK, щоб продовжити.</string>
-    <string name="settings_appearance_app_icon_android_confirmation_title">Змінити іконку додатка?</string>
+    <string name="settings_appearance_app_icon_confirmation_message">Зміна на «%1$s» закриє Nuvio. Натисніть OK, щоб продовжити.</string>
+    <string name="settings_appearance_app_icon_confirmation_title">Змінити іконку додатка?</string>
     <string name="settings_appearance_app_icon_change_failed">Не вдалося змінити іконку. Спробуйте ще раз.</string>
     <string name="settings_appearance_app_icon_copper">Мідний</string>
     <string name="settings_appearance_app_icon_emerald">Смарагдовий</string>
@@ -698,8 +680,6 @@
     <string name="settings_nav_bar_style_compact">Завжди компактний</string>
     <string name="settings_nav_bar_style_classic">Класичний</string>
     <string name="settings_appearance_continue_watching_description">Налаштування розділу «Продовжити перегляд».</string>
-    <string name="settings_appearance_liquid_glass">Liquid Glass</string>
-    <string name="settings_appearance_liquid_glass_description">Використовувати системну панель вкладок iPhone в iOS 26 і новіших версіях.</string>
     <string name="settings_appearance_poster_customization_description">Налаштування ширини карток і радіуса заокруглення кутів.</string>
     <string name="settings_appearance_section_display">ВІДОБРАЖЕННЯ</string>
     <string name="settings_appearance_section_home">ГОЛОВНА</string>
@@ -853,7 +833,6 @@
     <string name="settings_content_discovery_recent_searches">Нещодавні пошуки</string>
     <string name="settings_content_discovery_recent_searches_description">Зберігати історію пошуку та показувати її, коли рядок пошуку у фокусі.</string>
     <string name="settings_content_discovery_addons_description">Встановлення, видалення, оновлення та сортування джерел контенту.</string>
-    <string name="settings_content_discovery_addons_description_appstore">Додавайте та керуйте аддонами, які використовуєте з Nuvio.</string>
     <string name="settings_content_discovery_plugins_description">Встановлення репозиторіїв JavaScript-парсерів і внутрішнє тестування провайдерів.</string>
     <string name="settings_content_discovery_homescreen_description">Налаштування макета головного екрана, видимості контенту та поведінки постерів</string>
     <string name="settings_content_discovery_meta_screen_description">Налаштування екранів опису та списку серій.</string>
@@ -1098,8 +1077,6 @@
     <string name="settings_playback_enable_libass_description">Експериментально: розширене відтворення ASS/SSA (стилі, позиціювання, анімація)</string>
     <string name="settings_playback_external_player">Зовнішній плеєр</string>
     <string name="settings_playback_external_player_app">Додаток зовнішнього плеєра</string>
-    <string name="settings_playback_external_player_description_android">Відкривати нове відтворення у стандартному відеоплеєрі Android або через системний вибір.</string>
-    <string name="settings_playback_external_player_description_ios">Відкривати нове відтворення у вибраному встановленому плеєрі.</string>
     <string name="settings_playback_external_player_forward_subtitles">Передавати субтитри у зовнішній плеєр</string>
     <string name="settings_playback_external_player_forward_subtitles_description">Завантажувати субтитри з аддонів бажаною мовою та передавати їх у зовнішній плеєр.</string>
     <string name="settings_playback_external_player_send_skip_segments">Передавати мітки заставок і титрів</string>
@@ -1166,7 +1143,6 @@
     <string name="settings_playback_render_scale_description">Нижча роздільна здатність підвищує продуктивність за складного оформлення субтитрів ціною чіткості</string>
     <string name="settings_playback_render_mode">Режим рендерингу ASS</string>
     <string name="settings_playback_render_mode_description">Спосіб накладання субтитрів ASS/SSA на відео</string>
-    <string name="settings_playback_render_mode_tunneled">Тунельне відтворення обходить конвеєр відеоефектів. Автоматично використовується режим накладання.</string>
     <string name="settings_playback_render_mode_video_effect">Відеоефект</string>
     <string name="settings_playback_render_mode_video_effect_description">Вмальовує субтитри безпосередньо в кожен кадр відео. Покадрова точність синхронізації на будь-якому обладнанні. HDR-контент перетворюється на SDR.</string>
     <string name="settings_playback_render_mode_overlay">Накладання</string>
@@ -1176,13 +1152,6 @@
     <string name="settings_playback_secondary_audio_language">Додаткова мова аудіо</string>
     <string name="settings_playback_secondary_subtitle_language">Додаткова бажана мова</string>
     <string name="settings_playback_section_decoder">ДЕКОДЕР</string>
-    <string name="settings_playback_engine">Рушій відтворення</string>
-    <string name="settings_playback_engine_auto_description">ExoPlayer для фільмів і серіалів · MPV для аніме</string>
-    <string name="settings_playback_engine_exoplayer_description">Використовувати ExoPlayer та декодери Android Media3.</string>
-    <string name="settings_playback_engine_libmpv_description">Використовувати libmpv для відтворення на Android.</string>
-    <string name="settings_playback_auto_switch_engine_on_error">Автоперемикання рушія в разі помилки відтворення</string>
-    <string name="settings_playback_auto_switch_engine_on_error_description">Перемикатися на інший рушій відтворення у разі збою, незалежно від того, який рушій вибрано.</string>
-    <string name="settings_playback_auto_switch_engine_blocked_by_fallback">Вимкніть перехід до наступного відповідного джерела, щоб скористатися цією функцією.</string>
     <string name="settings_playback_libmpv_video_output">Рендерер libmpv</string>
     <string name="settings_playback_libmpv_video_output_dialog">Рендерер libmpv</string>
     <string name="settings_playback_libmpv_hardware_decoding">Апаратне декодування libmpv</string>
@@ -1243,7 +1212,6 @@
     <string name="settings_playback_fallback_next_source_description">Якщо автоматично вибране джерело не працює або не запускається вчасно, непомітно спробувати наступні відповідні джерела.</string>
     <string name="settings_playback_fallback_max_sources">Кількість джерел для спроби в разі збою</string>
     <string name="settings_playback_fallback_startup_timeout">Час на запуск джерела</string>
-    <string name="settings_playback_fallback_next_source_blocked_by_engine_switch">Вимкніть автоперемикання рушія в разі помилки відтворення, щоб скористатися цією функцією.</string>
     <string name="player_error_source_startup_timeout">Джерело не запустилося протягом %1$d с.</string>
     <string name="settings_playback_threshold_minutes">Поріг у хвилинах</string>
     <string name="settings_playback_threshold_mode">Режим порогу наступної серії</string>
@@ -1255,33 +1223,7 @@
     <string name="settings_playback_timeout_instant">Миттєво</string>
     <string name="settings_playback_timeout_seconds">%1$ss</string>
     <string name="settings_playback_timeout_unlimited">Без обмежень</string>
-    <string name="settings_playback_tunneled_playback">Тунельне відтворення</string>
-    <string name="settings_playback_tunneled_playback_description">Апаратна синхронізація аудіо та відео. Може покращити відтворення на деяких пристроях Android TV</string>
-    <string name="settings_playback_exo_native_memory">Нативна пам’ять ExoPlayer</string>
-    <string name="settings_playback_exo_native_memory_description">Зберігати буфери відтворення в нативній пам’яті замість купи Java, щоб великі файли могли буферизуватися без перевантаження пам’яті.</string>
-    <string name="settings_playback_exo_native_memory_unsupported">Цей пристрій не підтримує нативну пам’ять для відтворення.</string>
-    <string name="settings_playback_exo_native_memory_device">Пам’ять пристрою: %1$s. Безпечний ліміт буфера: %2$d МБ.</string>
-    <string name="settings_playback_buffer_custom">Власні параметри буфера відтворення</string>
-    <string name="settings_playback_buffer_custom_description">Перевизначити буфер плеєра. Якщо вимкнено, ExoPlayer використовує стандартний буфер або налаштування нативної пам’яті, якщо її увімкнено.</string>
-    <string name="settings_playback_buffer_warning">Ці значення змінюють обсяг буферизації до та під час відтворення. Надто мале значення може спричинити зупинки, а надто велике — збільшити споживання пам’яті.</string>
-    <string name="settings_playback_buffer_min">Мін. буфер</string>
-    <string name="settings_playback_buffer_max">Макс. буфер</string>
-    <string name="settings_playback_buffer_initial">Початковий буфер</string>
-    <string name="settings_playback_buffer_rebuffer">Буфер після зупинки</string>
-    <string name="settings_playback_buffer_back">Зворотний буфер</string>
-    <string name="settings_playback_buffer_target">Цільовий розмір буфера</string>
-    <string name="settings_playback_buffer_seconds">%1$ds</string>
-    <string name="settings_playback_buffer_same_as_min">%1$ds (як мін.)</string>
-    <string name="settings_playback_buffer_target_warning">Перевищує безпечний ліміт %1$d МБ. Під час відтворення може забракнути пам’яті.</string>
-    <string name="settings_playback_vod_cache">Дисковий кеш VOD</string>
-    <string name="settings_playback_vod_cache_description">Зберігати поточний прогресивний потік на диск. Перемотування назад за межі буфера пам’яті залишається миттєвим, а короткі збої мережі не переривають відтворення. HLS і DASH не кешуються.</string>
-    <string name="settings_playback_vod_cache_auto_size">Автоматичний розмір</string>
-    <string name="settings_playback_vod_cache_auto_size_description">Визначати розмір кешу залежно від вільного місця на диску. Вимкніть, щоб задати розмір вручну.</string>
-    <string name="settings_playback_vod_cache_size">Розмір кешу VOD</string>
-    <string name="settings_playback_vod_cache_size_value">%1$d МБ</string>
-    <string name="settings_playback_vod_cache_warning">Запис на диск триває, поки відтворюється кешований потік. Новий розмір застосується під час наступного запуску додатка.</string>
-    <string name="settings_playback_exo_chapters">Показувати розділи</string>
-    <string name="settings_playback_exo_chapters_description">Зчитувати розділи з файлів MKV, щоб позначати їх на шкалі прогресу та показувати списком у плеєрі.</string>
+    <string name="settings_playback_chapters">Показувати розділи</string>
     <string name="settings_playback_chapter_title">Показувати назву розділу</string>
     <string name="settings_playback_chapter_title_description">Показувати назву поточного розділу над шкалою прогресу.</string>
     <string name="settings_playback_remember_audio_delay">Запам’ятовувати затримку аудіо для кожного пристрою</string>
@@ -2069,46 +2011,10 @@
     <string name="player_action_video_settings">Налаштування відео</string>
     <!-- CloudLibrary -->
     <string name="cloud_library_provider_unavailable">Хмарна бібліотека недоступна для %1$s.</string>
-    <!-- Player iOS video settings modal -->
-    <string name="player_video_settings_title">Відео</string>
-    <string name="player_video_settings_reset_tuning">Скинути налаштування</string>
-    <string name="player_video_settings_output_preset">Профіль виведення</string>
-    <string name="player_video_settings_hdr_peak_detection">Визначення пікової яскравості HDR</string>
-    <string name="player_video_settings_hdr_peak_detection_desc">Оцінювати пікову яскравість HDR, коли метадані пошкоджені або відсутні.</string>
-    <string name="player_video_settings_tone_mapping">Тонова компресія</string>
-    <string name="player_video_settings_deband">Усунення бандингу (Deband)</string>
-    <string name="player_video_settings_deband_desc">Зменшувати колірні смуги ціною незначного навантаження на продуктивність.</string>
-    <string name="player_video_settings_interpolation">Інтерполяція кадрів</string>
-    <string name="player_video_settings_interpolation_desc">Плавніший рух, коли mpv може коректно використовувати синхронізацію дисплея.</string>
-    <string name="player_video_settings_brightness">Яскравість</string>
-    <string name="player_video_settings_contrast">Контрастність</string>
-    <string name="player_video_settings_saturation">Насиченість</string>
-    <string name="player_video_settings_gamma">Гамма</string>
-    <!-- iOS video output presets -->
-    <string name="player_ios_preset_native_edr_label">Нативний EDR</string>
-    <string name="player_ios_preset_native_edr_desc">Найкраще для iPhone та iPad із підтримкою HDR.</string>
-    <string name="player_ios_preset_sdr_tone_mapped_label">SDR із тоновою компресією</string>
-    <string name="player_ios_preset_sdr_tone_mapped_desc">Більш передбачувані білі та чорні відтінки для виведення у форматі SDR.</string>
-    <string name="player_ios_preset_compatibility_label">Сумісність</string>
-    <string name="player_ios_preset_compatibility_desc">Найближче до попередньої поведінки MPV на iOS.</string>
-    <string name="player_ios_preset_custom_label">Власний</string>
-    <string name="player_ios_preset_custom_desc">Використовувати розширені параметри нижче.</string>
-    <string name="player_ios_hardware_decoder_off">Вимк.</string>
-    <!-- Playback settings iOS video output -->
-    <string name="settings_playback_ios_video_output">ВІДЕОВИХІД iOS</string>
-    <string name="settings_playback_ios_hardware_decoder">Апаратний декодер</string>
-    <string name="settings_playback_ios_extended_dynamic_range">Розширений динамічний діапазон</string>
-    <string name="settings_playback_ios_extended_dynamic_range_desc">Стандартний режим виведення Metal для нових сеансів відтворення.</string>
-    <string name="settings_playback_ios_display_color_hint">Підказка колірного простору дисплея</string>
-    <string name="settings_playback_ios_display_color_hint_desc">Дозволити mpv за замовчуванням орієнтуватися на активний колірний простір дисплея.</string>
-    <string name="settings_playback_ios_target_primaries">Цільові основні кольори</string>
-    <string name="settings_playback_ios_target_transfer">Цільова крива передавання</string>
-    <!-- Playback settings iOS audio output -->
-    <string name="settings_playback_ios_audio_output_section">АУДІОВИХІД iOS</string>
-    <string name="settings_playback_ios_audio_output">Виведення аудіо</string>
-    <string name="settings_playback_ios_audio_output_auto_desc">Використовувати AudioUnit, доки виведення AVFoundation тимчасово вимкнено.</string>
-    <string name="settings_playback_ios_audio_output_avfoundation_desc">Експериментальна підтримка просторового аудіо та багатоканального виведення.</string>
-    <string name="settings_playback_ios_audio_output_audiounit_desc">Використовувати класичне виведення AudioUnit.</string>
+
+
+
+
     <!-- Debrid Result Management section -->
     <string name="settings_debrid_section_result_management">КЕРУВАННЯ РЕЗУЛЬТАТАМИ</string>
     <string name="settings_debrid_max_results">Максимум результатів</string>
@@ -2207,11 +2113,7 @@
     <string name="submit_intro_end_time">ЧАС ЗАВЕРШЕННЯ (ХВ:СС)</string>
     <string name="submit_intro_submit">Надіслати</string>
     <string name="submit_intro_capture">Захопити</string>
-    <!-- iOS advanced playback -->
-    <string name="settings_playback_ios_hw_decoder_dialog">Апаратний декодер</string>
-    <string name="settings_playback_ios_audio_output_dialog">Виведення аудіо</string>
-    <string name="settings_playback_ios_target_primaries_dialog">Цільові основні кольори</string>
-    <string name="settings_playback_ios_target_transfer_dialog">Цільова крива передавання</string>
+
     <!-- Collection editor -->
     <string name="collections_editor_resolved_trakt_list">Знайдений список Trakt</string>
     <string name="collections_editor_tmdb_discover">TMDB Discover</string>
@@ -2378,7 +2280,6 @@
     <string name="cw_new_season">Новий сезон</string>
     <!-- Pass 4 — platform stubs and dynamic title fallbacks -->
     <string name="collections_editor_trakt_list_title_format">Список Trakt %1$s</string>
-    <string name="external_player_android_system">Системний плеєр Android</string>
     <string name="p2p_consent_title">P2P-трансляція</string>
     <string name="p2p_consent_body">Цей потік використовує пірингову технологію (P2P). Вмикаючи P2P, ви підтверджуєте та погоджуєтеся з тим, що:\n\n• Ваша IP-адреса буде видимою для інших учасників мережі\n• Ви несете повну відповідальність за контент, до якого отримуєте доступ\n• Ви підтверджуєте, що маєте законне право переглядати цей контент у вашій юрисдикції\n• Nuvio не розміщує, не поширює та не контролює жодного P2P-контенту\n• Nuvio не несе жодної відповідальності за будь-які правові наслідки використання вами P2P-трансляції\n\nВи використовуєте цю функцію виключно на власний ризик. P2P можна вимкнути будь-коли в налаштуваннях.</string>
     <string name="p2p_consent_enable">Увімкнути P2P</string>
@@ -2509,10 +2410,6 @@
     <string name="movie_status_post_production">Постпродакшн</string>
     <string name="cd_switch_player_engine">Перемкнути рушій плеєра</string>
     <string name="cd_stream_info">Інформація про потік</string>
-    <string name="player_engine_switching_manual_message">Перемикання на %1$s...</string>
-    <string name="player_engine_switching_automatic_message">Помилка відтворення – перемикання на %1$s...</string>
-    <string name="player_engine_switch_title">Перемкнути на %1$s?</string>
-    <string name="player_engine_switch_message">Відео перезавантажиться з поточного місця.</string>
     <string name="stream_info_section_source">ДЖЕРЕЛО</string>
     <string name="stream_info_section_video">ВІДЕО</string>
     <string name="stream_info_section_audio">АУДІО</string>
@@ -2554,8 +2451,6 @@
     <string name="settings_playback_page_subtitles_description">Мови, стиль і рендеринг</string>
     <string name="settings_playback_page_video">Відео</string>
     <string name="settings_playback_page_video_description">Декодування, виведення відео та HDR</string>
-    <string name="settings_playback_page_buffer">Буфер і кеш</string>
-    <string name="settings_playback_page_buffer_description">Пам’ять, буферизація та дисковий кеш</string>
     <string name="settings_playback_page_p2p">P2P-трансляція</string>
     <string name="settings_playback_page_p2p_description">Відтворення торрентів, профіль і кеш</string>
     <string name="settings_appearance_description">Теми, іконка додатка та мова</string>

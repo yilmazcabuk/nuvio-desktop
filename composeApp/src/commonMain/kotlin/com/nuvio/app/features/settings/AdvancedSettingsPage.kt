@@ -17,7 +17,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.controller.audio.ControllerSoundSettings
 import com.nuvio.app.controller.controllerInputEnabled
-import com.nuvio.app.isDesktop
 import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogButtonStyle
@@ -56,21 +55,16 @@ import nuvio.composeapp.generated.resources.settings_advanced_controller_sounds
 import nuvio.composeapp.generated.resources.settings_advanced_controller_sounds_description
 import nuvio.composeapp.generated.resources.settings_advanced_sentry_reports
 import nuvio.composeapp.generated.resources.settings_advanced_sentry_reports_subtitle
-import nuvio.composeapp.generated.resources.settings_advanced_sentry_reports_subtitle_desktop
 import nuvio.composeapp.generated.resources.sentry_disable_dialog_subtitle
-import nuvio.composeapp.generated.resources.sentry_disable_dialog_subtitle_desktop
 import nuvio.composeapp.generated.resources.sentry_disable_dialog_title
 import nuvio.composeapp.generated.resources.sentry_enable_dialog_subtitle
-import nuvio.composeapp.generated.resources.sentry_enable_dialog_subtitle_desktop
 import nuvio.composeapp.generated.resources.sentry_enable_dialog_title
 import nuvio.composeapp.generated.resources.sentry_help_body
-import nuvio.composeapp.generated.resources.sentry_help_body_desktop
 import nuvio.composeapp.generated.resources.sentry_help_title
 import nuvio.composeapp.generated.resources.sentry_keep_enabled
 import nuvio.composeapp.generated.resources.sentry_not_sent_body
 import nuvio.composeapp.generated.resources.sentry_not_sent_title
 import nuvio.composeapp.generated.resources.sentry_sent_body
-import nuvio.composeapp.generated.resources.sentry_sent_body_desktop
 import nuvio.composeapp.generated.resources.sentry_sent_title
 import nuvio.composeapp.generated.resources.sentry_turn_off
 import nuvio.composeapp.generated.resources.sentry_turn_on
@@ -163,13 +157,7 @@ internal fun LazyListScope.advancedSettingsContent(
                 SettingsGroup(isTablet = isTablet) {
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_advanced_sentry_reports),
-                        description = stringResource(
-                            if (SentrySettingsPlatform.usesDesktopCopy) {
-                                Res.string.settings_advanced_sentry_reports_subtitle_desktop
-                            } else {
-                                Res.string.settings_advanced_sentry_reports_subtitle
-                            },
-                        ),
+                        description = stringResource(Res.string.settings_advanced_sentry_reports_subtitle),
                         checked = sentryEnabled,
                         isTablet = isTablet,
                         onCheckedChange = { showSentryDialog = true },
@@ -227,19 +215,17 @@ internal fun LazyListScope.advancedSettingsContent(
                 isTablet = isTablet,
             ) {
                 SettingsGroup(isTablet = isTablet) {
-                    if (isDesktop) {
-                        var inputEnabled by remember { mutableStateOf(controllerInputEnabled) }
-                        SettingsSwitchRow(
-                            title = stringResource(Res.string.settings_advanced_controller_input),
-                            description = stringResource(Res.string.settings_advanced_controller_input_description),
-                            checked = inputEnabled,
-                            isTablet = isTablet,
-                            onCheckedChange = {
-                                controllerInputEnabled = it
-                                inputEnabled = it
-                            },
-                        )
-                    }
+                    var inputEnabled by remember { mutableStateOf(controllerInputEnabled) }
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.settings_advanced_controller_input),
+                        description = stringResource(Res.string.settings_advanced_controller_input_description),
+                        checked = inputEnabled,
+                        isTablet = isTablet,
+                        onCheckedChange = {
+                            controllerInputEnabled = it
+                            inputEnabled = it
+                        },
+                    )
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_advanced_controller_sounds),
                         description = stringResource(Res.string.settings_advanced_controller_sounds_description),
@@ -307,16 +293,7 @@ private fun SentrySettingsDialog(
     ) {
         Text(
             text = stringResource(
-                when {
-                    enabled && SentrySettingsPlatform.usesDesktopCopy -> {
-                        Res.string.sentry_disable_dialog_subtitle_desktop
-                    }
-                    enabled -> Res.string.sentry_disable_dialog_subtitle
-                    SentrySettingsPlatform.usesDesktopCopy -> {
-                        Res.string.sentry_enable_dialog_subtitle_desktop
-                    }
-                    else -> Res.string.sentry_enable_dialog_subtitle
-                },
+                if (enabled) Res.string.sentry_disable_dialog_subtitle else Res.string.sentry_enable_dialog_subtitle,
             ),
             style = MaterialTheme.typography.bodyLarge,
             color = tokens.colors.textMuted,
@@ -326,23 +303,11 @@ private fun SentrySettingsDialog(
         ) {
             SentryInfoSection(
                 title = stringResource(Res.string.sentry_help_title),
-                body = stringResource(
-                    if (SentrySettingsPlatform.usesDesktopCopy) {
-                        Res.string.sentry_help_body_desktop
-                    } else {
-                        Res.string.sentry_help_body
-                    },
-                ),
+                body = stringResource(Res.string.sentry_help_body),
             )
             SentryInfoSection(
                 title = stringResource(Res.string.sentry_sent_title),
-                body = stringResource(
-                    if (SentrySettingsPlatform.usesDesktopCopy) {
-                        Res.string.sentry_sent_body_desktop
-                    } else {
-                        Res.string.sentry_sent_body
-                    },
-                ),
+                body = stringResource(Res.string.sentry_sent_body),
             )
             SentryInfoSection(
                 title = stringResource(Res.string.sentry_not_sent_title),

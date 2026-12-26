@@ -141,8 +141,6 @@ internal fun PlayerDestination(
                     val launched = launchExternalPlayer(intentResult)
                     if (!launched) {
                         NuvioToastController.show(externalPlayerFailedText)
-                    } else if (externalPlayerId == "infuse") {
-                        popBack()
                     }
                     launched
                 }

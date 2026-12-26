@@ -2,8 +2,6 @@ package com.nuvio.app.features.player
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import com.nuvio.app.isDesktop
-import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_player_track_number
 import org.jetbrains.compose.resources.stringResource
@@ -51,24 +49,10 @@ enum class AudioOutputChannels(
     CHANNELS_7_1("7.1", 8, "7.1");
 
     companion object {
-        /** Phones and tablets play stereo. */
         val default = CHANNELS_2_0
 
         fun fromSettingValue(value: String?): AudioOutputChannels =
             entries.firstOrNull { it.settingValue == value } ?: default
-    }
-}
-
-/** Night mode level: how far dialogue and quiet sounds are lifted, from off to strong. */
-enum class NightMode(val settingValue: String) {
-    OFF("off"),
-    LIGHT("light"),
-    MEDIUM("medium"),
-    STRONG("strong");
-
-    companion object {
-        fun fromSettingValue(value: String?): NightMode =
-            entries.firstOrNull { it.settingValue == value } ?: OFF
     }
 }
 
@@ -84,7 +68,7 @@ internal const val SUBTITLE_OUTLINE_WIDTH_DEFAULT = 2
 internal val subtitleOutlineWidthRange: IntRange = 1..5
 
 internal val subtitleFontSizeRangeSp: IntRange
-    get() = if (isDesktop || isIos) 6..40 else 12..60
+    get() = 6..40
 
 data class SubtitleStyleState(
     val textColor: Color = Color.White,

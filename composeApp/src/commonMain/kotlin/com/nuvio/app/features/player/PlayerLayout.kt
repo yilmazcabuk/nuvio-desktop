@@ -1,28 +1,20 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeContent
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nuvio.app.isDesktop
-import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_player_resize_fill
 import nuvio.composeapp.generated.resources.compose_player_resize_fit
 import nuvio.composeapp.generated.resources.compose_player_resize_stretch
 import nuvio.composeapp.generated.resources.compose_player_resize_zoom
 import org.jetbrains.compose.resources.StringResource
-import kotlin.math.max
 
 internal data class PlayerLayoutMetrics(
     val horizontalPadding: Dp,
@@ -130,28 +122,17 @@ internal fun playerHorizontalSafePadding(): Dp {
     return if (left > right) left else right
 }
 
-@Composable
-internal fun playerTimelineBottomInsets(metrics: PlayerLayoutMetrics): WindowInsets {
-    val contentInsets = WindowInsets(bottom = metrics.sliderBottomOffset / 2)
-    return if (isIos) {
-        WindowInsets.safeContent.only(WindowInsetsSides.Bottom).union(contentInsets)
-    } else {
-        WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).add(contentInsets)
-    }
-}
-
 internal fun PlayerResizeMode.next(): PlayerResizeMode =
     when (supportedOnCurrentPlatform()) {
-        PlayerResizeMode.Fit -> if (isDesktop) PlayerResizeMode.Zoom else PlayerResizeMode.Fill
+        PlayerResizeMode.Fit -> PlayerResizeMode.Zoom
         PlayerResizeMode.Fill -> PlayerResizeMode.Zoom
-        PlayerResizeMode.Zoom -> if (isDesktop) PlayerResizeMode.Stretch else PlayerResizeMode.Fit
+        PlayerResizeMode.Zoom -> PlayerResizeMode.Stretch
         PlayerResizeMode.Stretch -> PlayerResizeMode.Fit
     }
 
 internal fun PlayerResizeMode.supportedOnCurrentPlatform(): PlayerResizeMode =
     when {
-        isDesktop && this == PlayerResizeMode.Fill -> PlayerResizeMode.Zoom
-        !isDesktop && this == PlayerResizeMode.Stretch -> PlayerResizeMode.Fit
+        this == PlayerResizeMode.Fill -> PlayerResizeMode.Zoom
         else -> this
     }
 
@@ -174,14 +155,6 @@ internal fun formatPlaybackTime(positionMs: Long): String {
         "${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
     }
 }
-
-internal fun formatPlaybackRuntime(positionMs: Long, durationMs: Long, showRemainingTime: Boolean): String =
-    if (showRemainingTime) {
-        val remainingMs = (durationMs.coerceAtLeast(0L) - positionMs.coerceAtLeast(0L)).coerceAtLeast(0L)
-        "−${formatPlaybackTime(remainingMs)}"
-    } else {
-        "${formatPlaybackTime(positionMs)} / ${formatPlaybackTime(durationMs)}"
-    }
 
 internal fun formatPlaybackSpeedLabel(speed: Float): String {
     val normalized = speed.toString().trimEnd('0').trimEnd('.')

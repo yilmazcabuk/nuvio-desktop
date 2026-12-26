@@ -49,11 +49,6 @@
     <string name="addons_configure">Configure addon</string>
     <string name="addons_delete">Delete addon</string>
     <string name="addons_delete_confirm_title">Delete addon?</string>
-    <string name="addons_appstore_add_description">Bring your library into Nuvio with the addons you use.</string>
-    <string name="addons_appstore_empty_subtitle">Add an addon to start building your library.</string>
-    <string name="addons_appstore_empty_title">Make Nuvio yours.</string>
-    <string name="addons_appstore_input_placeholder">Addon URL</string>
-    <string name="addons_appstore_install_button">Add Addon</string>
     <string name="store_empty_unavailable_title">Nothing here yet</string>
     <string name="store_empty_unavailable_message">Your current addons don’t have anything to show here.</string>
     <string name="addons_empty_subtitle">Add a manifest URL to start loading catalogs, metadata, streams or subtitles into Nuvio.</string>
@@ -555,9 +550,7 @@
     <string name="compose_settings_root_check_updates_description">Download latest release</string>
     <string name="compose_settings_root_check_updates_title">Check for updates</string>
     <string name="compose_settings_root_content_discovery_description">Manage addons and discovery sources.</string>
-    <string name="compose_settings_root_content_discovery_description_appstore">Manage addons and choose what appears in Nuvio.</string>
     <string name="compose_settings_root_downloads_description">Manage your downloaded movies and episodes.</string>
-    <string name="compose_settings_root_downloads_description_appstore">Manage what you’ve saved on this device.</string>
     <string name="compose_settings_root_downloads_title">Downloads</string>
     <string name="compose_settings_root_general_section">GENERAL</string>
     <string name="compose_settings_root_integrations_description">Manage available integrations</string>
@@ -586,8 +579,7 @@
     <string name="settings_advanced_opengl_renderer_description">May fix interface stutter or flicker with NVIDIA G-SYNC and some high-refresh-rate displays. Restart Nuvio to apply.</string>
     <string name="settings_advanced_opengl_renderer_external_description">The interface renderer is controlled by SKIKO_RENDER_API or skiko.renderApi. Remove that override to change it here.</string>
     <string name="settings_advanced_sentry_reports">Sentry Crash Reports</string>
-    <string name="settings_advanced_sentry_reports_subtitle">Send crash and ANR reports with safe context. On by default.</string>
-    <string name="settings_advanced_sentry_reports_subtitle_desktop">Send crash reports with safe diagnostic context. On by default.</string>
+    <string name="settings_advanced_sentry_reports_subtitle">Send crash reports with safe diagnostic context. On by default.</string>
     <string name="settings_advanced_discord_rich_presence">Discord Rich Presence</string>
     <string name="settings_advanced_discord_rich_presence_description">Show what you're browsing or watching on your Discord profile. Off by default.</string>
     <string name="settings_advanced_controller_input">Controller Input</string>
@@ -597,17 +589,13 @@
     <string name="desktop_tray_open">Open Nuvio</string>
     <string name="desktop_tray_quit">Quit Nuvio</string>
     <string name="sentry_enable_dialog_title">Turn on crash reports?</string>
-    <string name="sentry_enable_dialog_subtitle">Crash reports help identify device-specific failures without asking you to reproduce the issue with ADB logs.</string>
-    <string name="sentry_enable_dialog_subtitle_desktop">Crash reports help identify Windows and macOS failures without asking you to collect logs manually.</string>
+    <string name="sentry_enable_dialog_subtitle">Crash reports help identify Windows failures without asking you to collect logs manually.</string>
     <string name="sentry_disable_dialog_title">Turn off crash reports?</string>
-    <string name="sentry_disable_dialog_subtitle">Future crashes and current ANRs from this device will not be reported. This can make device-specific bugs much harder to fix.</string>
-    <string name="sentry_disable_dialog_subtitle_desktop">Future application crashes from this computer will not be reported. This can make platform-specific bugs much harder to fix.</string>
+    <string name="sentry_disable_dialog_subtitle">Future application crashes from this computer will not be reported. This can make platform-specific bugs much harder to fix.</string>
     <string name="sentry_help_title">How it helps</string>
-    <string name="sentry_help_body">Reports are grouped by app version, device model, Android version, and stack trace so the most common real crashes can be fixed first.</string>
-    <string name="sentry_help_body_desktop">Reports are grouped by app version, operating system, architecture, and stack trace so the most common real crashes can be fixed first.</string>
+    <string name="sentry_help_body">Reports are grouped by app version, operating system, architecture, and stack trace so the most common real crashes can be fixed first.</string>
     <string name="sentry_sent_title">Sent</string>
-    <string name="sentry_sent_body">Crashes, current ANRs, stack traces, app version, build type, flavor, device and OS metadata, plus safe network breadcrumbs with method, host, path, status, duration, and exception type.</string>
-    <string name="sentry_sent_body_desktop">Unhandled application errors, stack traces, app version, operating system, architecture, Java runtime metadata, and safe diagnostic breadcrumbs.</string>
+    <string name="sentry_sent_body">Unhandled application errors, stack traces, app version, operating system, architecture, Java runtime metadata, and safe diagnostic breadcrumbs.</string>
     <string name="sentry_not_sent_title">Not sent</string>
     <string name="sentry_not_sent_body">Passwords, access tokens, refresh tokens, request bodies, response bodies, headers, cookies, screenshots, view hierarchy, session replay, raw diagnostics, and stream URL query or fragment values.</string>
     <string name="sentry_keep_enabled">Keep on</string>
@@ -642,12 +630,6 @@
     <string name="settings_licenses_attributions_mdblist_body">Nuvio uses MDBList for ratings, watched history and playback tracking. Nuvio is not affiliated with or endorsed by MDBList.</string>
     <string name="settings_licenses_attributions_introdb_title">IntroDB</string>
     <string name="settings_licenses_attributions_introdb_body">Nuvio uses the IntroDB API for community-provided intro, recap, credits, and preview timestamps used by skip controls. Nuvio is not affiliated with or endorsed by IntroDB.</string>
-    <string name="settings_licenses_attributions_mpvkit_title">MPVKit</string>
-    <string name="settings_licenses_attributions_mpvkit_body">Used for playback on iOS builds.</string>
-    <string name="settings_licenses_attributions_mpvkit_license">MPVKit source alone is licensed under LGPL v3.0. MPVKit bundles, including libmpv and FFmpeg libraries, are also licensed under LGPL v3.0.</string>
-    <string name="settings_licenses_attributions_exoplayer_title">AndroidX Media3 ExoPlayer 1.8.0</string>
-    <string name="settings_licenses_attributions_exoplayer_body">Used for playback on Android builds.</string>
-    <string name="settings_licenses_attributions_exoplayer_license">Licensed under the Apache License, Version 2.0.</string>
     <string name="settings_licenses_attributions_mpv_title">mpv / libmpv</string>
     <string name="settings_licenses_attributions_mpv_body">Used for playback on desktop builds.</string>
     <string name="settings_licenses_attributions_mpv_license">Source code and license terms are available in the mpv repository.</string>
@@ -731,8 +713,8 @@
     <string name="settings_appearance_amoled_description">Use pure black backgrounds for OLED screens.</string>
     <string name="settings_appearance_app_icon">App Icon</string>
     <string name="settings_appearance_app_icon_arctic_blue">Arctic Blue</string>
-    <string name="settings_appearance_app_icon_android_confirmation_message">Changing to %1$s requires restarting Nuvio. Tap OK to continue.</string>
-    <string name="settings_appearance_app_icon_android_confirmation_title">Change App Icon?</string>
+    <string name="settings_appearance_app_icon_confirmation_message">Changing to %1$s requires restarting Nuvio. Tap OK to continue.</string>
+    <string name="settings_appearance_app_icon_confirmation_title">Change App Icon?</string>
     <string name="settings_appearance_app_icon_change_failed">The icon could not be changed. Please try again.</string>
     <string name="settings_appearance_app_icon_copper">Copper</string>
     <string name="settings_appearance_app_icon_emerald">Emerald</string>
@@ -770,8 +752,6 @@
     <string name="settings_appearance_desktop_navigation_top_bar">Top Bar</string>
     <string name="settings_appearance_desktop_navigation_bottom_bar">Bottom Bar</string>
     <string name="settings_appearance_hover_preview_description">Configure poster hover cards and their opening delay.</string>
-    <string name="settings_appearance_liquid_glass">Liquid Glass</string>
-    <string name="settings_appearance_liquid_glass_description">Use the native iPhone tab bar on iOS 26 and later.</string>
     <string name="settings_appearance_poster_customization_description">Tune card width and corner radius.</string>
     <string name="settings_appearance_section_display">DISPLAY</string>
     <string name="settings_appearance_section_home">HOME</string>
@@ -958,7 +938,6 @@
     <string name="settings_content_discovery_recent_searches">Recent Searches</string>
     <string name="settings_content_discovery_recent_searches_description">Save recent searches and show them when the search bar is focused.</string>
     <string name="settings_content_discovery_addons_description">Install, remove, refresh, and sort your content sources.</string>
-    <string name="settings_content_discovery_addons_description_appstore">Add and manage the addons you use with Nuvio.</string>
     <string name="settings_content_discovery_plugins_description">Install JavaScript scraper repositories and test providers internally.</string>
     <string name="settings_content_discovery_homescreen_description">Adjust home layout, content visibility, and poster behavior</string>
     <string name="settings_content_discovery_meta_screen_description">Settings for the detail and episode screens.</string>
@@ -1200,13 +1179,11 @@
     <string name="settings_playback_enable_libass_description">Experimental: advanced ASS/SSA rendering (styles, positioning, animations)</string>
     <string name="settings_playback_external_player">External Player</string>
     <string name="settings_playback_external_player_app">External Player App</string>
-    <string name="settings_playback_external_player_description_android">Open new playback with Android&apos;s default video app or system chooser.</string>
     <string name="settings_playback_external_player_install">Choose a custom player under External Player App to enable external playback.</string>
     <string name="settings_playback_external_player_custom">Choose custom player…</string>
     <string name="settings_playback_external_player_invalid">Choose a video player application or executable file.</string>
     <string name="settings_playback_external_player_description_desktop">Keep Nuvio open to track watch progress in mpv, IINA and VLC.</string>
     <string name="settings_playback_external_player_basic">Video only · No watch progress</string>
-    <string name="settings_playback_external_player_description_ios">Open new playback with the selected installed player.</string>
     <string name="settings_playback_external_player_forward_subtitles">Forward Subtitles to External Player</string>
     <string name="settings_playback_external_player_forward_subtitles_description">Fetch addon subtitles in your preferred language and pass them to the external player.</string>
     <string name="settings_playback_external_player_send_skip_segments">Send Intro and Outro Timestamps</string>
@@ -1273,7 +1250,6 @@
     <string name="settings_playback_render_scale_description">Lower resolution improves performance on heavy typesetting at the cost of sharpness</string>
     <string name="settings_playback_render_mode">ASS Render Mode</string>
     <string name="settings_playback_render_mode_description">How ASS/SSA subtitles are drawn onto the video</string>
-    <string name="settings_playback_render_mode_tunneled">Tunneled playback bypasses the video effects pipeline. Overlay is used automatically.</string>
     <string name="settings_playback_render_mode_video_effect">Video Effect</string>
     <string name="settings_playback_render_mode_video_effect_description">Draws subtitles directly onto each video frame. Frame-accurate timing on all hardware. HDR content is tone-mapped to SDR.</string>
     <string name="settings_playback_render_mode_overlay">Overlay</string>
@@ -1283,13 +1259,6 @@
     <string name="settings_playback_secondary_audio_language">Secondary Audio Language</string>
     <string name="settings_playback_secondary_subtitle_language">Secondary Preferred Language</string>
     <string name="settings_playback_section_decoder">DECODER</string>
-    <string name="settings_playback_engine">Playback Engine</string>
-    <string name="settings_playback_engine_auto_description">ExoPlayer for Movies &amp; TV Shows · MPV for Anime</string>
-    <string name="settings_playback_engine_exoplayer_description">Use ExoPlayer and Android Media3 decoders.</string>
-    <string name="settings_playback_engine_libmpv_description">Use libmpv for Android playback.</string>
-    <string name="settings_playback_auto_switch_engine_on_error">Auto-switch engine on playback error</string>
-    <string name="settings_playback_auto_switch_engine_on_error_description">Switch to the other playback engine when playback fails, no matter which engine is selected.</string>
-    <string name="settings_playback_auto_switch_engine_blocked_by_fallback">Turn off fallback to next matching source to use this.</string>
     <string name="settings_playback_libmpv_video_output">libmpv Renderer</string>
     <string name="settings_playback_libmpv_video_output_dialog">libmpv Renderer</string>
     <string name="settings_playback_libmpv_hardware_decoding">libmpv Hardware Decoding</string>
@@ -1359,7 +1328,6 @@
     <string name="settings_playback_fallback_next_source_description">If the auto-selected source fails or does not start in time, quietly try the next matching sources.</string>
     <string name="settings_playback_fallback_max_sources">Sources to try on failure</string>
     <string name="settings_playback_fallback_startup_timeout">Time for a source to start</string>
-    <string name="settings_playback_fallback_next_source_blocked_by_engine_switch">Turn off auto-switch engine on playback error to use this.</string>
     <string name="player_error_source_startup_timeout">The source did not start within %1$d seconds.</string>
     <string name="settings_playback_threshold_minutes">Threshold Minutes</string>
     <string name="settings_playback_threshold_mode">Next Episode Threshold Mode</string>
@@ -1371,38 +1339,11 @@
     <string name="settings_playback_timeout_instant">Instant</string>
     <string name="settings_playback_timeout_seconds">%1$ss</string>
     <string name="settings_playback_timeout_unlimited">Unlimited</string>
-    <string name="settings_playback_tunneled_playback">Tunneled Playback</string>
-    <string name="settings_playback_tunneled_playback_description">Hardware-level audio/video sync. May improve playback on some Android TV devices</string>
-    <string name="settings_playback_exo_native_memory">ExoPlayer Native Memory</string>
-    <string name="settings_playback_exo_native_memory_description">Keep playback buffers in native memory instead of the Java heap, so large files can buffer further without memory pressure.</string>
-    <string name="settings_playback_exo_native_memory_unsupported">This device does not support native playback memory.</string>
-    <string name="settings_playback_exo_native_memory_device">Device memory: %1$s. Safe buffer limit: %2$d MB.</string>
-    <string name="settings_playback_buffer_custom">Custom Playback Buffers</string>
-    <string name="settings_playback_buffer_custom_description">Override the player buffer. When off, ExoPlayer uses its normal buffer, or the native-memory defaults if that option is on.</string>
-    <string name="settings_playback_buffer_warning">These values change how much is buffered before and during playback. A value that is too small can stall, and one that is too large can use more memory.</string>
-    <string name="settings_playback_buffer_min">Min Buffer</string>
-    <string name="settings_playback_buffer_max">Max Buffer</string>
-    <string name="settings_playback_buffer_initial">Start Buffer</string>
-    <string name="settings_playback_buffer_rebuffer">Buffer After Stall</string>
-    <string name="settings_playback_buffer_back">Back Buffer</string>
-    <string name="settings_playback_buffer_target">Target Buffer Size</string>
-    <string name="settings_playback_buffer_seconds">%1$ds</string>
-    <string name="settings_playback_buffer_same_as_min">%1$ds (same as min)</string>
-    <string name="settings_playback_buffer_target_warning">Above the safe limit of %1$d MB. Playback can run out of memory.</string>
-    <string name="settings_playback_vod_cache">VOD Disk Cache</string>
-    <string name="settings_playback_vod_cache_description">Save the current progressive stream to disk. Seek-back stays instant past the memory buffer and short network drops keep playing. HLS and DASH are not cached.</string>
-    <string name="settings_playback_vod_cache_auto_size">Auto Size</string>
-    <string name="settings_playback_vod_cache_auto_size_description">Size the cache from free disk space. Turn off to choose a size.</string>
-    <string name="settings_playback_vod_cache_size">VOD Cache Size</string>
-    <string name="settings_playback_vod_cache_size_value">%1$d MB</string>
-    <string name="settings_playback_vod_cache_warning">Disk writes continue while a cached stream plays. A new size applies the next time the app starts.</string>
-    <string name="settings_playback_exo_chapters">Show Chapters</string>
+    <string name="settings_playback_chapters">Show Chapters</string>
     <string name="settings_playback_chapters_description">Mark the chapters of the video on the progress bar and list them in the player</string>
-    <string name="settings_playback_exo_chapters_description">Read the chapters of MKV files to mark them on the progress bar and list them in the player.</string>
     <string name="settings_playback_chapter_title">Show Chapter Title</string>
     <string name="settings_playback_chapter_title_description">Show the name of the current chapter above the progress bar.</string>
     <string name="settings_playback_night_mode">Night Mode</string>
-    <string name="settings_playback_night_mode_description">Lifts dialogue and quiet sounds, so you can keep the volume low. Works with ExoPlayer.</string>
     <string name="settings_playback_night_mode_off">Off</string>
     <string name="settings_playback_night_mode_light">Light</string>
     <string name="settings_playback_night_mode_light_desc">Gentle lift, up to +6 dB</string>
@@ -2215,52 +2156,16 @@
     <string name="player_action_video_settings">Video settings</string>
     <!-- CloudLibrary -->
     <string name="cloud_library_provider_unavailable">Cloud library is not available for %1$s.</string>
-    <!-- Player iOS video settings modal -->
-    <string name="player_video_settings_title">Video</string>
-    <string name="player_video_settings_reset_tuning">Reset tuning</string>
-    <string name="player_video_settings_output_preset">Output preset</string>
-    <string name="player_video_settings_hdr_peak_detection">HDR peak detection</string>
-    <string name="player_video_settings_hdr_peak_detection_desc">Estimate HDR peak brightness when metadata is bad or missing.</string>
-    <string name="player_video_settings_tone_mapping">Tone mapping</string>
-    <string name="player_video_settings_deband">Deband</string>
-    <string name="player_video_settings_deband_desc">Reduce color banding at a small performance cost.</string>
-    <string name="player_video_settings_interpolation">Frame interpolation</string>
-    <string name="player_video_settings_interpolation_desc">Smooth motion when mpv can use display sync cleanly.</string>
-    <string name="player_video_settings_brightness">Brightness</string>
-    <string name="player_video_settings_contrast">Contrast</string>
-    <string name="player_video_settings_saturation">Saturation</string>
-    <string name="player_video_settings_gamma">Gamma</string>
-    <!-- iOS video output presets -->
-    <string name="player_ios_preset_native_edr_label">Native EDR</string>
-    <string name="player_ios_preset_native_edr_desc">Best for HDR-capable iPhones and iPads.</string>
-    <string name="player_ios_preset_sdr_tone_mapped_label">SDR tone mapped</string>
-    <string name="player_ios_preset_sdr_tone_mapped_desc">More predictable whites and blacks on SDR-style output.</string>
-    <string name="player_ios_preset_compatibility_label">Compatibility</string>
-    <string name="player_ios_preset_compatibility_desc">Closest to the older iOS MPV behavior.</string>
-    <string name="player_ios_preset_custom_label">Custom</string>
-    <string name="player_ios_preset_custom_desc">Use your advanced values below.</string>
-    <string name="player_ios_hardware_decoder_off">Off</string>
+
+
     <!-- Playback settings Windows NVIDIA RTX Video -->
     <string name="settings_playback_nvidia_rtx_video_section">NVIDIA RTX Video</string>
     <string name="settings_playback_nvidia_rtx_super_resolution">RTX Video Super Resolution</string>
     <string name="settings_playback_nvidia_rtx_super_resolution_desc">Upscale low-resolution video using NVIDIA RTX AI Super Resolution.</string>
     <string name="settings_playback_nvidia_rtx_hdr">RTX Video HDR</string>
     <string name="settings_playback_nvidia_rtx_hdr_desc">Converts SDR video to HDR output using NVIDIA RTX AI for better contrast, colors and brightness. Requires Windows HDR enabled and an HDR-capable display.</string>
-    <!-- Playback settings iOS video output -->
-    <string name="settings_playback_ios_video_output">iOS VIDEO OUTPUT</string>
-    <string name="settings_playback_ios_hardware_decoder">Hardware decoder</string>
-    <string name="settings_playback_ios_extended_dynamic_range">Extended dynamic range</string>
-    <string name="settings_playback_ios_extended_dynamic_range_desc">Default Metal output mode for new playback sessions.</string>
-    <string name="settings_playback_ios_display_color_hint">Display color hint</string>
-    <string name="settings_playback_ios_display_color_hint_desc">Let mpv target the active display color space by default.</string>
-    <string name="settings_playback_ios_target_primaries">Target primaries</string>
-    <string name="settings_playback_ios_target_transfer">Target transfer</string>
-    <!-- Playback settings iOS audio output -->
-    <string name="settings_playback_ios_audio_output_section">iOS AUDIO OUTPUT</string>
-    <string name="settings_playback_ios_audio_output">Audio output</string>
-    <string name="settings_playback_ios_audio_output_auto_desc">Use AudioUnit while AVFoundation output is temporarily disabled.</string>
-    <string name="settings_playback_ios_audio_output_avfoundation_desc">Experimental support for Spatial Audio and multichannel output.</string>
-    <string name="settings_playback_ios_audio_output_audiounit_desc">Use the legacy AudioUnit output.</string>
+
+
     <!-- Debrid Result Management section -->
     <string name="settings_debrid_section_result_management">RESULT MANAGEMENT</string>
     <string name="settings_debrid_max_results">Max results</string>
@@ -2359,11 +2264,7 @@
     <string name="submit_intro_end_time">END TIME (MM:SS)</string>
     <string name="submit_intro_submit">Submit</string>
     <string name="submit_intro_capture">Capture</string>
-    <!-- iOS advanced playback -->
-    <string name="settings_playback_ios_hw_decoder_dialog">Hardware decoder</string>
-    <string name="settings_playback_ios_audio_output_dialog">Audio output</string>
-    <string name="settings_playback_ios_target_primaries_dialog">Target primaries</string>
-    <string name="settings_playback_ios_target_transfer_dialog">Target transfer</string>
+
     <!-- Collection editor -->
     <string name="collections_editor_resolved_trakt_list">Resolved Trakt list</string>
     <string name="collections_editor_tmdb_discover">TMDB Discover</string>
@@ -2539,7 +2440,6 @@
     </plurals>
     <!-- Pass 4 — platform stubs and dynamic title fallbacks -->
     <string name="collections_editor_trakt_list_title_format">Trakt List %1$s</string>
-    <string name="external_player_android_system">Android system player</string>
     <string name="p2p_consent_title">P2P Streaming</string>
     <string name="p2p_consent_body">This stream uses peer-to-peer (P2P) technology. By enabling P2P, you acknowledge and agree that:\n\n• Your IP address will be visible to other peers in the network\n• You are solely responsible for the content you access\n• You confirm you have the legal right to stream this content in your jurisdiction\n• Nuvio does not host, distribute, or control any P2P content\n• Nuvio bears no liability for any legal consequences arising from your use of P2P streaming\n\nYou use this feature entirely at your own risk. P2P can be disabled anytime in Settings.</string>
     <string name="p2p_consent_enable">Enable P2P</string>
@@ -2664,10 +2564,6 @@
     <string name="movie_status_post_production">Post Production</string>
     <string name="cd_switch_player_engine">Switch player engine</string>
     <string name="cd_stream_info">Stream info</string>
-    <string name="player_engine_switching_manual_message">Switching to %1$s...</string>
-    <string name="player_engine_switching_automatic_message">Playback failed – switching to %1$s...</string>
-    <string name="player_engine_switch_title">Switch to %1$s?</string>
-    <string name="player_engine_switch_message">The video will reload from where you are.</string>
     <string name="stream_info_section_source">SOURCE</string>
     <string name="stream_info_section_video">VIDEO</string>
     <string name="stream_info_section_audio">AUDIO</string>
@@ -2709,8 +2605,6 @@
     <string name="settings_playback_page_subtitles_description">Languages, style, and rendering</string>
     <string name="settings_playback_page_video">Video</string>
     <string name="settings_playback_page_video_description">Decoding, video output, and HDR</string>
-    <string name="settings_playback_page_buffer">Buffer and cache</string>
-    <string name="settings_playback_page_buffer_description">Memory, buffering, and disk cache</string>
     <string name="settings_playback_page_p2p">P2P streaming</string>
     <string name="settings_playback_page_p2p_description">Torrent playback, profile, and cache</string>
     <string name="settings_appearance_description">Themes, app icon, and language</string>
@@ -2762,6 +2656,4 @@
         <item quantity="one">%1$d episode</item>
         <item quantity="other">%1$d episodes</item>
     </plurals>
-    <string name="player_android_libmpv_output_gpu_next_desc">Modern libmpv renderer with higher quality processing.</string>
-    <string name="player_android_libmpv_output_gpu_desc">Compatibility renderer for devices that have issues with GPU next.</string>
 </resources>

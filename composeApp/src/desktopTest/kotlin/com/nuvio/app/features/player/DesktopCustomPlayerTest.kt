@@ -2,7 +2,6 @@ package com.nuvio.app.features.player
 
 import com.nuvio.app.core.storage.DesktopStorage
 import com.nuvio.app.core.storage.ProfileScopedKey
-import com.nuvio.app.features.player.desktop.DesktopHostOs
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
@@ -84,7 +83,7 @@ class DesktopCustomPlayerTest {
     }
 
     private fun File.binary(name: String): File {
-        val file = resolve(if (DesktopHostOs.current == DesktopHostOs.WINDOWS) "$name.exe" else name)
+        val file = resolve("$name.exe")
         file.createNewFile()
         file.setExecutable(true)
         return file

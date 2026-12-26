@@ -32,13 +32,10 @@ import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.isFullscreenActionActive
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.toggleFullscreenAction
-import com.nuvio.app.features.player.FullscreenPlayerDialog
-import com.nuvio.app.features.player.LockPlayerToLandscape
 import com.nuvio.app.features.player.PlayerEngineController
 import com.nuvio.app.features.trailer.TrailerPlaybackState
 import com.nuvio.app.features.trailer.TrailerPlayer
 import com.nuvio.app.features.trailer.TrailerPlaybackSource
-import com.nuvio.app.isIos
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -118,36 +115,24 @@ fun TrailerPlayerPopup(
         }
     }
 
-    val exitFullscreen = {
-        if (isIos) {
-            playbackState.controller?.pause()
-            onDismiss()
-        } else {
-            toggleFullscreen()
-        }
-    }
-
-    if (isIos || fullscreen) {
-        LockPlayerToLandscape()
-        FullscreenPlayerDialog(onDismiss = exitFullscreen) {
-            TrailerPlayer(
-                source = playbackSource,
-                state = playbackState,
-                isLoading = isLoading,
-                errorMessage = errorMessage,
-                onRetry = onRetry,
-                modifier = Modifier.fillMaxSize(),
-                title = headerSubtitle.ifBlank { headerType },
-                onExitFullscreen = exitFullscreen,
-                onBack = {
-                    releasePlayerThen {
-                        restoreAppFullscreen()
-                        onDismiss()
-                    }
-                },
-                onToggleFullscreen = exitFullscreen,
-            )
-        }
+    if (fullscreen) {
+        TrailerPlayer(
+            source = playbackSource,
+            state = playbackState,
+            isLoading = isLoading,
+            errorMessage = errorMessage,
+            onRetry = onRetry,
+            modifier = Modifier.fillMaxSize(),
+            title = headerSubtitle.ifBlank { headerType },
+            onExitFullscreen = toggleFullscreen,
+            onBack = {
+                releasePlayerThen {
+                    restoreAppFullscreen()
+                    onDismiss()
+                }
+            },
+            onToggleFullscreen = toggleFullscreen,
+        )
         return
     }
 

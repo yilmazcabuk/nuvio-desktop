@@ -1,7 +1,6 @@
 package com.nuvio.app.features.home.components
 
 import com.nuvio.app.core.ui.SolarIcons
-import androidx.compose.animation.animateContentSize
 import com.nuvio.app.controller.ControllerFocusZone
 import com.nuvio.app.controller.controllerFocusable
 import com.nuvio.app.core.ui.LocalWindowsMotion
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -71,7 +69,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.isDesktop
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.build.TrailerPlaybackMode
 import com.nuvio.app.core.ui.LocalScreenActive
@@ -97,10 +94,7 @@ import com.nuvio.app.core.ui.heroStretchZoom
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.ultrawideViewportProgress
 import com.nuvio.app.core.ui.verticalBarWidth
-import com.nuvio.app.core.ui.centeredVerticalBarPadding
-import com.nuvio.app.core.ui.withVerticalBar
 import com.nuvio.app.features.home.MetaPreview
-import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.tmdb.originalTmdbImageUrl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -111,9 +105,7 @@ import kotlin.math.abs
 import kotlin.time.TimeSource
 
 private const val HERO_BACKGROUND_PARALLAX = 0.055f
-private const val HERO_BACKGROUND_SCALE = 1.14f
 private const val HERO_CONTENT_PARALLAX = 0.18f
-private const val HERO_SCROLL_PARALLAX = 0.3f
 private const val HERO_SWIPE_THRESHOLD_FRACTION = 0.16f
 private const val HERO_SWIPE_VELOCITY_THRESHOLD = 300f
 private const val HERO_AUTO_SCROLL_INTERVAL_MS = 8_000L
@@ -201,20 +193,13 @@ internal fun HomeHeroSection(
                 coroutineScope = coroutineScope,
                 animateSettle = allowMotion,
                 onDragActiveChange = { pagerDragActive = it },
-            )
-            .then(
-                if (isDesktop) {
-                    Modifier
-                } else {
-                    Modifier.clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-                },
             ),
     ) {
         val layout = homeHeroLayout(
             maxWidthDp = maxWidth.value,
             viewportHeightDp = viewportHeight?.value,
             mobileBelowSectionHeightHintDp = mobileBelowSectionHeightHint?.value,
-            preferDesktopLayout = isDesktop,
+            preferDesktopLayout = true,
         )
         val heroWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
         val heroHeightPx = with(LocalDensity.current) { layout.heroHeight.toPx() }
@@ -232,43 +217,26 @@ internal fun HomeHeroSection(
                 Box(modifier = Modifier.fillMaxSize())
             }
 
-            if (isDesktop) {
-                DesktopHomeHeroFrame(
-                    items = items,
-                    pagerState = pagerState,
-                    backdrop = backdrop,
-                    listState = listState,
-                    layout = if (allowMotion) layout else layout.copy(backgroundMotionStrength = 0f),
-                    heroWidthPx = if (allowMotion) heroWidthPx else 0f,
-                    heroHeightPx = heroHeightPx,
-                    stretchPx = stretchPx,
-                    includePagerNeighbors = pagerDragActive,
-                    contentHorizontalPadding = maxOf(
-                        sectionPadding ?: layout.contentHorizontalPadding,
-                        layout.contentHorizontalPadding,
-                    ),
-                    coroutineScope = coroutineScope,
-                    showImdbRating = showImdbRating,
-                    showMdbListRatings = showMdbListRatings,
-                    onItemClick = onItemClick,
-                    onTrailerActiveChange = { heroTrailerActive = it },
-                )
-            } else {
-                DefaultHomeHeroFrame(
-                    items = items,
-                    pagerState = pagerState,
-                    listState = listState,
-                    layout = layout,
-                    heroWidthPx = heroWidthPx,
-                    heroHeightPx = heroHeightPx,
-                    stretchPx = stretchPx,
-                    includePagerNeighbors = pagerDragActive,
-                    coroutineScope = coroutineScope,
-                    showImdbRating = showImdbRating,
-                    showMdbListRatings = showMdbListRatings,
-                    onItemClick = onItemClick,
-                )
-            }
+            DesktopHomeHeroFrame(
+                items = items,
+                pagerState = pagerState,
+                backdrop = backdrop,
+                listState = listState,
+                layout = if (allowMotion) layout else layout.copy(backgroundMotionStrength = 0f),
+                heroWidthPx = if (allowMotion) heroWidthPx else 0f,
+                heroHeightPx = heroHeightPx,
+                stretchPx = stretchPx,
+                includePagerNeighbors = pagerDragActive,
+                contentHorizontalPadding = maxOf(
+                    sectionPadding ?: layout.contentHorizontalPadding,
+                    layout.contentHorizontalPadding,
+                ),
+                coroutineScope = coroutineScope,
+                showImdbRating = showImdbRating,
+                showMdbListRatings = showMdbListRatings,
+                onItemClick = onItemClick,
+                onTrailerActiveChange = { heroTrailerActive = it },
+            )
         }
     }
 }
@@ -283,7 +251,6 @@ private fun HeroBackgroundLayers(
     heroHeightPx: Float,
     stretchPx: () -> Float,
     includePagerNeighbors: Boolean,
-    desktopFrame: Boolean = false,
     backdrop: HomeBackdropState? = null,
 ) {
     val layerPages = rememberHeroLayerPages(
@@ -292,7 +259,7 @@ private fun HeroBackgroundLayers(
         includePagerNeighbors = includePagerNeighbors,
     )
 
-    val backgroundMotionStrength = if (desktopFrame) layout.backgroundMotionStrength else 1f
+    val backgroundMotionStrength = layout.backgroundMotionStrength
     layerPages.forEach { page ->
         key(page) {
             val item = items[page % items.size]
@@ -308,21 +275,14 @@ private fun HeroBackgroundLayers(
                     }
                 }
             }
-            val backgroundModifier = if (desktopFrame) {
-                Modifier
-                    .fillMaxSize()
-                    .heroStretchZoom { stretchPx() * backgroundMotionStrength }
-            } else {
-                Modifier
-                    .fillMaxWidth()
-                    .height(layout.heroHeight)
-                    .heroStretchZoom(stretchPx)
-            }
+            val backgroundModifier = Modifier
+                .fillMaxSize()
+                .heroStretchZoom { stretchPx() * backgroundMotionStrength }
             AsyncImage(
-                model = if (desktopFrame) originalTmdbImageUrl(imageUrl) else imageUrl,
+                model = originalTmdbImageUrl(imageUrl),
                 contentDescription = item.name,
                 desktopAnimation = NuvioDesktopAnimation.Always,
-                onSuccess = if (desktopFrame) { state -> image = state.result.image } else null,
+                onSuccess = { state -> image = state.result.image },
                 onError = if (backdrop?.enabled == true && !imageUrl.isNullOrBlank()) {
                     { backdrop.failed(imageUrl) }
                 } else null,
@@ -330,31 +290,18 @@ private fun HeroBackgroundLayers(
                     .graphicsLayer {
                         val pageOffset = heroPageOffset(pagerState, page)
                         val scrollOffsetPx = heroScrollOffsetPx(listState, heroHeightPx)
-                        val scrollScale = if (desktopFrame) {
-                            1f + (heroBackgroundScrollScale(scrollOffsetPx) - 1f) * backgroundMotionStrength
-                        } else {
-                            heroBackgroundScrollScale(scrollOffsetPx)
-                        }
+                        val scrollScale = 1f + (heroBackgroundScrollScale(scrollOffsetPx) - 1f) * backgroundMotionStrength
 
                         alpha = heroPageVisibility(pageOffset)
                         translationX = -pageOffset * heroWidthPx * HERO_BACKGROUND_PARALLAX
-                        translationY = if (desktopFrame) {
-                            heroDesktopBackgroundScrollTranslationY(scrollOffsetPx) * backgroundMotionStrength
-                        } else {
-                            heroBackgroundScrollTranslationY(scrollOffsetPx)
-                        }
-                        val baseScale = if (desktopFrame) 1f else HERO_BACKGROUND_SCALE
-                        scaleX = baseScale * scrollScale
-                        scaleY = baseScale * scrollScale
+                        translationY = heroDesktopBackgroundScrollTranslationY(scrollOffsetPx) * backgroundMotionStrength
+                        scaleX = scrollScale
+                        scaleY = scrollScale
                     },
-                alignment = when {
-                    desktopFrame -> BiasAlignment(
-                        horizontalBias = 0f,
-                        verticalBias = DesktopBackdropVerticalBias,
-                    )
-                    layout.isTablet -> Alignment.TopCenter
-                    else -> Alignment.Center
-                },
+                alignment = BiasAlignment(
+                    horizontalBias = 0f,
+                    verticalBias = DesktopBackdropVerticalBias,
+                ),
                 contentScale = ContentScale.Crop,
                 desktopImageScaling = NuvioDesktopImageScaling.Disabled,
             )
@@ -498,46 +445,6 @@ private fun HomeHeroTrailerMuteButton(
 }
 
 @Composable
-private fun HeroContentLayers(
-    items: List<MetaPreview>,
-    pagerState: PagerState,
-    layout: HomeHeroLayout,
-    heroWidthPx: Float,
-    showImdbRating: Boolean,
-    showMdbListRatings: Boolean,
-    onItemClick: ((MetaPreview) -> Unit)?,
-    includePagerNeighbors: Boolean,
-) {
-    val layerPages = rememberHeroLayerPages(
-        pagerState = pagerState,
-        itemCount = items.size,
-        includePagerNeighbors = includePagerNeighbors,
-    )
-
-    layerPages.forEach { page ->
-        val item = items[page % items.size]
-        key(item.stableKey()) {
-            Box(
-                modifier = Modifier.graphicsLayer {
-                    val pageOffset = heroPageOffset(pagerState, page)
-
-                    alpha = heroPageVisibility(pageOffset)
-                    translationX = -pageOffset * heroWidthPx * HERO_CONTENT_PARALLAX
-                },
-            ) {
-                HeroContentBlock(
-                    item = item,
-                    layout = layout,
-                    showImdbRating = showImdbRating,
-                    showMdbListRatings = showMdbListRatings,
-                    onItemClick = onItemClick,
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun rememberHeroLayerPages(
     pagerState: PagerState,
     itemCount: Int,
@@ -612,137 +519,6 @@ private fun HeroDesktopContentLayers(
 }
 
 @Composable
-private fun DefaultHomeHeroFrame(
-    items: List<MetaPreview>,
-    pagerState: PagerState,
-    listState: LazyListState?,
-    layout: HomeHeroLayout,
-    heroWidthPx: Float,
-    heroHeightPx: Float,
-    stretchPx: () -> Float,
-    includePagerNeighbors: Boolean,
-    coroutineScope: CoroutineScope,
-    showImdbRating: Boolean,
-    showMdbListRatings: Boolean,
-    onItemClick: ((MetaPreview) -> Unit)?,
-) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        HeroBackgroundLayers(
-            items = items,
-            pagerState = pagerState,
-            listState = listState,
-            layout = layout,
-            heroWidthPx = heroWidthPx,
-            heroHeightPx = heroHeightPx,
-            stretchPx = stretchPx,
-            includePagerNeighbors = includePagerNeighbors,
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.background.copy(alpha = 0.02f),
-                            MaterialTheme.colorScheme.background.copy(alpha = 0.12f),
-                            MaterialTheme.colorScheme.background.copy(alpha = 0.34f),
-                            MaterialTheme.colorScheme.background.copy(alpha = 0.78f),
-                        ),
-                    ),
-                ),
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(layout.bottomFadeHeight)
-                .align(Alignment.BottomCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.background.copy(alpha = 0f),
-                            MaterialTheme.colorScheme.background,
-                        ),
-                    ),
-                ),
-        )
-
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(
-                    if (layout.isTablet) {
-                        PaddingValues(horizontal = layout.contentHorizontalPadding).withVerticalBar()
-                    } else {
-                        centeredVerticalBarPadding(layout.contentHorizontalPadding)
-                    },
-                )
-                .padding(vertical = layout.contentVerticalPadding),
-            horizontalAlignment = if (layout.isTablet) Alignment.Start else Alignment.CenterHorizontally,
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(layout.contentWidthFraction)
-                    .widthIn(max = layout.contentMaxWidth),
-                contentAlignment = Alignment.BottomStart,
-            ) {
-                HeroContentLayers(
-                    items = items,
-                    pagerState = pagerState,
-                    layout = layout,
-                    heroWidthPx = heroWidthPx,
-                    showImdbRating = showImdbRating,
-                    showMdbListRatings = showMdbListRatings,
-                    onItemClick = onItemClick,
-                    includePagerNeighbors = includePagerNeighbors,
-                )
-            }
-
-            if (!layout.isTablet) {
-                Spacer(modifier = Modifier.height(14.dp))
-                Surface(
-                    modifier = Modifier
-                        .nuvioFocusBorder(RoundedCornerShape(40.dp))
-                        .controllerFocusable(
-                            id = "home_hero_view_details",
-                            zone = ControllerFocusZone.Content,
-                            groupKey = "home_hero",
-                            shape = RoundedCornerShape(40.dp),
-                            cornerRadius = 40.dp,
-                            selectLabel = stringResource(Res.string.home_view_details),
-                            onSelect = { onItemClick?.invoke(currentHeroItem(items, pagerState)) },
-                        )
-                        .clickable(enabled = onItemClick != null) {
-                            onItemClick?.invoke(currentHeroItem(items, pagerState))
-                        },
-                    color = MaterialTheme.colorScheme.onBackground,
-                    contentColor = MaterialTheme.colorScheme.background,
-                    shape = RoundedCornerShape(40.dp),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.home_view_details),
-                        modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-
-            HeroPageIndicatorRow(
-                itemCount = items.size,
-                pagerState = pagerState,
-                coroutineScope = coroutineScope,
-                modifier = Modifier.padding(top = if (layout.isTablet) 14.dp else 12.dp),
-            )
-        }
-    }
-}
-
-@Composable
 private fun DesktopHomeHeroFrame(
     items: List<MetaPreview>,
     pagerState: PagerState,
@@ -809,7 +585,6 @@ private fun DesktopHomeHeroFrame(
                 heroHeightPx = heroHeightPx,
                 stretchPx = stretchPx,
                 includePagerNeighbors = includePagerNeighbors,
-                desktopFrame = true,
                 backdrop = backdrop,
             )
 
@@ -1015,79 +790,13 @@ fun HomeHeroReservedSpace(
             maxWidthDp = maxWidth.value,
             viewportHeightDp = viewportHeight?.value,
             mobileBelowSectionHeightHintDp = mobileBelowSectionHeightHint?.value,
-            preferDesktopLayout = isDesktop,
+            preferDesktopLayout = true,
         )
 
         Spacer(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(layout.heroHeight),
-        )
-    }
-}
-
-@Composable
-private fun HeroContentBlock(
-    item: MetaPreview,
-    layout: HomeHeroLayout,
-    showImdbRating: Boolean,
-    showMdbListRatings: Boolean,
-    onItemClick: ((MetaPreview) -> Unit)?,
-) {
-    var logoLoadError by remember(item.type, item.id, item.logo) {
-        mutableStateOf(false)
-    }
-    val logoUrl = item.logo?.takeIf { it.isNotBlank() }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .animateContentSize(),
-        horizontalAlignment = if (layout.isTablet) Alignment.Start else Alignment.CenterHorizontally,
-    ) {
-        if (logoUrl != null && !logoLoadError) {
-            AsyncImage(
-                model = logoUrl,
-                contentDescription = item.name,
-                modifier = Modifier
-                    .fillMaxWidth(layout.logoWidthFraction)
-                    .aspectRatio(2.6f)
-                    .nuvioFocusBorder(RoundedCornerShape(NuvioTokens.Radius.md))
-                    .clickable(enabled = onItemClick != null) {
-                        onItemClick?.invoke(item)
-                    },
-                alignment = if (layout.isTablet) Alignment.CenterStart else Alignment.Center,
-                contentScale = ContentScale.Fit,
-                onError = { logoLoadError = true },
-            )
-        } else {
-            Text(
-                text = item.name,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .nuvioFocusBorder(RoundedCornerShape(NuvioTokens.Radius.md))
-                    .clickable(enabled = onItemClick != null) {
-                        onItemClick?.invoke(item)
-                    },
-                style = if (layout.isTablet) {
-                    MaterialTheme.typography.displaySmall
-                } else {
-                    MaterialTheme.typography.displaySmall
-                },
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.Black,
-                textAlign = if (layout.isTablet) TextAlign.Start else TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        HomeHeroMetaRows(
-            item = item,
-            isTablet = layout.isTablet,
-            showImdbRating = showImdbRating,
-            showMdbListRatings = showMdbListRatings,
         )
     }
 }
@@ -1383,10 +1092,6 @@ private fun mobileHeroHeight(
     } else {
         cappedHeight.coerceIn(MOBILE_HERO_MIN_HEIGHT_DP.dp, MOBILE_HERO_MAX_HEIGHT_DP.dp)
     }
-}
-
-private fun heroBackgroundScrollTranslationY(scrollOffsetPx: Float): Float {
-    return scrollOffsetPx * HERO_SCROLL_PARALLAX
 }
 
 private fun Modifier.homeHeroPagerGesture(

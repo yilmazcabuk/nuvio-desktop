@@ -4,6 +4,5 @@ import com.nuvio.app.core.storage.ProfilePayloadStorage
 
 internal object ContinueWatchingPreferencesStorage : ProfilePayloadStorage(
     name = "nuvio_continue_watching_preferences",
-    mobileKey = "continue_watching_preferences_payload",
-    desktopKey = "continue_watching_preferences",
+    payloadKey = "continue_watching_preferences",
 )

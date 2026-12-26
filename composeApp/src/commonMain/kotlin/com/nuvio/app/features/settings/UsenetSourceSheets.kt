@@ -224,7 +224,6 @@ internal fun UsenetProviderSheet(
             UsenetPriorityChips(priority, stringResource(Res.string.usenet_provider_priority_hint)) { priority = it }
             UsenetSwitchLine(stringResource(Res.string.usenet_source_enabled), enabled) { enabled = it }
 
-            // Testing needs raw NNTP sockets, which iOS builds do not have yet.
             if (UsenetPlatform.providerToolsSupported) OutlinedButton(
                 onClick = {
                     val provider = entered()
@@ -489,9 +488,7 @@ private fun DeleteQuestionInView(confirmingDelete: Boolean, scroll: ScrollState)
 }
 
 /**
- * Save, then reordering and deleting for an existing source. Deleting is confirmed here, in place of
- * these actions, rather than in a dialog: on iOS a sheet is its own presented screen, and a dialog
- * opened from it can end up behind it.
+ * Confirm deletion inline when editing an existing source.
  */
 @Composable
 private fun SheetActions(

@@ -26,8 +26,6 @@ import com.nuvio.app.core.ui.LocalVerticalBarWidth
 import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.WindowsMotionSettings
 import com.nuvio.app.features.home.components.HomeHeroSection
-import com.nuvio.app.isWindows
-import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -101,7 +99,6 @@ class HomeHeroPagerTest {
 
     @Test
     fun reducedMotionKeepsTheCurrentTitleUntilTheViewerChangesIt() {
-        assumeTrue(isWindows)
         showHero(reduced = true)
         compose.mainClock.advanceTimeBy(9_000L)
         assertSettledHero(expectedIndex = 0)

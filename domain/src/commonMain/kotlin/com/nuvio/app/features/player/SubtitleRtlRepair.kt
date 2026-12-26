@@ -1263,7 +1263,7 @@ abstract class SubtitleRtlRepair {
         return strongRtlDirection(cp) ?: isKnownRtlScriptBlock(cp)
     }
 
-    // Fallback for newer RTL scripts undefined on older Android APIs; excludes U+FEFF (BOM).
+    // Fallback for unrecognized RTL scripts, excluding U+FEFF (BOM).
     private fun isKnownRtlScriptBlock(cp: Int): Boolean =
         cp in 0x0590..0x05FF || cp in 0x0600..0x06FF || cp in 0x0700..0x074F ||
             cp in 0x0750..0x077F || cp in 0x0780..0x07BF || cp in 0x07C0..0x07FF ||

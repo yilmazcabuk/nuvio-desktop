@@ -46,14 +46,6 @@ internal object NativePlayerBridge {
         )
     }
 
-    /**
-     * Linux only: initialize GTK before any AWT/Compose/Skia code runs, so GDK's
-     * types are registered once and canonically (prevents a GdkDisplayManager
-     * GType conflict with Skiko on some JDK builds). Must be the first thing
-     * main() calls. Approach from skoruppa's linux-webkitgtk branch.
-     */
-    external fun initGtkEarly(): Boolean
-
     external fun create(
         hostViewPtr: Long,
         sourceUrl: String,
@@ -72,8 +64,6 @@ internal object NativePlayerBridge {
     external fun dispose(handle: Long)
     external fun updateControls(handle: Long, controlsJson: String)
 
-    /** macOS only: title, episode line, and poster for the system now-playing widget (Control Center). */
-    external fun setNowPlayingMetadata(handle: Long, title: String, subtitle: String, artworkUrl: String)
     external fun requestFocus(handle: Long)
     external fun beginWindowDrag(handle: Long)
     external fun setWindowResizable(windowHwnd: Long, enabled: Boolean)
@@ -124,9 +114,6 @@ internal object NativePlayerBridge {
         width: Int,
         height: Int,
     )
-    external fun macosVideoApplications(): Array<String>
-    external fun setMacosWindowFullscreen(windowViewPtr: Long, fullscreen: Boolean)
-
     external fun setSubtitleVisible(handle: Long, visible: Boolean)
     external fun setSubtitleDelayMs(handle: Long, delayMs: Int)
     external fun applySubtitleStyle(
@@ -162,54 +149,28 @@ internal object NativePlayerBridge {
             val controlsPage = runCatching { controlsPageAssets }
                 .getOrNull()
                 ?: return@Thread
-            // Linux warms the WebKitGTK engine through the same entry point
-            // (the bridge maps warmupWebView2 to a hidden WebKitGTK view).
-            if (DesktopHostOs.current == DesktopHostOs.WINDOWS ||
-                DesktopHostOs.current == DesktopHostOs.LINUX
-            ) {
-                runCatching { warmupWebView2(controlsPage.url) }
-            }
-            if (DesktopHostOs.current == DesktopHostOs.WINDOWS) {
-                // Release the temporary warmup WebView2 host right after initializing the runtime/cache.
-                runCatching { shutdownWebView2Warmup() }
-            }
+            runCatching { warmupWebView2(controlsPage.url) }
+            // Release the temporary WebView2 host after initializing the runtime and cache.
+            runCatching { shutdownWebView2Warmup() }
         }.apply {
             name = "nuvio-native-player-preload"
             isDaemon = true
             start()
         }
-        if (DesktopHostOs.current == DesktopHostOs.LINUX) {
-            Runtime.getRuntime().addShutdownHook(
-                Thread {
-                    runCatching { shutdownWebView2Warmup() }
-                }.apply {
-                    name = "nuvio-webview2-warmup-shutdown"
-                }
-            )
-        }
     }
 
     private fun loadNativeLibrary() {
-        val platform = DesktopHostOs.current
-        require(
-            platform == DesktopHostOs.MACOS ||
-                platform == DesktopHostOs.WINDOWS ||
-                platform == DesktopHostOs.LINUX
-        ) {
-            "Native desktop playback is not implemented for $platform yet."
-        }
-
-        val libraryName = nativeLibraryName(platform)
-        val platformDir = nativeDirectoryName(platform)
+        val libraryName = "player_bridge.dll"
+        val platformDir = "windows"
         findPackagedApplicationLibrary(platformDir, libraryName)?.let { packagedLibrary ->
-            loadNativeRuntimeDependencies(platform, packagedLibrary.parentFile)
+            loadNativeRuntimeDependencies(packagedLibrary.parentFile)
             System.load(packagedLibrary.absolutePath)
             nativeLibraryDirectory = packagedLibrary.parentFile
             return
         }
         findLocalBuildLibrary(platformDir, libraryName)?.let { localLibrary ->
             copyLocalRuntimeResources(platformDir, localLibrary.parentFile)
-            loadNativeRuntimeDependencies(platform, localLibrary.parentFile)
+            loadNativeRuntimeDependencies(localLibrary.parentFile)
             System.load(localLibrary.absolutePath)
             nativeLibraryDirectory = localLibrary.parentFile
             return
@@ -222,7 +183,7 @@ internal object NativePlayerBridge {
             .toMap()
         require(libraryName in resources) { "Missing native player resource: /native/$platformDir/$libraryName" }
         val directory = DesktopCache.installVersionedResources("native-player-bridge/$platformDir", resources).toFile()
-        loadNativeRuntimeDependencies(platform, directory)
+        loadNativeRuntimeDependencies(directory)
         System.load(directory.resolve(libraryName).absolutePath)
         nativeLibraryDirectory = directory
     }
@@ -235,9 +196,7 @@ internal object NativePlayerBridge {
         return resourcesDir.resolve("native/$platformDir/$libraryName").takeIf(File::isFile)
     }
 
-    private fun loadNativeRuntimeDependencies(platform: DesktopHostOs, directory: File) {
-        if (platform != DesktopHostOs.WINDOWS) return
-
+    private fun loadNativeRuntimeDependencies(directory: File) {
         windowsNativeRuntimeDependencyNames.forEach { name ->
             val dependency = directory.resolve(name)
             if (dependency.exists()) {
@@ -259,43 +218,23 @@ internal object NativePlayerBridge {
             .orEmpty()
         if (indexed.isNotEmpty()) return indexed
 
-        return when (platformDir) {
-            "windows" -> listOf("libmpv-2.dll")
-            else -> emptyList()
-        }
+        return listOf("libmpv-2.dll")
     }
 
     private fun findLocalBuildLibrary(platformDir: String, libraryName: String): File? {
-        val architectureDirectories = nativeArchitectureDirectoryNames(platformDir)
         val roots = listOf(
             File("composeApp/build/native/$platformDir"),
             File("build/native/$platformDir"),
         )
-        val candidates = roots.map { it.resolve(libraryName) } + roots.flatMap { root ->
-            architectureDirectories.map { architecture -> root.resolve(architecture).resolve(libraryName) }
-        }
-        return candidates.firstOrNull { it.exists() }
+        return roots.map { it.resolve(libraryName) }.firstOrNull(File::isFile)
     }
-
-    private fun nativeArchitectureDirectoryNames(platformDir: String): List<String> =
-        when (platformDir) {
-            "macos" -> when (System.getProperty("os.arch").lowercase()) {
-                "aarch64", "arm64" -> listOf("arm64", "aarch64")
-                "amd64", "x64", "x86_64" -> listOf("x86_64")
-                else -> emptyList()
-            }
-            else -> emptyList()
-        }
 
     private fun copyLocalRuntimeResources(platformDir: String, targetDir: File) {
         val runtimeRoots = listOf(
             File("composeApp/build/native/$platformDir-runtime"),
             File("build/native/$platformDir-runtime"),
         )
-        val runtimeDirs = runtimeRoots.flatMap { root ->
-            nativeArchitectureDirectoryNames(platformDir).map(root::resolve)
-        } + runtimeRoots
-        runtimeDirs.firstOrNull(File::isDirectory)
+        runtimeRoots.firstOrNull(File::isDirectory)
             ?.listFiles { file -> file.isFile }
             ?.forEach { runtimeFile ->
                 val target = targetDir.resolve(runtimeFile.name)
@@ -307,22 +246,6 @@ internal object NativePlayerBridge {
                 }
             }
     }
-
-    private fun nativeDirectoryName(platform: DesktopHostOs): String =
-        when (platform) {
-            DesktopHostOs.MACOS -> "macos"
-            DesktopHostOs.WINDOWS -> "windows"
-            DesktopHostOs.LINUX -> "linux"
-            DesktopHostOs.UNKNOWN -> "unknown"
-        }
-
-    private fun nativeLibraryName(platform: DesktopHostOs): String =
-        when (platform) {
-            DesktopHostOs.MACOS -> "libplayer_bridge.dylib"
-            DesktopHostOs.WINDOWS -> "player_bridge.dll"
-            DesktopHostOs.LINUX -> "libplayer_bridge.so"
-            DesktopHostOs.UNKNOWN -> "player_bridge"
-        }
 
     private fun exportControlsPageAssets(): ControlsPageAssets {
         val files = linkedMapOf(
@@ -390,12 +313,5 @@ internal object NativePlayerBridge {
 }
 
 internal fun preloadNativePlayerBridgeAsync() {
-    if (DesktopHostOs.current == DesktopHostOs.MACOS ||
-        DesktopHostOs.current == DesktopHostOs.WINDOWS ||
-        DesktopHostOs.current == DesktopHostOs.LINUX
-    ) {
-        runCatching {
-            NativePlayerBridge.preloadAsync()
-        }
-    }
+    runCatching { NativePlayerBridge.preloadAsync() }
 }

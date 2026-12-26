@@ -1,8 +1,7 @@
 package com.nuvio.app.features.streams
 
 /**
- * Compiles a badge filter's [pattern], or returns null when it isn't valid. iOS uses the system
- * regex engine, which matches a large badge pack many times faster than Kotlin/Native's [Regex].
+ * Compiles a badge filter's [pattern], or returns null when it isn't valid.
  */
 internal expect fun compileBadgeRegex(pattern: String): BadgeRegex?
 

@@ -2,19 +2,11 @@ package com.nuvio.app.features.player
 
 import com.sun.jna.Library
 import com.sun.jna.Native
-import com.sun.jna.Platform
 import com.sun.jna.Pointer
 import com.sun.jna.WString
 import java.io.File
 import java.io.IOException
-import java.net.StandardProtocolFamily
 import java.net.URI
-import java.net.UnixDomainSocketAddress
-import java.nio.ByteBuffer
-import java.nio.channels.SocketChannel
-import java.nio.file.Files
-import java.nio.file.Path
-import java.nio.file.attribute.PosixFilePermissions
 import java.util.UUID
 import kotlin.math.roundToLong
 import kotlinx.coroutines.currentCoroutineContext
@@ -27,46 +19,22 @@ import kotlinx.serialization.json.contentOrNull
 
 internal class MpvPlaybackMonitor(
     private val request: ExternalPlayerPlaybackRequest,
-    private val iina: Boolean,
 ) : PlaybackMonitor {
-    private var socket: Path? = null
     private lateinit var endpoint: String
     @Volatile
     private var closed = false
 
     override fun configure(builder: ProcessBuilder) {
-        endpoint = if (Platform.isWindows()) {
-            "\\\\.\\pipe\\mpv-${UUID.randomUUID()}"
-        } else {
-            val ownerOnly = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"))
-            Files.createTempDirectory(Path.of("/tmp"), "mpv-", ownerOnly).resolve("ipc").also { socket = it }.toString()
-        }
-        val prefix = if (iina) "--mpv-" else "--"
-        builder.command(builder.command().toMutableList().apply { add(1, "${prefix}input-ipc-server=$endpoint") })
+        endpoint = "\\\\.\\pipe\\mpv-${UUID.randomUUID()}"
+        builder.command(builder.command().toMutableList().apply { add(1, "--input-ipc-server=$endpoint") })
     }
 
     override suspend fun observe(process: Process, onSample: (ExternalPlaybackSample) -> Unit) {
         val events = MpvEvents(request, onSample)
         val deadline = System.nanoTime() + 15_000_000_000L
         try {
-            while (!closed && System.nanoTime() < deadline && (iina || process.isAlive)) {
-                if (socket == null) {
-                    if (observePipe(process, events)) return
-                } else if (Files.exists(socket)) {
-                    SocketChannel.open(StandardProtocolFamily.UNIX).use { channel ->
-                        channel.configureBlocking(false)
-                        val connected = try {
-                            channel.connect(UnixDomainSocketAddress.of(endpoint))
-                        } catch (_: IOException) {
-                            false
-                        }
-                        if (connected) {
-                            if (channel.write(ByteBuffer.wrap(observations)) != observations.size) return
-                            collect(process, events) { channel.read(ByteBuffer.wrap(it)) }
-                            return
-                        }
-                    }
-                }
+            while (!closed && System.nanoTime() < deadline && process.isAlive) {
+                if (observePipe(process, events)) return
                 delay(50)
             }
         } finally {
@@ -106,7 +74,7 @@ internal class MpvPlaybackMonitor(
             } catch (_: IOException) {
                 -1
             }
-            if (n < 0 || (n == 0 && !iina && !process.isAlive)) {
+            if (n < 0 || (n == 0 && !process.isAlive)) {
                 events.finish()
                 return
             }
@@ -127,10 +95,6 @@ internal class MpvPlaybackMonitor(
 
     override fun close() {
         closed = true
-        socket?.let {
-            it.toFile().delete()
-            it.parent.toFile().delete()
-        }
     }
 
     private companion object {

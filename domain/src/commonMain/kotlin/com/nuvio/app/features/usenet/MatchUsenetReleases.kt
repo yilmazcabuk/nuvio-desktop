@@ -546,8 +546,7 @@ open class MatchUsenetReleases(
     }
 
     /**
-     * Drops the combining marks that follow a Latin letter. Done without a regex: Android's
-     * regex engine does not support script names such as the IsLatin property.
+     * Drops combining marks following a Latin letter.
      */
     private fun withoutLatinMarks(decomposed: String): String = buildString {
         var afterLatin = false

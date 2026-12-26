@@ -2,12 +2,6 @@
 <resources>
     <string name="settings_licenses_attributions_introdb_title">IntroDB</string>
     <string name="settings_licenses_attributions_introdb_body">Skip கட்டுப்பாடுகளில் பயன்படுத்தப்படும் intro, recap, credits மற்றும் preview நேரக் குறியீடுகளுக்கு Nuvio சமூகத்தினர் வழங்கும் IntroDB API-ஐப் பயன்படுத்துகிறது. Nuvio, IntroDB உடன் இணைக்கப்பட்டதோ அதன் ஆதரவைப் பெற்றதோ அல்ல.</string>
-    <string name="settings_licenses_attributions_mpvkit_title">MPVKit</string>
-    <string name="settings_licenses_attributions_mpvkit_body">iOS பதிப்புகளில் பிளேபேக்கிற்குப் பயன்படுத்தப்படுகிறது.</string>
-    <string name="settings_licenses_attributions_mpvkit_license">MPVKit மூலக் குறியீடு மட்டும் LGPL v3.0 உரிமத்தின் கீழ் உள்ளது. libmpv மற்றும் FFmpeg நூலகங்கள் உட்பட MPVKit தொகுப்புகளும் LGPL v3.0 உரிமத்தின் கீழ் உள்ளன.</string>
-    <string name="settings_licenses_attributions_exoplayer_title">AndroidX Media3 ExoPlayer 1.8.0</string>
-    <string name="settings_licenses_attributions_exoplayer_body">Android பதிப்புகளில் பிளேபேக்கிற்குப் பயன்படுத்தப்படுகிறது.</string>
-    <string name="settings_licenses_attributions_exoplayer_license">Apache License, Version 2.0-இன் கீழ் உரிமம் பெற்றது.</string>
     <string name="compose_trakt_list_picker_loading">உங்கள் Trakt பட்டியல்களை ஏற்றுகிறது…</string>
     <string name="compose_trakt_list_picker_subtitle">இந்தத் தலைப்பை Trakt-இல் எங்கு சேமிக்க வேண்டும் என்பதைத் தேர்ந்தெடுக்கவும்</string>
     <string name="compose_tracking_list_picker_loading">பட்டியல்களை ஏற்றுகிறது…</string>
@@ -71,8 +65,8 @@
     <string name="settings_appearance_amoled_description">OLED திரைகளுக்கு முழுக் கருப்புப் பின்னணியைப் பயன்படுத்தவும்.</string>
     <string name="settings_appearance_app_icon">பயன்பாட்டு ஐகான்</string>
     <string name="settings_appearance_app_icon_arctic_blue">ஆர்க்டிக் நீலம்</string>
-    <string name="settings_appearance_app_icon_android_confirmation_message">%1$s-க்கு மாற்றினால் Nuvio மூடப்படும். தொடர சரி என்பதைத் தட்டவும்.</string>
-    <string name="settings_appearance_app_icon_android_confirmation_title">பயன்பாட்டு ஐகானை மாற்றவா?</string>
+    <string name="settings_appearance_app_icon_confirmation_message">%1$s-க்கு மாற்றினால் Nuvio மூடப்படும். தொடர சரி என்பதைத் தட்டவும்.</string>
+    <string name="settings_appearance_app_icon_confirmation_title">பயன்பாட்டு ஐகானை மாற்றவா?</string>
     <string name="settings_appearance_app_icon_change_failed">ஐகானை மாற்ற முடியவில்லை. மீண்டும் முயற்சிக்கவும்.</string>
     <string name="settings_appearance_app_icon_copper">செம்பு</string>
     <string name="settings_appearance_app_icon_emerald">மரகதம்</string>
@@ -99,5 +93,4 @@
     <string name="settings_nav_bar_style_compact">எப்போதும் சுருக்கமாக</string>
     <string name="settings_nav_bar_style_classic">பாரம்பரியம்</string>
     <string name="settings_appearance_continue_watching_description">தொடர்ந்து பார்ப்பது பகுதியின் அமைப்புகள்.</string>
-    <string name="settings_appearance_liquid_glass">திரவக் கண்ணாடி</string>
 </resources>

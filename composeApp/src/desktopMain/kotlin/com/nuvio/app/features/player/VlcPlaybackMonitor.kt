@@ -1,6 +1,5 @@
 package com.nuvio.app.features.player
 
-import com.nuvio.app.features.player.desktop.DesktopHostOs
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -16,24 +15,19 @@ import java.util.UUID
 import kotlinx.coroutines.delay
 
 internal class VlcPlaybackMonitor(private val request: ExternalPlayerPlaybackRequest) : PlaybackMonitor {
-    private var endpoint: InetSocketAddress? = null
+    private lateinit var endpoint: InetSocketAddress
     private val password = UUID.randomUUID().toString()
     @Volatile
     private var closed = false
 
     override fun configure(builder: ProcessBuilder) {
-        val config = if (DesktopHostOs.current == DesktopHostOs.WINDOWS) {
-            val host = InetAddress.getByName("127.0.0.1")
-            val port = ServerSocket(0, 1, host).use { it.localPort }
-            endpoint = InetSocketAddress(host, port)
-            "cli={host='telnet://127.0.0.1:$port',password='$password'}"
-        } else {
-            "cli={host='*console'}"
-        }
+        val host = InetAddress.getByName("127.0.0.1")
+        val port = ServerSocket(0, 1, host).use { it.localPort }
+        endpoint = InetSocketAddress(host, port)
+        val config = "cli={host='telnet://127.0.0.1:$port',password='$password'}"
         builder.command(builder.command().toMutableList().apply {
             addAll(1, listOf("--extraintf=luacli", "--lua-config=$config"))
         })
-        if (endpoint == null) builder.redirectOutput(ProcessBuilder.Redirect.PIPE)
         builder.redirectError(ProcessBuilder.Redirect.PIPE)
     }
 
@@ -53,10 +47,10 @@ internal class VlcPlaybackMonitor(private val request: ExternalPlayerPlaybackReq
 
     private suspend fun collect(process: Process, events: VlcEvents) {
         val log = VlcLines(process.errorStream)
-        val socket = endpoint?.let { connect(it, process, log, events) ?: return }
+        val socket = connect(endpoint, process, log, events) ?: return
         socket.use {
-            val replies = VlcLines(socket?.getInputStream() ?: process.inputStream)
-            val output = socket?.getOutputStream() ?: process.outputStream
+            val replies = VlcLines(socket.getInputStream())
+            val output = socket.getOutputStream()
             val query = "status\nget_time\nget_length\n".encodeToByteArray()
             var pending = false
             while (!closed) {

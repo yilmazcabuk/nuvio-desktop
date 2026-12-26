@@ -4,7 +4,6 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import com.nuvio.app.features.addons.httpPostJsonWithHeaders
 import com.nuvio.app.features.addons.httpRequestRaw
-import com.nuvio.app.isDesktop
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.tracking.TrackingAuthProvider
 import com.nuvio.app.features.tracking.TrackingCapability
@@ -172,7 +171,7 @@ object TraktAuthRepository : TrackingAuthProvider {
         store = store,
         activeProfile = { ProfileRepository.activeProfileId },
         nowMillis = TraktPlatformClock::nowEpochMs,
-        useDeviceFlow = isDesktop,
+        useDeviceFlow = true,
         activationUrl = DEVICE_ACTIVATE_URL,
         text = { message ->
             localizedString(when (message) {
@@ -239,22 +238,9 @@ object TraktAuthRepository : TrackingAuthProvider {
     fun onCancelDeviceFlow(profileId: Int = ProfileRepository.activeProfileId) = onCancelAuthorization(profileId)
     fun onAuthLaunchFailed(reason: String) = session.onAuthLaunchFailed(reason)
 
-    fun onAuthCallbackReceived(callbackUrl: String) {
-        val profileId = ProfileRepository.activeProfileId
-        ensureLoaded(profileId)
-        if (isDesktop) return
-        if (!callbackUrl.startsWith("${TraktConfig.REDIRECT_URI}?", ignoreCase = true) &&
-            !callbackUrl.equals(TraktConfig.REDIRECT_URI, ignoreCase = true)
-        ) {
-            return
-        }
-
-        session.onAuthCallbackReceived(callbackUrl)
-    }
-
     override fun handleAuthCallback(url: String): Boolean {
         if (!isTraktAuthCallback(url)) return false
-        onAuthCallbackReceived(url)
+        ensureLoaded(ProfileRepository.activeProfileId)
         return true
     }
 
@@ -289,7 +275,7 @@ object TraktAuthRepository : TrackingAuthProvider {
             username = authState.username,
             tokenExpiresAtMillis = authState.tokenExpiresAtMillis,
             pendingAuthorizationStartedAtMillis = authState.pendingAuthorizationStartedAtMillis,
-            usesDeviceCodeFlow = isDesktop,
+            usesDeviceCodeFlow = true,
             pendingDeviceUserCode = authState.pendingDeviceUserCode,
             pendingDeviceVerificationUrl = authState.pendingDeviceVerificationUrl,
             pendingDeviceExpiresAtMillis = authState.pendingDeviceExpiresAtMillis,

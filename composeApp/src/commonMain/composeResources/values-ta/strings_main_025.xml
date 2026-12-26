@@ -67,10 +67,6 @@
     <string name="movie_status_post_production">தயாரிப்புக்குப் பிந்தைய நிலை</string>
     <string name="cd_switch_player_engine">பிளேயர் இயந்திரத்தை மாற்று</string>
     <string name="cd_stream_info">ஸ்ட்ரீம் தகவல்</string>
-    <string name="player_engine_switching_manual_message">%1$s-க்கு மாறுகிறது...</string>
-    <string name="player_engine_switching_automatic_message">பிளேபேக் தோல்வியடைந்தது – %1$s-க்கு மாறுகிறது...</string>
-    <string name="player_engine_switch_title">%1$s-க்கு மாறவா?</string>
-    <string name="player_engine_switch_message">வீடியோ தற்போதைய இடத்திலிருந்து மீண்டும் ஏற்றப்படும்.</string>
     <string name="stream_info_section_source">ஆதாரம்</string>
     <string name="stream_info_section_video">வீடியோ</string>
     <string name="stream_info_section_audio">ஒலி</string>

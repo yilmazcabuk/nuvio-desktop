@@ -39,7 +39,6 @@ class PlayerScreenRuntimeStateTest {
         playerSettingsUiState = playerSettingsUiState.copy(
             streamAutoPlayMode = StreamAutoPlayMode.FIRST_STREAM,
             streamAutoPlayFallbackOnFailure = true,
-            autoSwitchPlaybackEngineOnError = false,
         )
     }
 

@@ -1,7 +1,6 @@
 package com.nuvio.app.features.home.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -27,7 +26,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.isDesktop
 import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.SkeletonBlock
 import com.nuvio.app.core.ui.SkeletonPosterRow
@@ -43,16 +41,12 @@ internal fun HomeHeroTransition(
     modifier: Modifier = Modifier,
     content: @Composable (Boolean) -> Unit,
 ) {
-    if (isDesktop) {
-        val duration = if (LocalWindowsMotion.current.enabled) 320 else 0
-        Box(modifier) {
-            if (!loading) content(false)
-            AnimatedVisibility(visible = loading, enter = fadeIn(tween(duration)), exit = fadeOut(tween(duration))) {
-                content(true)
-            }
+    val duration = if (LocalWindowsMotion.current.enabled) 320 else 0
+    Box(modifier) {
+        if (!loading) content(false)
+        AnimatedVisibility(visible = loading, enter = fadeIn(tween(duration)), exit = fadeOut(tween(duration))) {
+            content(true)
         }
-    } else {
-        Crossfade(loading, modifier, animationSpec = tween(320), label = "HomeHeroLoading", content = content)
     }
 }
 
@@ -72,7 +66,7 @@ fun HomeSkeletonHero(
             maxWidthDp = maxWidth.value,
             viewportHeightDp = viewportHeight?.value,
             mobileBelowSectionHeightHintDp = mobileBelowSectionHeightHint?.value,
-            preferDesktopLayout = isDesktop,
+            preferDesktopLayout = true,
         )
         val containerWidth = maxWidth
         val contentHorizontalPadding = sectionPadding ?: layout.contentHorizontalPadding
@@ -116,15 +110,8 @@ fun HomeSkeletonHero(
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .then(
-                        if (isDesktop) {
-                            Modifier
-                                .widthIn(max = layout.contentContainerMaxWidth)
-                                .fillMaxWidth()
-                        } else {
-                            Modifier.fillMaxWidth()
-                        },
-                    )
+                    .widthIn(max = layout.contentContainerMaxWidth)
+                    .fillMaxWidth()
                     .padding(
                         horizontal = contentHorizontalPadding,
                         vertical = layout.contentVerticalPadding,
@@ -173,11 +160,7 @@ fun HomeSkeletonRow(
     horizontalPadding: Dp? = null,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
-    val basePosterWidthDp = if (isDesktop) {
-        desktopCatalogShelfPosterBaseWidthDp(posterCardStyle.widthDp)
-    } else {
-        posterCardStyle.widthDp
-    }
+    val basePosterWidthDp = desktopCatalogShelfPosterBaseWidthDp(posterCardStyle.widthDp)
     val skeletonWidth = if (posterCardStyle.catalogLandscapeModeEnabled) {
         landscapePosterWidth(basePosterWidthDp)
     } else {
@@ -186,11 +169,7 @@ fun HomeSkeletonRow(
     val skeletonHeight = if (posterCardStyle.catalogLandscapeModeEnabled) {
         landscapePosterHeightForWidth(skeletonWidth)
     } else {
-        if (isDesktop) {
-            ((posterCardStyle.heightDp * basePosterWidthDp.toFloat()) / posterCardStyle.widthDp).toInt().dp
-        } else {
-            posterCardStyle.heightDp.dp
-        }
+        ((posterCardStyle.heightDp * basePosterWidthDp.toFloat()) / posterCardStyle.widthDp).toInt().dp
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {

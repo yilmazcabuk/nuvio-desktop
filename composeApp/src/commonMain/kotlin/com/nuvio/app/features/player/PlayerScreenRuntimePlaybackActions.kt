@@ -19,9 +19,6 @@ import com.nuvio.app.features.watching.domain.isShortPlaceholderDuration
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.player_engine_switching_automatic_message
-import nuvio.composeapp.generated.resources.player_engine_switching_manual_message
 import kotlin.math.abs
 import kotlin.time.TimeSource
 
@@ -61,15 +58,6 @@ internal val PlayerScreenRuntime.activePlaybackIdentity: String
         ?: activeSourceUrl
 
 internal val PlayerScreenRuntime.activePlaybackKey: PlaybackKey
-    get() = PlaybackKey(
-        sourceIdentity = activePlaybackIdentity,
-        videoId = activeVideoId,
-        seasonNumber = activeSeasonNumber,
-        episodeNumber = activeEpisodeNumber,
-        playbackEngine = playbackEngineOverride,
-    )
-
-internal val PlayerScreenRuntime.sourcePlaybackKey: PlaybackKey
     get() = PlaybackKey(
         sourceIdentity = activePlaybackIdentity,
         videoId = activeVideoId,
@@ -138,24 +126,13 @@ internal fun PlayerScreenRuntime.currentLaunch(launch: PlayerLaunch): PlayerLaun
 }
 
 internal fun PlayerScreenRuntime.resetIdentityStateIfNeeded() {
-    val sourceIdentity = sourcePlaybackKey
-    if (lastResetSourcePlaybackIdentity != sourceIdentity) {
-        lastResetSourcePlaybackIdentity = sourceIdentity
-        engineFailoverTriggered = false
-        engineFailoverDisarmed = false
-        engineFailoverSourceIdentity = null
-        playbackEngineOverride = null
-        resetAddonSubtitlesIfSourceChanged()
-        autoFetchedAddonSubtitlesForKey = null
-    }
-
     val identity = activePlaybackKey
     if (lastResetPlaybackIdentity != identity) {
         lastResetPlaybackIdentity = identity
+        resetAddonSubtitlesIfSourceChanged()
+        autoFetchedAddonSubtitlesForKey = null
         shouldPlay = true
         initialLoadCompleted = false
-        speedBoostRestoreSpeed = null
-        isHoldToSpeedGestureActive = false
         initialSeekApplied = activeInitialPositionMs <= 0L &&
             (activeInitialProgressFraction == null || activeInitialProgressFraction!! <= 0f)
         lastProgressPersistEpochMs = 0L
@@ -196,7 +173,7 @@ private fun PlayerScreenRuntime.resetTrackSelectionState() {
 }
 
 internal fun PlayerScreenRuntime.resetAddonSubtitlesIfSourceChanged() {
-    val sourceIdentity = sourcePlaybackKey
+    val sourceIdentity = activePlaybackKey
     if (lastAddonSubtitleSourceIdentity == sourceIdentity) return
     lastAddonSubtitleSourceIdentity = sourceIdentity
     SubtitleRepository.clear()
@@ -497,86 +474,10 @@ internal fun PlayerScreenRuntime.persistPlaybackProgressTick() {
     )
 }
 
-internal val AndroidPlaybackEngine.switchTarget: AndroidPlaybackEngine
-    get() = if (this == AndroidPlaybackEngine.Libmpv) AndroidPlaybackEngine.ExoPlayer else AndroidPlaybackEngine.Libmpv
-
-// Encrypted HLS stays on ExoPlayer (libmpv's FFmpeg cannot decrypt it), so a switch to libmpv would do nothing.
-private val PlayerScreenRuntime.clearKeyHlsNeedsExoPlayer: Boolean
-    get() = activeStream?.behaviorHints?.clearKeys != null &&
-        (activeStreamType == "hls" || activeSourceUrl.substringBefore('?').endsWith(".m3u8", ignoreCase = true))
-
-internal fun PlayerScreenRuntime.switchPlaybackEngine() {
-    val target = playerController?.playbackEngine?.switchTarget ?: return
-    if (target == AndroidPlaybackEngine.Libmpv && clearKeyHlsNeedsExoPlayer) return
-    flushWatchProgress()
-    if (initialSeekApplied) {
-        activeInitialPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
-        activeInitialProgressFraction = null
-    }
-    // Capture the current track selection so it can be restored on the new engine.
-    rememberCurrentTrackPreferenceForEngineSwitch(target)
-    playbackEngineOverride = target
-    // A manual switch is an explicit user decision: never let the automatic engine
-    // failover drag the user back to the engine they just switched away from.
-    engineFailoverDisarmed = true
-    showGestureFeedback(
-        GestureFeedbackState(
-            messageRes = Res.string.player_engine_switching_manual_message,
-            messageArgs = listOf(target.label),
-        ),
-    )
-}
-
 internal fun PlayerScreenRuntime.refreshStreamInfo() {
     refreshTracks()
     val controller = playerController ?: return
     scope.launch { streamMediaInfo = controller.getMediaInfo() }
-}
-
-/**
- * Switches to the opposite playback engine after a playback error, when the
- * "auto-switch engine on playback error" setting is enabled. Applies whichever engine is
- * selected; fires at most once per source, after the engine's own retries, and never after a
- * manual engine switch.
- *
- * @return true when the failover was started and the caller should swallow the error.
- */
-internal fun PlayerScreenRuntime.maybeFailoverPlaybackEngine(
-    resolvedAutoEngine: AndroidPlaybackEngine?,
-): Boolean {
-    if (!playerSettingsUiState.autoSwitchPlaybackEngineOnError) return false
-    if (engineFailoverDisarmed) return false
-    val sourceIdentity = activePlaybackIdentity
-    if (engineFailoverSourceIdentity == sourceIdentity) return false
-
-    val current = playerController?.playbackEngine
-        ?: playbackEngineOverride
-        ?: resolvedAutoEngine
-        ?: playerSettingsUiState.androidPlaybackEngine
-    val target = if (current == AndroidPlaybackEngine.Libmpv) {
-        AndroidPlaybackEngine.ExoPlayer
-    } else {
-        AndroidPlaybackEngine.Libmpv
-    }
-    if (target == AndroidPlaybackEngine.Libmpv && clearKeyHlsNeedsExoPlayer) return false
-
-    engineFailoverTriggered = true
-    engineFailoverSourceIdentity = sourceIdentity
-    flushWatchProgress()
-    if (initialSeekApplied) {
-        activeInitialPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
-        activeInitialProgressFraction = null
-    }
-    // Capture the current track selection so it can be restored on the new engine.
-    rememberCurrentTrackPreferenceForEngineSwitch(target)
-    playbackEngineOverride = target
-    showGestureFeedback(
-        GestureFeedbackState(
-            messageRes = Res.string.player_engine_switching_automatic_message,
-            messageArgs = listOf(target.label),
-        ),
-    )
-    return true
 }
 
 internal fun PlayerScreenRuntime.openStreamInfo() {

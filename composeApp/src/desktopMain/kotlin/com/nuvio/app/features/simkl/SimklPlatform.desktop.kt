@@ -2,21 +2,9 @@ package com.nuvio.app.features.simkl
 
 import com.nuvio.app.core.storage.DesktopStorage
 import com.nuvio.app.core.storage.ProfileScopedKey
-import java.security.MessageDigest
-import java.security.SecureRandom
 
 internal actual object SimklPlatformClock {
     actual fun nowEpochMs(): Long = System.currentTimeMillis()
-}
-
-internal actual object SimklPkceCrypto {
-    private val secureRandom = SecureRandom()
-
-    actual fun secureRandomBytes(size: Int): ByteArray =
-        ByteArray(size).also(secureRandom::nextBytes)
-
-    actual fun sha256(value: ByteArray): ByteArray =
-        MessageDigest.getInstance("SHA-256").digest(value)
 }
 
 internal actual object SimklAuthStorage {
@@ -38,9 +26,6 @@ internal actual object SimklAuthStorage {
     actual fun saveAccessToken(value: String?) {
         store.putString(ProfileScopedKey.of(accessTokenKey), value)
     }
-
-    actual fun loadCodeVerifier(): String? =
-        store.getString(ProfileScopedKey.of(codeVerifierKey))
 
     actual fun saveCodeVerifier(value: String?) {
         store.putString(ProfileScopedKey.of(codeVerifierKey), value)

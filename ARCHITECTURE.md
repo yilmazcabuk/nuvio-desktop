@@ -1,6 +1,6 @@
 # Clean Architecture in Nuvio Desktop
 
-The shared Kotlin code has three Gradle modules. Dependencies point toward the business rules.
+The Windows app has three Kotlin modules. Dependencies point toward the business rules.
 
 ```text
 :composeApp  ──▶  :application  ──▶  :domain
@@ -14,26 +14,26 @@ The shared Kotlin code has three Gradle modules. Dependencies point toward the b
 
 An interface that a workflow needs from the outside world is called a port. The app implements it with an adapter. A clock or a single operation can be passed as a function. New interfaces should express behavior needed by a caller.
 
-## Shared client code
+## Windows client code
 
-Use `commonMain` in the module that owns the behavior. The app also includes a few shared source directories directly in selected compilations.
+The Kotlin Multiplatform modules have one JVM target named `desktop`. The source sets separate portable code from the Windows and JVM adapters. The `:desktopSentry` project supplies build metadata for crash reports.
 
-| Directory under `composeApp/src` | Builds | Examples |
-| --- | --- | --- |
-| `commonMain` | All clients | Settings keys, sync formats, player mappings and shared Compose views |
-| `jvmSharedMain` | Android and desktop | OkHttp, Java time, speech model file verification and torrent engine adapters |
-| `fullCommonMain` | Android Full and iOS Full, plus the plugin and trailer packages on desktop | Plugin encoding and trailer extraction |
-| `jvmFullMain` | Android Full and desktop | JVM plugin provider and trailer HTTP client |
+| Directory under `composeApp/src` | Examples |
+| --- | --- |
+| `commonMain` | Settings keys, sync formats, player mappings and Compose views |
+| `desktopMain/kotlin` | Windows integration, JVM storage, HTTP clients, plugin runtime and trailer extraction |
+| `desktopMain/native/windows` | Native player bridge, libmpv runtime and torrent engine |
+| `desktopMain/resources` | Windows icons and WebView2 player controls |
 
-Each distribution selects an `AppDistribution`. The domain's `DistributionFeatures` defines its feature flags.
+The domain's `AppFeaturePolicy` defines the Windows feature flags.
 
-Preference keys and sync payloads live alongside their features. `PlatformPreferences` supplies typed native reads and writes. Preserve existing keys, profile scoping, missing values and platform-specific import and export behavior when adding settings.
+Preference keys and sync payloads live alongside their features. `PlatformPreferences` supplies typed native reads and writes. Preserve existing keys, profile scoping, missing values and existing import and export behavior when adding settings.
 
 For an example of the split, [DownloadResume](domain/src/commonMain/kotlin/com/nuvio/app/features/downloads/DownloadResume.kt) calculates byte ranges and retry limits. [ResumeDownload](application/src/commonMain/kotlin/com/nuvio/app/features/downloads/ResumeDownload.kt) coordinates requests, closes rejected responses through a callback and waits between attempts. The client supplies HTTP and file operations. The inner modules can test partial transfers without a network connection or a filesystem.
 
 ## Where a change belongs
 
-1. Put feature-specific code under `features/<feature>` in the module that owns the decision. Reserve `core` for behavior shared by multiple features. Some types retain their original Kotlin package to preserve callers across Android, desktop and iOS. Their source module determines the boundary.
+1. Put feature-specific code under `features/<feature>` in the module that owns the decision. Reserve `core` for behavior shared by multiple features. Some types retain their original Kotlin package to preserve callers across modules. Their source module determines the boundary.
 2. Give business rules all required inputs. For example, a release-date decision receives a date and time context from the platform. Return a typed decision so each screen can supply the correct localized label.
 3. Put sequencing, concurrency, cancellation and retries in the application workflow. Keep stored and transmitted formats in the app. Map those records when entering or leaving the workflow.
 4. Connect the interfaces in the app where the feature is constructed. Keep one owner for long-lived state such as a session or a search job. Screens observe state, send user intent and render the result.
@@ -51,7 +51,7 @@ For an example of the split, [DownloadResume](domain/src/commonMain/kotlin/com/n
 1. The player adapter supplies a session and a playback snapshot. [PlaybackSession](domain/src/commonMain/kotlin/com/nuvio/app/features/watchprogress/PlaybackSession.kt) decides whether a position qualifies for storage and whether playback has completed. The caller supplies the time and provider identity.
 2. [RecordPlaybackProgress](application/src/commonMain/kotlin/com/nuvio/app/features/watchprogress/RecordPlaybackProgress.kt) resolves duplicate writes and chooses the profile to update. A callback from an external player can arrive after the viewer switches profiles. In that case the workflow writes to the original profile and leaves the current timeline alone.
 3. [LocalProgress](application/src/commonMain/kotlin/com/nuvio/app/features/watchprogress/LocalProgress.kt) tracks pending writes. A server acknowledgement for an older position cannot clear a more recent local edit. [EditWatchedItems](application/src/commonMain/kotlin/com/nuvio/app/features/watched/EditWatchedItems.kt) distinguishes playback completions from explicit watch-history changes to avoid mirroring the same event twice.
-4. The app wires the active profile, storage, platform clock, providers and event listeners. [PlaybackSessionSerializer](composeApp/src/commonMain/kotlin/com/nuvio/app/features/watchprogress/PlaybackSessionSerializer.kt) preserves the saved Infuse callback format. Change the mapping and its compatibility tests when a stored field changes.
+4. The app wires the active profile, storage, platform clock, providers and event listeners. Preserve the existing watch progress format and update its compatibility tests when a stored field changes.
 
 ## Finding a feature boundary
 
@@ -75,25 +75,18 @@ When splitting a Kotlin file across modules, give files with top-level functions
 
 ## Verification
 
-Use the Gradle wrapper from the repository root. On Windows use `.\gradlew.bat` in place of `./gradlew`.
+Run the Gradle wrapper in PowerShell from the repository root.
 
-```sh
-./gradlew :checkArchitecture :domain:desktopTest :application:desktopTest
-./gradlew :composeApp:desktopTest
+```powershell
+.\gradlew.bat :checkArchitecture :domain:desktopTest :application:desktopTest
+.\gradlew.bat :composeApp:desktopTest
 ```
 
 The first command exercises the inner modules with fakes and deterministic inputs. The second includes their tests and the desktop UI and adapter tests. To filter a test by name, select the Gradle module containing its source. See the [local API instructions](README.md#connect-to-a-self-hosted-server) for the opt-in live test.
 
-When moving code into shared source sets, compile the common metadata to catch JVM-only APIs that both Android and desktop can resolve. With the Android SDK installed, also exercise the Android host tests.
+The build includes an optional `nuvio_core_ffi.dll` from a sibling `nuvio-core/target/release` or `nuvio-core/target/debug` directory, preferring release. The desktop tests check that a bundled DLL loads and matches the Kotlin implementation. With no DLL, the client uses the Kotlin fallback and the two native integration tests are skipped.
 
-```sh
-./gradlew :composeApp:compileCommonMainKotlinMetadata
-./gradlew :composeApp:testAndroidHostTest
-```
-
-The metadata check covers shared Kotlin declarations. Native iOS implementations still need a build on macOS.
-
-Compiling the app runs `:checkArchitecture`. It scans production Kotlin sources across platforms. The inner modules have an import allowlist and checks for framework references, global clocks, default randomness and concrete dispatchers. Inject a time source when elapsed time matters. A test can supply a virtual clock.
+Compiling the app runs `:checkArchitecture`. It scans production Kotlin sources in all three modules. The inner modules have an import allowlist and checks for framework references, global clocks, default randomness and concrete dispatchers. Inject a time source when elapsed time matters. A test can supply a virtual clock.
 
 The task also scans composable files and named presentation entry points for direct HTTP, storage, database and serialization access. Keep platform renderers and their persistence or network adapters in separate files. [ModuleClassesTest](composeApp/src/desktopTest/kotlin/com/nuvio/app/architecture/ModuleClassesTest.kt) checks the compiled desktop modules for duplicate JVM classes.
 

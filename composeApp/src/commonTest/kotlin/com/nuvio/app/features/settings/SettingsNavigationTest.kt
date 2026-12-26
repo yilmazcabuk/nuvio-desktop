@@ -1,7 +1,5 @@
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.isDesktop
-import com.nuvio.app.features.player.AndroidPlaybackEngine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -46,18 +44,11 @@ class SettingsNavigationTest {
     }
 
     @Test
-    fun bufferOptionsFollowThePlatformAndPlaybackEngine() {
-        AndroidPlaybackEngine.entries.forEach { engine ->
-            val android = visiblePlaybackSections(ios = false, engine = engine, p2pVisible = false)
-            val ios = visiblePlaybackSections(ios = true, engine = engine, p2pVisible = false)
-            assertEquals(!isDesktop && engine != AndroidPlaybackEngine.Libmpv, PlaybackSection.Buffer in android)
-            assertFalse(PlaybackSection.Buffer in ios)
-            assertFalse(PlaybackSection.P2p in android)
-            assertFalse(PlaybackSection.P2p in ios)
-            assertTrue(PlaybackSection.Interface in android)
-            assertTrue(PlaybackSection.Interface in ios)
-        }
-        assertTrue(PlaybackSection.P2p in visiblePlaybackSections(false, AndroidPlaybackEngine.Auto, true))
+    fun playbackOptionsRespectPeerToPeerVisibility() {
+        val sections = visiblePlaybackSections(p2pVisible = false)
+        assertFalse(PlaybackSection.P2p in sections)
+        assertTrue(PlaybackSection.Interface in sections)
+        assertTrue(PlaybackSection.P2p in visiblePlaybackSections(p2pVisible = true))
     }
 
     @Test

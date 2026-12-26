@@ -24,7 +24,6 @@ import kotlinx.coroutines.withContext
 /**
  * The commands mutex serializes changes to native handles. The much shorter publication lock lets
  * stop invalidate a pending start without waiting for metadata. Native calls never hold this lock.
- * The event-polling iOS adapter serializes stop with the other commands, too.
  */
 class StreamTorrent(
     private val scope: CoroutineScope,

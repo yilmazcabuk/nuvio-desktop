@@ -55,7 +55,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.isDesktop
 import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.NuvioDesktopAnimation
 import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
@@ -126,14 +125,10 @@ fun ProfileSelectionScreen(
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val hoveredProfileColor = remember(profileState.profiles, hoveredProfileIndex) {
-        if (!isDesktop) {
-            null
-        } else {
-            profileState.profiles
-                .firstOrNull { it.profileIndex == hoveredProfileIndex }
-                ?.avatarColorHex
-                ?.let(::parseHexColor)
-        }
+        profileState.profiles
+            .firstOrNull { it.profileIndex == hoveredProfileIndex }
+            ?.avatarColorHex
+            ?.let(::parseHexColor)
     }
 
     val currentOnHoverColorChange = rememberUpdatedState(onHoverColorChange)
@@ -379,16 +374,12 @@ private fun ProfileAvatarCard(
     val currentOnHoverChange = rememberUpdatedState(onHoverChange)
 
     LaunchedEffect(isHovered, profile.profileIndex) {
-        if (isDesktop) {
-            currentOnHoverChange.value(isHovered)
-        }
+        currentOnHoverChange.value(isHovered)
     }
 
     DisposableEffect(profile.profileIndex) {
         onDispose {
-            if (isDesktop) {
-                currentOnHoverChange.value(false)
-            }
+            currentOnHoverChange.value(false)
         }
     }
 
@@ -400,13 +391,7 @@ private fun ProfileAvatarCard(
             .width(150.dp)
             .profileCardMotion(animDelay, isPressed)
             .clip(profileShape)
-            .then(
-                if (isDesktop) {
-                    Modifier.hoverable(interactionSource)
-                } else {
-                    Modifier
-                },
-            )
+            .hoverable(interactionSource)
             .nuvioFocusBorder(profileShape)
             .clickable(
                 enabled = enabled,

@@ -1,23 +1,10 @@
-# Nuvio Usenet engine dependency
+# Windows Usenet engine
 
-The Go engine is maintained in https://github.com/NuvioMedia/nuvio-usenet-engine,
-the same engine and release that NuvioTV uses. This directory contains only the
-Android adapter, the pinned release metadata and the license notices. No Go
-engine source is embedded.
+The [app build](../../composeApp/build.gradle.kts) pins the Windows x64 executable from
+[NuvioMedia/nuvio-usenet-engine](https://github.com/NuvioMedia/nuvio-usenet-engine).
+Gradle verifies the SHA-256 checksum before packaging `native/windows/nuvio-usenet.exe`
+and the notices under `licenses/usenet-engine` in the application JAR.
 
-Normal Android builds download the exact four ABI assets named by
-`prebuilt/manifest.json` and verify their SHA-256 checksums. Cached assets work
-offline. The APK packages the executable as `libnuvio_usenet.so`: it is
-launched as a child process and never loaded through JNI, so iOS has no
-Usenet engine.
-
-To develop the engine, clone the engine repository separately and run:
-
-```sh
-./gradlew :androidApp:assembleFullDebug -PbuildUsenetFromSource=true -PusenetEngineSourceDir=/absolute/path/to/nuvio-usenet-engine
-```
-
-Source builds require Go, NDK and CMake as documented in the engine repository.
-To update the dependency, publish and verify a new engine release, copy its
-manifest here, update the source revision in `engine-source.json`, and refresh
-the license notices.
+The Windows client extracts the executable to its versioned cache and starts it as a child process.
+The engine host test uses the same executable. When updating the release, update the pinned
+checksum and review the dependency notices in [licenses](licenses/).

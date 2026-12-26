@@ -1,8 +1,3 @@
-<!--
-Hebrew: Android looks for values-iw (it reports Hebrew with the legacy language code "iw"),
-while iOS and desktop look for values-he.
-Therefore, duplicate the values-he directory as values-iw. Keep both directories in the project.
--->
 <resources>
     <string name="theme_gold">זהב</string>
     <string name="theme_jade">ירקן</string>
@@ -54,11 +49,6 @@ Therefore, duplicate the values-he directory as values-iw. Keep both directories
     <string name="addons_configure">הגדרת תוסף</string>
     <string name="addons_delete">מחיקת תוסף</string>
     <string name="addons_delete_confirm_title">למחוק את התוסף?</string>
-    <string name="addons_appstore_add_description">הבאת הספרייה שלך אל Nuvio באמצעות התוספים שלך.</string>
-    <string name="addons_appstore_empty_subtitle">יש להוסיף תוסף כדי להתחיל לבנות את הספרייה.</string>
-    <string name="addons_appstore_empty_title">להפוך את Nuvio לשלך.</string>
-    <string name="addons_appstore_input_placeholder">כתובת התוסף</string>
-    <string name="addons_appstore_install_button">הוספת תוסף</string>
     <string name="store_empty_unavailable_title">אין כאן עדיין כלום</string>
     <string name="store_empty_unavailable_message">לתוספים הנוכחיים שלך אין מה להציג כאן.</string>
     <string name="addons_empty_subtitle">יש להוסיף כתובת manifest כדי להתחיל לטעון קטלוגים, מטא-דאטה, זרמים או כתוביות אל Nuvio.</string>
@@ -554,9 +544,7 @@ Therefore, duplicate the values-he directory as values-iw. Keep both directories
     <string name="compose_settings_root_check_updates_description">הורדת הגרסה האחרונה</string>
     <string name="compose_settings_root_check_updates_title">בדיקת עדכונים</string>
     <string name="compose_settings_root_content_discovery_description">ניהול תוספים ומקורות גילוי.</string>
-    <string name="compose_settings_root_content_discovery_description_appstore">ניהול תוספים ובחירת מה שמופיע ב-Nuvio.</string>
     <string name="compose_settings_root_downloads_description">ניהול הסרטים והפרקים שהורדו.</string>
-    <string name="compose_settings_root_downloads_description_appstore">ניהול התכנים שנשמרו במכשיר זה.</string>
     <string name="compose_settings_root_downloads_title">הורדות</string>
     <string name="compose_settings_root_general_section">כללי</string>
     <string name="compose_settings_root_integrations_description">ניהול אינטגרציות זמינות</string>
@@ -581,22 +569,17 @@ Therefore, duplicate the values-he directory as values-iw. Keep both directories
     <string name="settings_advanced_opengl_renderer_description">עשוי לתקן גמגום או הבהוב בממשק עם NVIDIA G-SYNC ובחלק מהמסכים בקצב רענון גבוה. יש להפעיל מחדש את Nuvio כדי להחיל.</string>
     <string name="settings_advanced_opengl_renderer_external_description">מעבד הממשק נשלט על ידי SKIKO_RENDER_API או skiko.renderApi. יש להסיר את העקיפה הזו כדי לשנות זאת כאן.</string>
     <string name="settings_advanced_sentry_reports">דוחות קריסה של Sentry</string>
-    <string name="settings_advanced_sentry_reports_subtitle">שליחת דוחות קריסה ו-ANR עם הקשר בטוח. מופעל כברירת מחדל.</string>
-    <string name="settings_advanced_sentry_reports_subtitle_desktop">שליחת דוחות קריסה עם הקשר אבחוני בטוח. פועל כברירת מחדל.</string>
+    <string name="settings_advanced_sentry_reports_subtitle">שליחת דוחות קריסה עם הקשר אבחוני בטוח. פועל כברירת מחדל.</string>
     <string name="settings_advanced_discord_rich_presence">Discord Rich Presence</string>
     <string name="settings_advanced_discord_rich_presence_description">הצגת מה שמעיינים בו או צופים בו בפרופיל Discord. כבוי כברירת מחדל.</string>
     <string name="sentry_enable_dialog_title">להפעיל דוחות קריסה?</string>
-    <string name="sentry_enable_dialog_subtitle">דוחות קריסה מסייעים לזהות תקלות ספציפיות למכשיר בלי לבקש ממך לשחזר את הבעיה עם לוגים של ADB.</string>
-    <string name="sentry_enable_dialog_subtitle_desktop">דוחות קריסה מסייעים לזהות כשלים ב-Windows וב-macOS בלי לבקש לאסוף יומנים ידנית.</string>
+    <string name="sentry_enable_dialog_subtitle">דוחות קריסה מסייעים לזהות כשלים ב-Windows בלי לבקש לאסוף יומנים ידנית.</string>
     <string name="sentry_disable_dialog_title">לכבות דוחות קריסה?</string>
-    <string name="sentry_disable_dialog_subtitle">קריסות עתידיות ו-ANR נוכחיים ממכשיר זה לא ידווחו. הדבר עלול להקשות מאוד על תיקון באגים ספציפיים למכשיר.</string>
-    <string name="sentry_disable_dialog_subtitle_desktop">קריסות עתידיות של האפליקציה במחשב זה לא ידווחו. הדבר עלול להקשות מאוד על תיקון באגים ספציפיים לפלטפורמה.</string>
+    <string name="sentry_disable_dialog_subtitle">קריסות עתידיות של האפליקציה במחשב זה לא ידווחו. הדבר עלול להקשות מאוד על תיקון באגים ספציפיים לפלטפורמה.</string>
     <string name="sentry_help_title">איך זה עוזר</string>
-    <string name="sentry_help_body">הדוחות מקובצים לפי גרסת האפליקציה, דגם המכשיר, גרסת Android ומעקב הקריאות (stack trace), כדי שניתן יהיה לתקן קודם את הקריסות הנפוצות ביותר.</string>
-    <string name="sentry_help_body_desktop">הדוחות מקובצים לפי גרסת אפליקציה, מערכת הפעלה, ארכיטקטורה ועקבות מחסנית, כדי שאפשר יהיה לתקן תחילה את הקריסות הנפוצות ביותר.</string>
+    <string name="sentry_help_body">הדוחות מקובצים לפי גרסת אפליקציה, מערכת הפעלה, ארכיטקטורה ועקבות מחסנית, כדי שאפשר יהיה לתקן תחילה את הקריסות הנפוצות ביותר.</string>
     <string name="sentry_sent_title">נשלח</string>
-    <string name="sentry_sent_body">קריסות, ANR עדכניים, עקבות מחסנית, גרסת האפליקציה, סוג ה-build, flavor, מטא-דאטה של המכשיר ומערכת ההפעלה, וכן נתיבי רשת בטוחים הכוללים שיטה, מארח, נתיב, סטטוס, משך וסוג החריגה.</string>
-    <string name="sentry_sent_body_desktop">שגיאות אפליקציה שלא טופלו, עקבות מחסנית, גרסת האפליקציה, מערכת ההפעלה, ארכיטקטורה, מטא-דאטה של סביבת Java ופירורי לחם אבחוניים בטוחים.</string>
+    <string name="sentry_sent_body">שגיאות אפליקציה שלא טופלו, עקבות מחסנית, גרסת האפליקציה, מערכת ההפעלה, ארכיטקטורה, מטא-דאטה של סביבת Java ופירורי לחם אבחוניים בטוחים.</string>
     <string name="sentry_not_sent_title">לא נשלח</string>
     <string name="sentry_not_sent_body">סיסמאות, אסימוני גישה, אסימוני רענון, גוף בקשות, גוף תגובות, כותרות, עוגיות, צילומי מסך, היררכיית תצוגות, הקלטת סשן, אבחונים גולמיים, וכן שאילתות או מקטעים בכתובות URL של זרמים.</string>
     <string name="sentry_keep_enabled">להשאיר מופעל</string>
@@ -631,12 +614,6 @@ Therefore, duplicate the values-he directory as values-iw. Keep both directories
     <string name="settings_licenses_attributions_mdblist_body">Nuvio משתמשת ב-MDBList עבור דירוגים ונתוני ספקי ציון חיצוניים. Nuvio אינה קשורה או מאושרת על ידי MDBList.</string>
     <string name="settings_licenses_attributions_introdb_title">IntroDB</string>
     <string name="settings_licenses_attributions_introdb_body">Nuvio משתמשת ב-API של IntroDB עבור חותמות זמן של פתיח, תקציר, קרדיטים ותצוגה מקדימה שסופקו על ידי הקהילה, המשמשות לפקדי הדילוג. Nuvio אינה קשורה או מאושרת על ידי IntroDB.</string>
-    <string name="settings_licenses_attributions_mpvkit_title">MPVKit</string>
-    <string name="settings_licenses_attributions_mpvkit_body">משמש להפעלה בגרסאות iOS.</string>
-    <string name="settings_licenses_attributions_mpvkit_license">קוד המקור של MPVKit בלבד מורשה תחת LGPL v3.0. חבילות MPVKit, כולל הספריות libmpv ו-FFmpeg, מורשות אף הן תחת LGPL v3.0.</string>
-    <string name="settings_licenses_attributions_exoplayer_title">AndroidX Media3 ExoPlayer 1.8.0</string>
-    <string name="settings_licenses_attributions_exoplayer_body">משמש להפעלה בגרסאות Android.</string>
-    <string name="settings_licenses_attributions_exoplayer_license">ברישיון Apache License, גרסה 2.0.</string>
     <string name="settings_licenses_attributions_mpv_title">mpv / libmpv</string>
     <string name="settings_licenses_attributions_mpv_body">משמש להפעלה בגרסאות שולחן העבודה.</string>
     <string name="settings_licenses_attributions_mpv_license">קוד המקור ותנאי הרישיון זמינים במאגר mpv.</string>
@@ -717,8 +694,8 @@ Therefore, duplicate the values-he directory as values-iw. Keep both directories
     <string name="settings_appearance_amoled_description">שימוש ברקעים שחורים לחלוטין עבור מסכי OLED.</string>
     <string name="settings_appearance_app_icon">סמל האפליקציה</string>
     <string name="settings_appearance_app_icon_arctic_blue">כחול ארקטי</string>
-    <string name="settings_appearance_app_icon_android_confirmation_message">המעבר ל-%1$s יסגור את Nuvio. יש להקיש על אישור כדי להמשיך.</string>
-    <string name="settings_appearance_app_icon_android_confirmation_title">לשנות את סמל האפליקציה?</string>
+    <string name="settings_appearance_app_icon_confirmation_message">המעבר ל-%1$s יסגור את Nuvio. יש להקיש על אישור כדי להמשיך.</string>
+    <string name="settings_appearance_app_icon_confirmation_title">לשנות את סמל האפליקציה?</string>
     <string name="settings_appearance_app_icon_change_failed">לא ניתן היה לשנות את הסמל. יש לנסות שוב.</string>
     <string name="settings_appearance_app_icon_copper">נחושת</string>
     <string name="settings_appearance_app_icon_emerald">אזמרגד</string>
@@ -755,8 +732,6 @@ Therefore, duplicate the values-he directory as values-iw. Keep both directories
     <string name="settings_appearance_desktop_navigation_top_bar">סרגל עליון</string>
     <string name="settings_appearance_desktop_navigation_bottom_bar">סרגל תחתון</string>
     <string name="settings_appearance_hover_preview_description">הגדרת כרטיסי הריחוף של פוסטרים והשהיית הפתיחה שלהם.</string>
-    <string name="settings_appearance_liquid_glass">Liquid Glass</string>
-    <string name="settings_appearance_liquid_glass_description">שימוש בסרגל הלשוניות המקורי של iPhone ב-iOS 26 ואילך.</string>
     <string name="settings_appearance_poster_customization_description">כוונון רוחב כרטיס ורדיוס פינה.</string>
     <string name="settings_appearance_section_display">תצוגה</string>
     <string name="settings_appearance_section_home">מסך הבית</string>
@@ -928,7 +903,6 @@ Therefore, duplicate the values-he directory as values-iw. Keep both directories
     <string name="settings_content_discovery_recent_searches">חיפושים אחרונים</string>
     <string name="settings_content_discovery_recent_searches_description">שמירת חיפושים אחרונים והצגתם כשסרגל החיפוש בפוקוס.</string>
     <string name="settings_content_discovery_addons_description">התקנה, הסרה, ריענון ומיון של מקורות התוכן.</string>
-    <string name="settings_content_discovery_addons_description_appstore">הוספה וניהול של התוספים שבהם משתמשים עם Nuvio.</string>
     <string name="settings_content_discovery_plugins_description">התקנת מאגרי scrapers של JavaScript ובדיקת ספקים פנימית.</string>
     <string name="settings_content_discovery_homescreen_description">הגדרת מבנה הבית ואפשרויות הפוסטרים</string>
     <string name="settings_content_discovery_meta_screen_description">הגדרות למסכי פרטים ופרקים.</string>
@@ -1173,8 +1147,6 @@ Therefore, duplicate the values-he directory as values-iw. Keep both directories
     <string name="settings_playback_enable_libass_description">ניסיוני: עיבוד מתקדם של ASS/SSA (סגנונות, מיקום, אנימציות)</string>
     <string name="settings_playback_external_player">נגן חיצוני</string>
     <string name="settings_playback_external_player_app">אפליקציית נגן חיצוני</string>
-    <string name="settings_playback_external_player_description_android">פתיחת הפעלה חדשה באפליקציית הווידאו המוגדרת כברירת מחדל ב-Android או בבורר המערכת.</string>
-    <string name="settings_playback_external_player_description_ios">פתיחת הפעלה חדשה בנגן המותקן שנבחר.</string>
     <string name="settings_playback_external_player_forward_subtitles">העברת כתוביות לנגן החיצוני</string>
     <string name="settings_playback_external_player_forward_subtitles_description">הבאת כתוביות מתוספים בשפה המועדפת והעברתן לנגן החיצוני.</string>
     <string name="settings_playback_external_player_send_skip_segments">שליחת חותמות זמן של מבוא וסיום</string>
@@ -1241,7 +1213,6 @@ Therefore, duplicate the values-he directory as values-iw. Keep both directories
     <string name="settings_playback_render_scale_description">רזולוציה נמוכה יותר משפרת ביצועים בכתוביות מורכבות, במחיר של חדות נמוכה יותר</string>
     <string name="settings_playback_render_mode">מצב עיבוד ASS</string>
     <string name="settings_playback_render_mode_description">האופן שבו כתוביות ASS/SSA מצוירות על הווידאו</string>
-    <string name="settings_playback_render_mode_tunneled">הפעלה במנהרה (Tunneled) עוקפת את צינור אפקטי הווידאו. מצב שכבת-על (Overlay) נבחר אוטומטית.</string>
     <string name="settings_playback_render_mode_video_effect">אפקט וידאו</string>
     <string name="settings_playback_render_mode_video_effect_description">מצייר כתוביות ישירות על כל פריים של הווידאו. תזמון מדויק לפריים בכל החומרה. תוכן HDR עובר מיפוי גוונים ל-SDR.</string>
     <string name="settings_playback_render_mode_overlay">שכבת-על</string>
@@ -1251,13 +1222,6 @@ Therefore, duplicate the values-he directory as values-iw. Keep both directories
     <string name="settings_playback_secondary_audio_language">שפת שמע משנית</string>
     <string name="settings_playback_secondary_subtitle_language">שפה מועדפת משנית</string>
     <string name="settings_playback_section_decoder">מפענח</string>
-    <string name="settings_playback_engine">מנוע הפעלה</string>
-    <string name="settings_playback_engine_auto_description">ExoPlayer לסרטים ולתוכניות טלוויזיה · MPV לאנימה</string>
-    <string name="settings_playback_engine_exoplayer_description">שימוש ב-ExoPlayer ובמפענחי Android Media3.</string>
-    <string name="settings_playback_engine_libmpv_description">שימוש ב-libmpv להפעלה ב-Android.</string>
-    <string name="settings_playback_auto_switch_engine_on_error">מעבר אוטומטי בין מנועים בעת שגיאת הפעלה</string>
-    <string name="settings_playback_auto_switch_engine_on_error_description">מעבר למנוע ההפעלה השני כשההפעלה נכשלת, ללא קשר לאיזה מנוע נבחר.</string>
-    <string name="settings_playback_auto_switch_engine_blocked_by_fallback">יש לכבות את המעבר למקור התואם הבא כדי להשתמש באפשרות זו.</string>
     <string name="settings_playback_libmpv_video_output">מעבד libmpv</string>
     <string name="settings_playback_libmpv_video_output_dialog">מעבד libmpv</string>
     <string name="settings_playback_libmpv_hardware_decoding">פענוח חומרה של libmpv</string>
@@ -1326,7 +1290,6 @@ Therefore, duplicate the values-he directory as values-iw. Keep both directories
     <string name="settings_playback_fallback_next_source_description">אם המקור שנבחר אוטומטית נכשל או אינו מתחיל בזמן, ינוסו בשקט המקורות התואמים הבאים.</string>
     <string name="settings_playback_fallback_max_sources">מספר מקורות לניסיון בעת כשל</string>
     <string name="settings_playback_fallback_startup_timeout">זמן להתחלת מקור</string>
-    <string name="settings_playback_fallback_next_source_blocked_by_engine_switch">יש לכבות את המעבר האוטומטי בין מנועים בעת שגיאת הפעלה כדי להשתמש באפשרות זו.</string>
     <string name="player_error_source_startup_timeout">המקור לא התחיל תוך %1$d שניות.</string>
     <string name="settings_playback_threshold_minutes">דקות סף</string>
     <string name="settings_playback_threshold_mode">מצב סף פרק הבא</string>
@@ -1338,34 +1301,8 @@ Therefore, duplicate the values-he directory as values-iw. Keep both directories
     <string name="settings_playback_timeout_instant">מיידי</string>
     <string name="settings_playback_timeout_seconds">%1$s שנ׳</string>
     <string name="settings_playback_timeout_unlimited">ללא הגבלה</string>
-    <string name="settings_playback_tunneled_playback">הפעלה במנהור (Tunneled)</string>
-    <string name="settings_playback_tunneled_playback_description">מסייע לסנכרן בין הקול לתמונה. אפשר לנסות אם יש חוסר סנכרון בחלק מהמכשירים.</string>
-    <string name="settings_playback_exo_native_memory">זיכרון מקורי של ExoPlayer</string>
-    <string name="settings_playback_exo_native_memory_description">שמירת מאגרי ההפעלה בזיכרון המקורי במקום בערימת Java, כך שקבצים גדולים יוכלו לאגור רחוק יותר ללא לחץ על הזיכרון.</string>
-    <string name="settings_playback_exo_native_memory_unsupported">מכשיר זה אינו תומך בזיכרון הפעלה מקורי.</string>
-    <string name="settings_playback_exo_native_memory_device">זיכרון המכשיר: %1$s. מגבלת מאגר בטוחה: %2$d MB.</string>
-    <string name="settings_playback_buffer_custom">מאגרי הפעלה מותאמים אישית</string>
-    <string name="settings_playback_buffer_custom_description">עקיפת מאגר הנגן. כשהאפשרות כבויה, ExoPlayer משתמש במאגר הרגיל שלו, או בברירות המחדל של הזיכרון המקורי אם אפשרות זו פעילה.</string>
-    <string name="settings_playback_buffer_warning">ערכים אלה קובעים כמה נאגר לפני ההפעלה ובמהלכה. ערך קטן מדי עלול לגרום לעצירות, וערך גדול מדי עלול לצרוך יותר זיכרון.</string>
-    <string name="settings_playback_buffer_min">מאגר מינימלי</string>
-    <string name="settings_playback_buffer_max">מאגר מקסימלי</string>
-    <string name="settings_playback_buffer_initial">מאגר התחלתי</string>
-    <string name="settings_playback_buffer_rebuffer">מאגר לאחר עצירה</string>
-    <string name="settings_playback_buffer_back">מאגר אחורי</string>
-    <string name="settings_playback_buffer_target">כמות זיכרון לטעינה מראש</string>
-    <string name="settings_playback_buffer_seconds">%1$d שנ׳</string>
-    <string name="settings_playback_buffer_same_as_min">%1$d שניות (כמו המינימום)</string>
-    <string name="settings_playback_buffer_target_warning">מעל המגבלה הבטוחה של %1$d MB. הזיכרון עלול להיגמר בהפעלה.</string>
-    <string name="settings_playback_vod_cache">שמירת קבצים בזיכרון המכשיר</string>
-    <string name="settings_playback_vod_cache_description">שמירת הזרם הפרוגרסיבי הנוכחי בדיסק. החזרה אחורה נשארת מיידית מעבר למאגר הזיכרון, וניתוקי רשת קצרים לא מפסיקים את ההפעלה. HLS ו-DASH אינם נשמרים במטמון.</string>
-    <string name="settings_playback_vod_cache_auto_size">גודל אוטומטי</string>
-    <string name="settings_playback_vod_cache_auto_size_description">קביעת גודל המטמון לפי שטח הדיסק הפנוי. יש לכבות כדי לבחור גודל.</string>
-    <string name="settings_playback_vod_cache_size">גודל מטמון VOD</string>
-    <string name="settings_playback_vod_cache_size_value">%1$d MB</string>
-    <string name="settings_playback_vod_cache_warning">כתיבות לדיסק נמשכות בזמן הפעלת זרם שמור. גודל חדש ייכנס לתוקף בהפעלה הבאה של האפליקציה.</string>
-    <string name="settings_playback_exo_chapters">הצגת מקטעים</string>
+    <string name="settings_playback_chapters">הצגת מקטעים</string>
     <string name="settings_playback_chapters_description">סימון מקטעי הווידאו בסרגל ההתקדמות והצגתם ברשימה בנגן</string>
-    <string name="settings_playback_exo_chapters_description">קריאת המקטעים של קובצי MKV כדי לסמן אותם בסרגל ההתקדמות ולהציגם ברשימה בנגן.</string>
     <string name="settings_playback_chapter_title">הצגת שם המקטע</string>
     <string name="settings_playback_chapter_title_description">הצגת שם המקטע הנוכחי מעל סרגל ההתקדמות.</string>
     <string name="settings_playback_remember_audio_delay">זכירת עיכוב שמע לפי מכשיר</string>
@@ -2168,50 +2105,14 @@ Therefore, duplicate the values-he directory as values-iw. Keep both directories
     <string name="player_action_video_settings">הגדרות וידאו</string>
     <!-- CloudLibrary -->
     <string name="cloud_library_provider_unavailable">ספריית הענן אינה זמינה עבור %1$s.</string>
-    <!-- Player iOS video settings modal -->
-    <string name="player_video_settings_title">וידאו</string>
-    <string name="player_video_settings_reset_tuning">איפוס כוונון</string>
-    <string name="player_video_settings_output_preset">הגדרה מוכנה לפלט</string>
-    <string name="player_video_settings_hdr_peak_detection">זיהוי שיא HDR</string>
-    <string name="player_video_settings_hdr_peak_detection_desc">הערכת בהירות שיא HDR כשהמטא-דאטה שגויה או חסרה.</string>
-    <string name="player_video_settings_tone_mapping">מיפוי גוונים</string>
-    <string name="player_video_settings_deband">Deband</string>
-    <string name="player_video_settings_deband_desc">הפחתת פסי צבע במחיר קטן בביצועים.</string>
-    <string name="player_video_settings_interpolation">אינטרפולציית פריימים</string>
-    <string name="player_video_settings_interpolation_desc">תנועה חלקה כשאפשר להשתמש בסנכרון תצוגה של mpv בצורה נקייה.</string>
-    <string name="player_video_settings_brightness">בהירות</string>
-    <string name="player_video_settings_contrast">ניגודיות</string>
-    <string name="player_video_settings_saturation">רוויה</string>
-    <string name="player_video_settings_gamma">גמא</string>
-    <!-- iOS video output presets -->
-    <string name="player_ios_preset_native_edr_label">Native EDR</string>
-    <string name="player_ios_preset_native_edr_desc">הטוב ביותר ל-iPhone ול-iPad התומכים ב-HDR.</string>
-    <string name="player_ios_preset_sdr_tone_mapped_label">SDR עם מיפוי גוונים</string>
-    <string name="player_ios_preset_sdr_tone_mapped_desc">לבנים ושחורים צפויים יותר בפלט בסגנון SDR.</string>
-    <string name="player_ios_preset_compatibility_label">תאימות</string>
-    <string name="player_ios_preset_compatibility_desc">הקרוב ביותר להתנהגות MPV הישנה ב-iOS.</string>
-    <string name="player_ios_preset_custom_label">מותאם אישית</string>
-    <string name="player_ios_preset_custom_desc">שימוש בערכים המתקדמים שלך למטה.</string>
-    <string name="player_ios_hardware_decoder_off">כבוי</string>
+
+
     <!-- Playback settings Windows NVIDIA RTX Video -->
     <string name="settings_playback_nvidia_rtx_video_section">NVIDIA RTX Video</string>
     <string name="settings_playback_nvidia_rtx_super_resolution">RTX Video Super Resolution</string>
     <string name="settings_playback_nvidia_rtx_super_resolution_desc">הגדלת וידאו ברזולוציה נמוכה באמצעות NVIDIA RTX AI Super Resolution.</string>
-    <!-- Playback settings iOS video output -->
-    <string name="settings_playback_ios_video_output">פלט וידאו ב-iOS</string>
-    <string name="settings_playback_ios_hardware_decoder">מפענח חומרה</string>
-    <string name="settings_playback_ios_extended_dynamic_range">טווח דינמי מורחב</string>
-    <string name="settings_playback_ios_extended_dynamic_range_desc">מצב פלט Metal המוגדר כברירת מחדל להפעלות חדשות.</string>
-    <string name="settings_playback_ios_display_color_hint">רמז לצבע התצוגה</string>
-    <string name="settings_playback_ios_display_color_hint_desc">מאפשר ל-mpv לכוון כברירת מחדל למרחב הצבעים של התצוגה הפעילה.</string>
-    <string name="settings_playback_ios_target_primaries">צבעי יסוד של היעד</string>
-    <string name="settings_playback_ios_target_transfer">פונקציית העברה ליעד</string>
-    <!-- Playback settings iOS audio output -->
-    <string name="settings_playback_ios_audio_output_section">פלט שמע ב-iOS</string>
-    <string name="settings_playback_ios_audio_output">פלט שמע</string>
-    <string name="settings_playback_ios_audio_output_auto_desc">שימוש ב-AudioUnit בזמן שפלט AVFoundation מושבת זמנית.</string>
-    <string name="settings_playback_ios_audio_output_avfoundation_desc">תמיכה ניסיונית ב-Spatial Audio ובפלט מרובה ערוצים.</string>
-    <string name="settings_playback_ios_audio_output_audiounit_desc">שימוש בפלט AudioUnit הישן.</string>
+
+
     <!-- Debrid Result Management section -->
     <string name="settings_debrid_section_result_management">ניהול תוצאות</string>
     <string name="settings_debrid_max_results">מספר תוצאות מקסימלי</string>
@@ -2310,11 +2211,7 @@ Therefore, duplicate the values-he directory as values-iw. Keep both directories
     <string name="submit_intro_end_time">זמן סיום (MM:SS)</string>
     <string name="submit_intro_submit">שליחה</string>
     <string name="submit_intro_capture">לכידה</string>
-    <!-- iOS advanced playback -->
-    <string name="settings_playback_ios_hw_decoder_dialog">מפענח חומרה</string>
-    <string name="settings_playback_ios_audio_output_dialog">פלט שמע</string>
-    <string name="settings_playback_ios_target_primaries_dialog">צבעי יסוד של היעד</string>
-    <string name="settings_playback_ios_target_transfer_dialog">פונקציית העברה ליעד</string>
+
     <!-- Collection editor -->
     <string name="collections_editor_resolved_trakt_list">רשימת Trakt שזוהתה</string>
     <string name="collections_editor_tmdb_discover">גילוי TMDB</string>
@@ -2484,7 +2381,6 @@ Therefore, duplicate the values-he directory as values-iw. Keep both directories
     <string name="cw_new_season">עונה חדשה</string>
     <!-- Pass 4 — platform stubs and dynamic title fallbacks -->
     <string name="collections_editor_trakt_list_title_format">רשימת Trakt %1$s</string>
-    <string name="external_player_android_system">נגן המערכת של Android</string>
     <string name="p2p_consent_title">סטרימינג P2P</string>
     <string name="p2p_consent_body">זרם זה משתמש בטכנולוגיית עמית-לעמית (P2P). הפעלת P2P מהווה אישור והסכמה לכך ש:\n\n• כתובת ה-IP שלך תהיה גלויה לעמיתים אחרים ברשת\n• האחריות לתוכן הנצפה היא שלך בלבד\n• יש לך זכות חוקית להזרים תוכן זה באזור השיפוט שלך\n• Nuvio אינה מארחת, מפיצה או שולטת בתוכן P2P כלשהו\n• Nuvio אינה נושאת באחריות לכל השלכה משפטית הנובעת משימוש שלך בסטרימינג P2P\n\nהשימוש בתכונה זו הוא על אחריותך בלבד. ניתן להשבית את P2P בכל עת בהגדרות.</string>
     <string name="p2p_consent_enable">הפעלת P2P</string>
@@ -2608,10 +2504,6 @@ Therefore, duplicate the values-he directory as values-iw. Keep both directories
     <string name="movie_status_post_production">בשלבי גימור</string>
     <string name="cd_switch_player_engine">החלפת מנוע נגן</string>
     <string name="cd_stream_info">מידע על המקור</string>
-    <string name="player_engine_switching_manual_message">מחליף ל-%1$s…</string>
-    <string name="player_engine_switching_automatic_message">ההפעלה נכשלה – מעבר ל-%1$s...</string>
-    <string name="player_engine_switch_title">לעבור ל-%1$s?</string>
-    <string name="player_engine_switch_message">הווידאו ייטען מחדש מהנקודה שאליה הגעת.</string>
     <string name="stream_info_section_source">מקור</string>
     <string name="stream_info_section_video">וידאו</string>
     <string name="stream_info_section_audio">שמע</string>
@@ -2653,8 +2545,6 @@ Therefore, duplicate the values-he directory as values-iw. Keep both directories
     <string name="settings_playback_page_subtitles_description">שפות, סגנון ועיבוד</string>
     <string name="settings_playback_page_video">וידאו</string>
     <string name="settings_playback_page_video_description">פענוח, פלט וידאו ו-HDR</string>
-    <string name="settings_playback_page_buffer">מאגר ומטמון</string>
-    <string name="settings_playback_page_buffer_description">זיכרון, אגירה ומטמון דיסק</string>
     <string name="settings_playback_page_p2p">סטרימינג P2P</string>
     <string name="settings_playback_page_p2p_description">הפעלת טורנטים, פרופיל ומטמון</string>
     <string name="settings_appearance_description">ערכות נושא, סמל אפליקציה ושפה</string>
@@ -2685,6 +2575,4 @@ Therefore, duplicate the values-he directory as values-iw. Keep both directories
     <string name="window_menu_window">חלון</string>
     <string name="window_menu_close">סגירת החלון</string>
     <string name="window_menu_minimize">מזעור</string>
-    <string name="player_android_libmpv_output_gpu_next_desc">רנדרר libmpv מודרני עם עיבוד באיכות גבוהה יותר.</string>
-    <string name="player_android_libmpv_output_gpu_desc">רנדרר תאימות למכשירים עם בעיות ב-GPU next.</string>
 </resources>

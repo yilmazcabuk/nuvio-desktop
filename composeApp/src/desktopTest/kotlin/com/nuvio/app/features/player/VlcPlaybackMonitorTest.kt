@@ -1,6 +1,5 @@
 package com.nuvio.app.features.player
 
-import com.nuvio.app.features.player.desktop.DesktopHostOs
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -14,7 +13,7 @@ class VlcPlaybackMonitorTest {
     private val events = VlcEvents(request, samples::add)
 
     @Test
-    fun usesPrivateConsoleOrAuthenticatedLoopbackAndKeepsMediaArguments() {
+    fun usesAuthenticatedLoopbackAndKeepsMediaArguments() {
         val builder = ProcessBuilder(listOf("vlc", "--play-and-exit", "--", source))
             .redirectOutput(ProcessBuilder.Redirect.DISCARD)
             .redirectError(ProcessBuilder.Redirect.DISCARD)
@@ -23,13 +22,8 @@ class VlcPlaybackMonitorTest {
         assertEquals("--extraintf=luacli", builder.command()[1])
         assertEquals(ProcessBuilder.Redirect.PIPE, builder.redirectError())
         val config = builder.command()[2]
-        if (DesktopHostOs.current == DesktopHostOs.WINDOWS) {
-            assertTrue(config.startsWith("--lua-config=cli={host='telnet://127.0.0.1:"))
-            assertTrue(config.substringAfter("password='", "").substringBefore("'").length >= 32)
-        } else {
-            assertEquals("--lua-config=cli={host='*console'}", config)
-            assertEquals(ProcessBuilder.Redirect.PIPE, builder.redirectOutput())
-        }
+        assertTrue(config.startsWith("--lua-config=cli={host='telnet://127.0.0.1:"))
+        assertTrue(config.substringAfter("password='", "").substringBefore("'").length >= 32)
     }
 
     @Test

@@ -6,7 +6,6 @@ import com.nuvio.app.core.sync.SyncClientIdentity
 import com.nuvio.app.features.servers.ServerException
 import com.nuvio.app.features.servers.ServerFailure
 import com.nuvio.app.features.servers.mediabrowser.buildUrl
-import com.nuvio.app.isIos
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareRequest
@@ -35,16 +34,16 @@ internal class SiloClient(
     val deviceId: String
         get() = deviceIdProvider()
 
-    /** "android" or "ios", as Silo's own apps name their platform. */
+    /** Silo expects its mobile client profile in the playback request. */
     val platform: String
-        get() = if (isIos) "ios" else "android"
+        get() = "android"
 
     val appVersion: String
         get() = AppVersionConfig.VERSION_NAME
 
     /** The name the server shows for this device in its list of signed-in devices. */
     val deviceName: String
-        get() = "Nuvio on ${if (isIos) "iOS" else "Android"}"
+        get() = "Nuvio on Windows"
 
     val deviceHeaders: Map<String, String>
         get() = mapOf(

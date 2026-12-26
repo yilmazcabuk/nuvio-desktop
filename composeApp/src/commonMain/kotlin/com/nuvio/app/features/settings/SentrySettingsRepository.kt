@@ -1,12 +1,12 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.diagnostics.SentryConfig
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 internal object SentrySettingsRepository {
-    val isSupported: Boolean
-        get() = SentrySettingsPlatform.crashReportsSupported
+    val isSupported: Boolean = SentryConfig.DESKTOP_DSN.isNotBlank()
 
     private val _enabled = MutableStateFlow(true)
     val enabled: StateFlow<Boolean> = _enabled.asStateFlow()

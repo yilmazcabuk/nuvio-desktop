@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
-import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.nuvioTypeScale
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_player_episode_code_full
@@ -53,9 +52,6 @@ import com.nuvio.app.core.i18n.localizedEpisodeTitle
 
 internal enum class GestureFeedbackIcon {
     Speed,
-    Brightness,
-    Volume,
-    VolumeMuted,
     SeekForward,
     SeekBackward,
 }
@@ -65,50 +61,26 @@ internal data class GestureFeedbackState(
     val messageRes: StringResource? = null,
     val messageArgs: List<Any> = emptyList(),
     val icon: GestureFeedbackIcon = GestureFeedbackIcon.Speed,
-    val isDanger: Boolean = false,
-    val secondaryMessage: String? = null,
-    val secondaryMessageRes: StringResource? = null,
-    val secondaryMessageArgs: List<Any> = emptyList(),
-    val secondaryMessageColor: Color? = null,
-    val level: Float? = null,
 )
-
 
 @Composable
 internal fun GestureFeedbackPill(
     feedback: GestureFeedbackState,
     modifier: Modifier = Modifier,
 ) {
-    val backgroundColor = if (feedback.isDanger) {
-        Color(0xFF5D1F1F).copy(alpha = 0.88f)
-    } else {
-        Color.Black.copy(alpha = 0.75f)
-    }
-    val iconBackgroundColor = if (feedback.isDanger) {
-        Color(0xFFFF8A80).copy(alpha = 0.22f)
-    } else {
-        Color.White.copy(alpha = 0.15f)
-    }
     val icon = when (feedback.icon) {
         GestureFeedbackIcon.Speed -> SolarIcons.Speed
-        GestureFeedbackIcon.Brightness -> SolarIcons.Brightness6
-        GestureFeedbackIcon.Volume -> SolarIcons.VolumeUp
-        GestureFeedbackIcon.VolumeMuted -> SolarIcons.VolumeOff
         GestureFeedbackIcon.SeekForward -> SolarIcons.FastForward
         GestureFeedbackIcon.SeekBackward -> SolarIcons.FastRewind
     }
-    val iconTint = if (feedback.isDanger) Color(0xFFFFC1C1) else Color.White
     val messageText = feedback.messageRes?.let { resource ->
         stringResource(resource, *feedback.messageArgs.toTypedArray())
     } ?: feedback.message.orEmpty()
-    val secondaryMessageText = feedback.secondaryMessageRes?.let { resource ->
-        stringResource(resource, *feedback.secondaryMessageArgs.toTypedArray())
-    } ?: feedback.secondaryMessage
 
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(24.dp))
-            .background(backgroundColor)
+            .background(Color.Black.copy(alpha = 0.75f))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -117,13 +89,13 @@ internal fun GestureFeedbackPill(
             modifier = Modifier
                 .size(28.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(iconBackgroundColor),
+                .background(Color.White.copy(alpha = 0.15f)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = iconTint,
+                tint = Color.White,
                 modifier = Modifier.size(16.dp),
             )
         }
@@ -132,13 +104,6 @@ internal fun GestureFeedbackPill(
             style = MaterialTheme.nuvioTypeScale.bodyLg.copy(fontWeight = FontWeight.SemiBold),
             color = Color.White,
         )
-        secondaryMessageText?.let { secondaryMessage ->
-            Text(
-                text = secondaryMessage,
-                style = MaterialTheme.nuvioTypeScale.bodyMd.copy(fontWeight = FontWeight.SemiBold),
-                color = feedback.secondaryMessageColor ?: Color.White.copy(alpha = 0.92f),
-            )
-        }
     }
 }
 

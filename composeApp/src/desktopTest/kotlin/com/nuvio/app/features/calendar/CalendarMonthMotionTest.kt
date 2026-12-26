@@ -13,7 +13,6 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.core.ui.WindowsMotionSettings
-import com.nuvio.app.isWindows
 import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -55,11 +54,11 @@ class CalendarMonthMotionTest {
 
         compose.runOnIdle { month = march }
         compose.mainClock.advanceTimeBy(64)
-        if (isWindows) assertTrue(left() > resting) else assertEquals(resting, left())
+        assertTrue(left() > resting)
         date.performClick()
         compose.runOnIdle { month = february }
         compose.mainClock.advanceTimeBy(64)
-        if (isWindows) assertTrue(left() < resting) else assertEquals(resting, left())
+        assertTrue(left() < resting)
         date.performClick()
 
         compose.runOnIdle { reduced = true }

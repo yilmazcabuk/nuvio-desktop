@@ -17,7 +17,6 @@ sentry {
             "../application/src/commonMain/kotlin",
             "../composeApp/src/commonMain/kotlin",
             "../composeApp/src/desktopMain/kotlin",
-            "../composeApp/src/fullCommonMain/kotlin",
         ),
     )
     includeDependenciesReport.set(false)

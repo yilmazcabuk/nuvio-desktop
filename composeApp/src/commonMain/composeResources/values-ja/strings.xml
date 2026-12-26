@@ -47,11 +47,6 @@
     <string name="addons_configure">アドオンを設定</string>
     <string name="addons_delete">アドオンを削除</string>
     <string name="addons_delete_confirm_title">アドオンを削除しますか？</string>
-    <string name="addons_appstore_add_description">いつものアドオンで、ライブラリをNuvioにまとめましょう。</string>
-    <string name="addons_appstore_empty_subtitle">アドオンを追加して、ライブラリを作り始めましょう。</string>
-    <string name="addons_appstore_empty_title">Nuvioを自分好みに。</string>
-    <string name="addons_appstore_input_placeholder">アドオンURL</string>
-    <string name="addons_appstore_install_button">アドオンを追加</string>
     <string name="store_empty_unavailable_title">まだ何もありません</string>
     <string name="store_empty_unavailable_message">現在のアドオンには、ここに表示できるものがまだありません。</string>
     <string name="addons_empty_subtitle">マニフェストURLを追加して、カタログ・メタデータ・ストリーム・字幕をNuvioに読み込みましょう。</string>
@@ -537,9 +532,7 @@
     <string name="compose_settings_root_check_updates_description">最新リリースをダウンロード</string>
     <string name="compose_settings_root_check_updates_title">アップデートを確認</string>
     <string name="compose_settings_root_content_discovery_description">アドオンと探索ソースを管理</string>
-    <string name="compose_settings_root_content_discovery_description_appstore">アドオンを管理して、Nuvioに表示する内容を選べます。</string>
     <string name="compose_settings_root_downloads_description">ダウンロードした映画とエピソードを管理</string>
-    <string name="compose_settings_root_downloads_description_appstore">このデバイスに保存した項目を管理します。</string>
     <string name="compose_settings_root_downloads_title">ダウンロード</string>
     <string name="compose_settings_root_general_section">一般</string>
     <string name="compose_settings_root_integrations_description">利用可能な連携を管理</string>
@@ -559,15 +552,10 @@
     <string name="settings_advanced_remember_last_profile">最後のプロフィールを記憶</string>
     <string name="settings_advanced_remember_last_profile_description">起動時に最後に選択したプロフィールを記憶する</string>
     <string name="settings_advanced_sentry_reports">Sentryクラッシュレポート</string>
-    <string name="settings_advanced_sentry_reports_subtitle">安全な情報とともにクラッシュとANRのレポートを送信します。デフォルトでオンです。</string>
     <string name="sentry_enable_dialog_title">クラッシュレポートをオンにしますか？</string>
-    <string name="sentry_enable_dialog_subtitle">クラッシュレポートは、ADBログで問題を再現しなくても、特定のデバイスで発生する不具合の特定に役立ちます。</string>
     <string name="sentry_disable_dialog_title">クラッシュレポートをオフにしますか？</string>
-    <string name="sentry_disable_dialog_subtitle">このデバイスで今後発生するクラッシュと現在のANRは報告されません。デバイス固有の不具合の修正が大幅に難しくなる場合があります。</string>
     <string name="sentry_help_title">役立つ理由</string>
-    <string name="sentry_help_body">レポートはアプリのバージョン、デバイスモデル、Androidバージョン、スタックトレースごとにまとめられ、実際に多く発生しているクラッシュから優先的に修正されます。</string>
     <string name="sentry_sent_title">送信される情報</string>
-    <string name="sentry_sent_body">クラッシュ、現在のANR、スタックトレース、アプリのバージョン、ビルドタイプ、フレーバー、デバイスとOSのメタデータ、および、メソッド・ホスト・パス・ステータス・所要時間・例外タイプを含む安全なネットワークブレッドクラム。</string>
     <string name="sentry_not_sent_title">送信されない情報</string>
     <string name="sentry_not_sent_body">パスワード、アクセストークン、リフレッシュトークン、リクエストボディ、レスポンスボディ、ヘッダー、Cookie、スクリーンショット、ビュー階層、セッションリプレイ、未加工の診断情報、およびストリームURLのクエリやフラグメントの値。</string>
     <string name="sentry_keep_enabled">オンのまま</string>
@@ -602,12 +590,6 @@
     <string name="settings_licenses_attributions_mdblist_body">NuvioはMDBListを使用して評価と外部スコアプロバイダーデータを取得しています。NuvioはMDBListと提携・承認されたものではありません。</string>
     <string name="settings_licenses_attributions_introdb_title">IntroDB</string>
     <string name="settings_licenses_attributions_introdb_body">NuvioはIntroDB APIを使用して、スキップコントロールに使用するイントロ・振り返り・エンドクレジット・プレビューのタイムスタンプ（コミュニティ提供）を取得しています。NuvioはIntroDBと提携・承認されたものではありません。</string>
-    <string name="settings_licenses_attributions_mpvkit_title">MPVKit</string>
-    <string name="settings_licenses_attributions_mpvkit_body">iOSビルドの再生に使用。</string>
-    <string name="settings_licenses_attributions_mpvkit_license">MPVKit単体はLGPL v3.0でライセンスされています。libmpvおよびFFmpegライブラリを含むMPVKitバンドルも同様にLGPL v3.0でライセンスされています。</string>
-    <string name="settings_licenses_attributions_exoplayer_title">AndroidX Media3 ExoPlayer 1.8.0</string>
-    <string name="settings_licenses_attributions_exoplayer_body">Androidビルドの再生に使用。</string>
-    <string name="settings_licenses_attributions_exoplayer_license">Apache License, Version 2.0のもとでライセンスされています。</string>
     <string name="compose_trakt_list_picker_loading">Traktリストを読み込み中…</string>
     <string name="compose_trakt_list_picker_subtitle">Traktでこのタイトルを保存する場所を選択</string>
     <string name="compose_tracking_list_picker_loading">リストを読み込み中…</string>
@@ -671,8 +653,8 @@
     <string name="settings_appearance_amoled_description">OLEDスクリーン向けに純粋な黒背景を使用します。</string>
     <string name="settings_appearance_app_icon">アプリアイコン</string>
     <string name="settings_appearance_app_icon_arctic_blue">アークティックブルー</string>
-    <string name="settings_appearance_app_icon_android_confirmation_message">%1$sに変更するとNuvioが終了します。続けるにはOKをタップしてください。</string>
-    <string name="settings_appearance_app_icon_android_confirmation_title">アプリアイコンを変更しますか？</string>
+    <string name="settings_appearance_app_icon_confirmation_message">%1$sに変更するとNuvioが終了します。続けるにはOKをタップしてください。</string>
+    <string name="settings_appearance_app_icon_confirmation_title">アプリアイコンを変更しますか？</string>
     <string name="settings_appearance_app_icon_change_failed">アイコンを変更できませんでした。もう一度お試しください。</string>
     <string name="settings_appearance_app_icon_copper">カッパー</string>
     <string name="settings_appearance_app_icon_emerald">エメラルド</string>
@@ -699,8 +681,6 @@
     <string name="settings_nav_bar_style_compact">常にコンパクト</string>
     <string name="settings_nav_bar_style_classic">クラシック</string>
     <string name="settings_appearance_continue_watching_description">「視聴を続ける」セクションの設定</string>
-    <string name="settings_appearance_liquid_glass">Liquid Glass</string>
-    <string name="settings_appearance_liquid_glass_description">iOS 26以降でネイティブのiPhoneタブバーを使用します。</string>
     <string name="settings_appearance_poster_customization_description">カードの幅と角の丸みを調整します。</string>
     <string name="settings_appearance_section_display">ディスプレイ</string>
     <string name="settings_appearance_section_home">ホーム</string>
@@ -846,7 +826,6 @@
     <string name="settings_content_discovery_recent_searches">最近の検索</string>
     <string name="settings_content_discovery_recent_searches_description">最近の検索を保存し、検索バーにフォーカスしたときに表示します。</string>
     <string name="settings_content_discovery_addons_description">コンテンツソースのインストール・削除・更新・並べ替え</string>
-    <string name="settings_content_discovery_addons_description_appstore">Nuvioで使うアドオンを追加・管理します。</string>
     <string name="settings_content_discovery_plugins_description">JavaScriptスクレイパーリポジトリのインストールと内部テスト</string>
     <string name="settings_content_discovery_homescreen_description">ホームレイアウト・コンテンツ表示・ポスターの動作を調整</string>
     <string name="settings_content_discovery_meta_screen_description">詳細画面とエピソード画面の設定</string>
@@ -1091,8 +1070,6 @@
     <string name="settings_playback_enable_libass_description">試験的：高度なASS/SSAレンダリング（スタイル、位置、アニメーション）</string>
     <string name="settings_playback_external_player">外部プレーヤー</string>
     <string name="settings_playback_external_player_app">外部プレーヤーアプリ</string>
-    <string name="settings_playback_external_player_description_android">新しい再生をAndroidのデフォルト動画アプリまたはシステムの選択画面で開きます。</string>
-    <string name="settings_playback_external_player_description_ios">新しい再生を選択したインストール済みプレーヤーで開きます。</string>
     <string name="settings_playback_external_player_forward_subtitles">外部プレーヤーに字幕を転送</string>
     <string name="settings_playback_external_player_forward_subtitles_description">優先言語のアドオン字幕を取得して外部プレーヤーに渡します。</string>
     <string name="settings_playback_external_player_send_skip_segments">イントロとアウトロのタイムスタンプを送信</string>
@@ -1159,7 +1136,6 @@
     <string name="settings_playback_render_scale_description">解像度を下げると、複雑なタイポグラフィの処理が軽くなりますが、鮮明さが低下します</string>
     <string name="settings_playback_render_mode">ASSレンダリングモード</string>
     <string name="settings_playback_render_mode_description">ASS/SSA字幕を映像に描画する方法</string>
-    <string name="settings_playback_render_mode_tunneled">トンネル再生では映像エフェクトパイプラインが使われないため、自動的にオーバーレイが使用されます。</string>
     <string name="settings_playback_render_mode_video_effect">映像エフェクト</string>
     <string name="settings_playback_render_mode_video_effect_description">各映像フレームに字幕を直接描画します。すべてのハードウェアでフレーム単位の正確なタイミングになります。HDRコンテンツはSDRにトーンマッピングされます。</string>
     <string name="settings_playback_render_mode_overlay">オーバーレイ</string>
@@ -1169,12 +1145,6 @@
     <string name="settings_playback_secondary_audio_language">第2音声言語</string>
     <string name="settings_playback_secondary_subtitle_language">第2優先言語</string>
     <string name="settings_playback_section_decoder">デコーダー</string>
-    <string name="settings_playback_engine">再生エンジン</string>
-    <string name="settings_playback_engine_auto_description">映画やドラマにはExoPlayer・アニメにはMPV</string>
-    <string name="settings_playback_engine_exoplayer_description">ExoPlayerとAndroid Media3デコーダーを使用します。</string>
-    <string name="settings_playback_engine_libmpv_description">Android再生にlibmpvを使用します。</string>
-    <string name="settings_playback_auto_switch_engine_on_error">再生エラー時にエンジンを自動切り替え</string>
-    <string name="settings_playback_auto_switch_engine_on_error_description">再生に失敗した場合、選択中のエンジンに関わらずもう一方の再生エンジンに切り替えます。</string>
     <string name="settings_playback_libmpv_video_output">libmpvレンダラー</string>
     <string name="settings_playback_libmpv_video_output_dialog">libmpvレンダラー</string>
     <string name="settings_playback_libmpv_hardware_decoding">libmpvハードウェアデコード</string>
@@ -1241,33 +1211,7 @@
     <string name="settings_playback_timeout_instant">即時</string>
     <string name="settings_playback_timeout_seconds">%1$s 秒</string>
     <string name="settings_playback_timeout_unlimited">無制限</string>
-    <string name="settings_playback_tunneled_playback">トンネル再生</string>
-    <string name="settings_playback_tunneled_playback_description">ハードウェアレベルの音声/映像同期。一部のAndroid TVデバイスで再生が改善される場合があります</string>
-    <string name="settings_playback_exo_native_memory">ExoPlayerネイティブメモリ</string>
-    <string name="settings_playback_exo_native_memory_description">再生バッファをJavaヒープではなくネイティブメモリに保持し、大きなファイルでもメモリ負荷を抑えながら先までバッファできるようにします。</string>
-    <string name="settings_playback_exo_native_memory_unsupported">このデバイスはネイティブ再生メモリに対応していません。</string>
-    <string name="settings_playback_exo_native_memory_device">デバイスメモリ：%1$s。安全なバッファ上限：%2$d MB。</string>
-    <string name="settings_playback_buffer_custom">カスタム再生バッファ</string>
-    <string name="settings_playback_buffer_custom_description">プレーヤーのバッファを上書きします。オフの場合、ExoPlayerは通常のバッファを使用し、ネイティブメモリが有効な場合はネイティブメモリのデフォルトを使用します。</string>
-    <string name="settings_playback_buffer_warning">これらの値は、再生前および再生中にバッファする量を変更します。小さすぎると途切れる場合があり、大きすぎるとメモリ使用量が増えます。</string>
-    <string name="settings_playback_buffer_min">最小バッファ</string>
-    <string name="settings_playback_buffer_max">最大バッファ</string>
-    <string name="settings_playback_buffer_initial">開始バッファ</string>
-    <string name="settings_playback_buffer_rebuffer">停止後のバッファ</string>
-    <string name="settings_playback_buffer_back">バックバッファ</string>
-    <string name="settings_playback_buffer_target">目標バッファサイズ</string>
-    <string name="settings_playback_buffer_seconds">%1$d秒</string>
-    <string name="settings_playback_buffer_same_as_min">%1$d秒（最小と同じ）</string>
-    <string name="settings_playback_buffer_target_warning">安全な上限の%1$d MBを超えています。再生中にメモリ不足になる場合があります。</string>
-    <string name="settings_playback_vod_cache">VODディスクキャッシュ</string>
-    <string name="settings_playback_vod_cache_description">現在のプログレッシブストリームをディスクに保存します。メモリバッファを超えても巻き戻しが即座に行え、短いネットワーク切断中も再生を続けられます。HLSとDASHはキャッシュされません。</string>
-    <string name="settings_playback_vod_cache_auto_size">自動サイズ</string>
-    <string name="settings_playback_vod_cache_auto_size_description">空きディスク容量からキャッシュサイズを決めます。サイズを指定するにはオフにしてください。</string>
-    <string name="settings_playback_vod_cache_size">VODキャッシュサイズ</string>
-    <string name="settings_playback_vod_cache_size_value">%1$d MB</string>
-    <string name="settings_playback_vod_cache_warning">キャッシュされたストリームの再生中もディスクへの書き込みが続きます。新しいサイズは次回のアプリ起動時に反映されます。</string>
-    <string name="settings_playback_exo_chapters">チャプターを表示</string>
-    <string name="settings_playback_exo_chapters_description">MKVファイルのチャプターを読み取り、プログレスバーに表示してプレーヤー内に一覧表示します。</string>
+    <string name="settings_playback_chapters">チャプターを表示</string>
     <string name="settings_playback_remember_audio_delay">デバイスごとに音声ディレイを記憶</string>
     <string name="settings_playback_remember_audio_delay_description">スマートフォンのスピーカー、有線ヘッドホン、各Bluetoothデバイスなど、同じ出力で再生するたびに、プレーヤーで設定した音声ディレイを復元します</string>
     <string name="settings_playback_downmix_section">ダウンミックス</string>
@@ -2048,46 +1992,10 @@
     <string name="player_action_video_settings">映像設定</string>
     <!-- CloudLibrary -->
     <string name="cloud_library_provider_unavailable">%1$s ではクラウドライブラリが利用できません。</string>
-    <!-- Player iOS video settings modal -->
-    <string name="player_video_settings_title">映像</string>
-    <string name="player_video_settings_reset_tuning">調整をリセット</string>
-    <string name="player_video_settings_output_preset">出力プリセット</string>
-    <string name="player_video_settings_hdr_peak_detection">HDRピーク検出</string>
-    <string name="player_video_settings_hdr_peak_detection_desc">メタデータが不正または欠落している場合にHDRのピーク輝度を推定します。</string>
-    <string name="player_video_settings_tone_mapping">トーンマッピング</string>
-    <string name="player_video_settings_deband">デバンド</string>
-    <string name="player_video_settings_deband_desc">わずかなパフォーマンスコストで色の帯状ノイズを軽減します。</string>
-    <string name="player_video_settings_interpolation">フレーム補間</string>
-    <string name="player_video_settings_interpolation_desc">mpvがディスプレイ同期をうまく使用できる場合にモーションをスムーズにします。</string>
-    <string name="player_video_settings_brightness">明るさ</string>
-    <string name="player_video_settings_contrast">コントラスト</string>
-    <string name="player_video_settings_saturation">彩度</string>
-    <string name="player_video_settings_gamma">ガンマ</string>
-    <!-- iOS video output presets -->
-    <string name="player_ios_preset_native_edr_label">ネイティブEDR</string>
-    <string name="player_ios_preset_native_edr_desc">HDR対応のiPhoneとiPadに最適。</string>
-    <string name="player_ios_preset_sdr_tone_mapped_label">SDRトーンマッピング</string>
-    <string name="player_ios_preset_sdr_tone_mapped_desc">SDRスタイルの出力でより予測可能な白と黒。</string>
-    <string name="player_ios_preset_compatibility_label">互換性</string>
-    <string name="player_ios_preset_compatibility_desc">旧iOS MPVの動作に最も近い。</string>
-    <string name="player_ios_preset_custom_label">カスタム</string>
-    <string name="player_ios_preset_custom_desc">下の詳細設定値を使用します。</string>
-    <string name="player_ios_hardware_decoder_off">オフ</string>
-    <!-- Playback settings iOS video output -->
-    <string name="settings_playback_ios_video_output">iOS映像出力</string>
-    <string name="settings_playback_ios_hardware_decoder">ハードウェアデコーダー</string>
-    <string name="settings_playback_ios_extended_dynamic_range">拡張ダイナミックレンジ</string>
-    <string name="settings_playback_ios_extended_dynamic_range_desc">新しい再生セッションのデフォルトMetal出力モード。</string>
-    <string name="settings_playback_ios_display_color_hint">ディスプレイカラーヒント</string>
-    <string name="settings_playback_ios_display_color_hint_desc">mpvがデフォルトでアクティブなディスプレイの色空間をターゲットにするようにします。</string>
-    <string name="settings_playback_ios_target_primaries">ターゲット原色</string>
-    <string name="settings_playback_ios_target_transfer">ターゲット転送</string>
-    <!-- Playback settings iOS audio output -->
-    <string name="settings_playback_ios_audio_output_section">iOS音声出力</string>
-    <string name="settings_playback_ios_audio_output">音声出力</string>
-    <string name="settings_playback_ios_audio_output_auto_desc">AVFoundation出力が一時的に無効な間はAudioUnitを使用します。</string>
-    <string name="settings_playback_ios_audio_output_avfoundation_desc">空間オーディオとマルチチャンネル出力の試験的サポート。</string>
-    <string name="settings_playback_ios_audio_output_audiounit_desc">レガシーのAudioUnit出力を使用します。</string>
+
+
+
+
     <!-- Debrid Result Management section -->
     <string name="settings_debrid_section_result_management">結果の管理</string>
     <string name="settings_debrid_max_results">最大結果数</string>
@@ -2186,11 +2094,7 @@
     <string name="submit_intro_end_time">終了時刻 (MM:SS)</string>
     <string name="submit_intro_submit">投稿</string>
     <string name="submit_intro_capture">キャプチャ</string>
-    <!-- iOS advanced playback -->
-    <string name="settings_playback_ios_hw_decoder_dialog">ハードウェアデコーダー</string>
-    <string name="settings_playback_ios_audio_output_dialog">音声出力</string>
-    <string name="settings_playback_ios_target_primaries_dialog">ターゲット原色</string>
-    <string name="settings_playback_ios_target_transfer_dialog">ターゲット転送</string>
+
     <!-- Collection editor -->
     <string name="collections_editor_resolved_trakt_list">解決済みTraktリスト</string>
     <string name="collections_editor_tmdb_discover">TMDBディスカバー</string>
@@ -2353,7 +2257,6 @@
     <string name="cw_new_season">新シーズン</string>
     <!-- Pass 4 — platform stubs and dynamic title fallbacks -->
     <string name="collections_editor_trakt_list_title_format">Traktリスト %1$s</string>
-    <string name="external_player_android_system">Androidシステムプレーヤー</string>
     <string name="p2p_consent_title">P2Pストリーミング</string>
     <string name="p2p_consent_body">このストリームはピアツーピア（P2P）技術を使用しています。P2Pを有効にすることで、以下の事項に同意したものとみなされます：\n\n• お使いのIPアドレスがネットワーク内の他のピアに表示されます\n• アクセスするコンテンツに関する責任はすべてあなたにあります\n• あなたの管轄地域においてこのコンテンツをストリーミングする合法的な権利を有することを確認します\n• Nuvioはいかなるコンテンツもホスト、配信、管理しません\n• P2Pストリーミングの使用から生じる法的結果についてNuvioは一切の責任を負いません\n\nこの機能の使用はすべてご自身の責任において行ってください。P2Pはいつでも設定で無効にできます。</string>
     <string name="p2p_consent_enable">P2Pを有効にする</string>
@@ -2482,10 +2385,6 @@
     <string name="movie_status_post_production">ポストプロダクション</string>
     <string name="cd_switch_player_engine">プレーヤーエンジンを切り替え</string>
     <string name="cd_stream_info">ストリーム情報</string>
-    <string name="player_engine_switching_manual_message">%1$sに切り替え…</string>
-    <string name="player_engine_switching_automatic_message">再生に失敗しました – %1$sに切り替え…</string>
-    <string name="player_engine_switch_title">%1$sに切り替えますか？</string>
-    <string name="player_engine_switch_message">現在の位置から動画を再読み込みします。</string>
     <string name="stream_info_section_source">SOURCE</string>
     <string name="stream_info_section_video">VIDEO</string>
     <string name="stream_info_section_audio">AUDIO</string>
@@ -2527,8 +2426,6 @@
     <string name="settings_playback_page_subtitles_description">言語、スタイル、レンダリング</string>
     <string name="settings_playback_page_video">映像</string>
     <string name="settings_playback_page_video_description">デコード、映像出力、HDR</string>
-    <string name="settings_playback_page_buffer">バッファとキャッシュ</string>
-    <string name="settings_playback_page_buffer_description">メモリ、バッファリング、ディスクキャッシュ</string>
     <string name="settings_playback_page_p2p">P2Pストリーミング</string>
     <string name="settings_playback_page_p2p_description">トレント再生、プロファイル、キャッシュ</string>
     <string name="settings_appearance_description">テーマ、アプリアイコン、言語</string>
@@ -2554,6 +2451,4 @@
     <string name="subtitle_shadow_opacity">シャドウの不透明度</string>
     <string name="subtitle_shadow_size">シャドウのサイズ</string>
     <string name="subtitle_reset_appearance">外観をリセット</string>
-    <string name="player_android_libmpv_output_gpu_next_desc">より高品質な処理を備えた最新の libmpv レンダラー。</string>
-    <string name="player_android_libmpv_output_gpu_desc">GPU next で問題が発生するデバイス向けの互換性レンダラー。</string>
 </resources>

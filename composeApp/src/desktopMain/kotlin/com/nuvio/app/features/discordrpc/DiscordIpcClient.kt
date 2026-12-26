@@ -12,16 +12,9 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.Closeable
-import java.io.EOFException
 import java.io.RandomAccessFile
-import java.net.StandardProtocolFamily
-import java.net.UnixDomainSocketAddress
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.nio.channels.SocketChannel
-import java.nio.file.Files
-import java.nio.file.Path
-import java.util.Locale
 import java.util.UUID
 
 private const val OpcodeHandshake = 0
@@ -62,55 +55,12 @@ private class WindowsNamedPipe(private val file: RandomAccessFile) : DiscordPipe
     override fun close() = file.close()
 }
 
-private class UnixSocketPipe(private val channel: SocketChannel) : DiscordPipe {
-    override fun write(bytes: ByteArray) {
-        val buffer = ByteBuffer.wrap(bytes)
-        while (buffer.hasRemaining()) channel.write(buffer)
-    }
-
-    override fun readFully(buffer: ByteArray) {
-        val target = ByteBuffer.wrap(buffer)
-        while (target.hasRemaining()) {
-            if (channel.read(target) < 0) throw EOFException("discord ipc socket closed")
-        }
-    }
-
-    override fun close() = channel.close()
-}
-
 private fun openWindowsPipe(): DiscordPipe? {
     for (i in 0..9) {
         val file = runCatching { RandomAccessFile("\\\\.\\pipe\\discord-ipc-$i", "rw") }.getOrNull()
         if (file != null) return WindowsNamedPipe(file)
     }
     return null
-}
-
-private fun openUnixSocket(): DiscordPipe? {
-    val candidateDirs = listOfNotNull(
-        System.getenv("XDG_RUNTIME_DIR"),
-        System.getenv("TMPDIR"),
-        "/tmp",
-        "/var/run",
-    )
-    for (dir in candidateDirs) {
-        for (i in 0..9) {
-            val path = Path.of(dir, "discord-ipc-$i")
-            if (!Files.exists(path)) continue
-            val channel = runCatching {
-                SocketChannel.open(StandardProtocolFamily.UNIX).apply {
-                    connect(UnixDomainSocketAddress.of(path))
-                }
-            }.getOrNull()
-            if (channel != null) return UnixSocketPipe(channel)
-        }
-    }
-    return null
-}
-
-private fun openTransport(): DiscordPipe? {
-    val osName = System.getProperty("os.name").orEmpty().lowercase(Locale.ROOT)
-    return if (osName.contains("win")) openWindowsPipe() else openUnixSocket()
 }
 
 private fun writeFrame(pipe: DiscordPipe, opcode: Int, payload: String) {
@@ -138,7 +88,7 @@ internal enum class SetActivityResult { Applied, Rejected, Disconnected }
 
 internal class DiscordIpcClient(
     private val clientId: String,
-    private val transportFactory: () -> DiscordPipe? = ::openTransport,
+    private val transportFactory: () -> DiscordPipe? = ::openWindowsPipe,
 ) {
     private val log = Logger.withTag("DiscordIpcClient")
     private val pid = ProcessHandle.current().pid().toInt()

@@ -70,9 +70,6 @@ import org.jetbrains.compose.resources.stringResource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import com.nuvio.app.isDesktop
-import com.nuvio.app.navigation.LocalNativeNavigationBarHidden
-import com.nuvio.app.navigation.LocalUseNativeNavigation
 
 @Composable
 fun NuvioScreen(
@@ -87,11 +84,7 @@ fun NuvioScreen(
 ) {
     val tokens = MaterialTheme.nuvio
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val scrollViewportModifier = if (isDesktop) {
-        com.nuvio.app.controller.RegisterControllerVerticalScroll(lazyListState = listState)
-    } else {
-        Modifier
-    }
+    val scrollViewportModifier = com.nuvio.app.controller.RegisterControllerVerticalScroll(lazyListState = listState)
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -172,20 +165,6 @@ fun NuvioScreenHeader(
 ) {
     val tokens = MaterialTheme.nuvio
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val nativeDetailNavigation = LocalUseNativeNavigation.current &&
-        !LocalNativeNavigationBarHidden.current &&
-        onBack != null
-    if (nativeDetailNavigation) {
-        Row(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(bottom = NuvioTokens.Space.s4),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
-            content = actions,
-        )
-        return
-    }
     val resolvedTopPadding = topPadding ?: if (includeStatusBarPadding) statusBarTop else NuvioTokens.Space.none
     Box(
         modifier = modifier.fillMaxWidth(),
@@ -323,8 +302,7 @@ fun NuvioBackButton(
     iconSize: Dp = NuvioTokens.Icon.md,
     contentDescription: String = stringResource(Res.string.action_back),
 ) {
-    if (LocalUseNativeNavigation.current && !LocalNativeNavigationBarHidden.current) return
-    val effectiveContainerColor = if (isDesktop && !showContainerOnDesktop) Color.Transparent else containerColor
+    val effectiveContainerColor = if (!showContainerOnDesktop) Color.Transparent else containerColor
 
     Box(
         modifier = modifier

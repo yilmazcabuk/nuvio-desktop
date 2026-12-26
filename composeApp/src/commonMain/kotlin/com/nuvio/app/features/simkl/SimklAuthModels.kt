@@ -74,13 +74,3 @@ internal fun simklSettingsRefreshAction(
     }
     else -> SimklSettingsRefreshAction.FETCH
 }
-
-internal sealed interface SimklAuthCallback {
-    data class AuthorizationCode(
-        val code: String,
-        val state: String,
-    ) : SimklAuthCallback
-
-    data object Invalid : SimklAuthCallback
-    data object NotSimkl : SimklAuthCallback
-}

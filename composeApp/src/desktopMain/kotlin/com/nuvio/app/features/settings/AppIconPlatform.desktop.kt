@@ -1,9 +1,7 @@
 package com.nuvio.app.features.settings
 
 import com.nuvio.app.core.storage.DesktopStorage
-import com.nuvio.app.features.player.desktop.DesktopHostOs
 import java.nio.file.Files
-import java.nio.file.Path
 import java.nio.file.Paths
 import kotlin.system.exitProcess
 
@@ -23,18 +21,8 @@ internal actual object AppIconPlatform {
 
     actual suspend fun activateIcon(name: String?): Boolean {
         store.putString(selectedIconKey, name)
-        when (DesktopHostOs.current) {
-            DesktopHostOs.WINDOWS -> {
-                WindowsAppShortcutIconUpdater.updateAsync(AppIconOption.fromPlatformName(name)) {
-                    restartWindowsApp()
-                }
-            }
-            DesktopHostOs.MACOS -> {
-                MacAppIconUpdater.updateAsync(AppIconOption.fromPlatformName(name)) {
-                    MacAppIconUpdater.restartAsync()
-                }
-            }
-            else -> Unit
+        WindowsAppShortcutIconUpdater.updateAsync(AppIconOption.fromPlatformName(name)) {
+            restartWindowsApp()
         }
         return true
     }

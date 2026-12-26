@@ -21,7 +21,6 @@ internal expect class PlatformPreferences(name: String) {
     fun removeAll(keys: Iterable<String>)
 }
 
-/** Android binds each store to its Context at startup or when a worker runs. */
 internal expect abstract class PreferenceStorage(name: String, vararg additional: PlatformPreferences) {
     protected val store: PlatformPreferences
     protected open fun onInitialized()

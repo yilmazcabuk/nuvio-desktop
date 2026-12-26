@@ -1,6 +1,5 @@
 package com.nuvio.app.features.details
 
-import com.nuvio.app.core.ui.SolarIcons
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -29,8 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.controller.RegisterControllerVerticalScroll
-import com.nuvio.app.isDesktop
 import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
@@ -70,7 +66,6 @@ import com.nuvio.app.features.tmdb.TmdbEntityKind
 import com.nuvio.app.features.tmdb.TmdbEntityMediaType
 import com.nuvio.app.features.tmdb.TmdbEntityRailType
 import com.nuvio.app.features.watched.WatchedRepository
-import com.nuvio.app.navigation.LocalUseNativeNavigation
 
 private sealed interface EntityBrowseUiState {
     data object Loading : EntityBrowseUiState
@@ -134,39 +129,21 @@ fun TmdbEntityBrowseScreen(
             }
         }
 
-        if (!LocalUseNativeNavigation.current) {
-            if (isDesktop) {
-                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                    NuvioBackButton(
-                        onClick = onBack,
-                        modifier = Modifier
-                            .windowInsetsPadding(WindowInsets.statusBars)
-                            .padding(
-                                start = desktopPageHorizontalPaddingForWidth(maxWidth.value),
-                                top = 32.dp,
-                            )
-                            .align(Alignment.TopStart),
-                        containerColor = Color.Transparent,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        buttonSize = 48.dp,
-                        iconSize = 24.dp,
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            NuvioBackButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(
+                        start = desktopPageHorizontalPaddingForWidth(maxWidth.value),
+                        top = 32.dp,
                     )
-                }
-            } else {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .windowInsetsPadding(WindowInsets.statusBars)
-                        .padding(start = 4.dp, top = 4.dp)
-                        .align(Alignment.TopStart),
-                ) {
-                    Icon(
-                        imageVector = SolarIcons.ArrowBack,
-                        contentDescription = stringResource(Res.string.action_back),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
+                    .align(Alignment.TopStart),
+                containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                buttonSize = 48.dp,
+                iconSize = 24.dp,
+            )
         }
     }
 }
@@ -378,7 +355,7 @@ private fun EntityIdentitySidebar(
                 .padding(
                     start = 40.dp,
                     end = 36.dp,
-                    top = if (isDesktop) 72.dp else 40.dp,
+                    top = 72.dp,
                     bottom = 42.dp,
                 ),
             verticalArrangement = Arrangement.spacedBy(22.dp),

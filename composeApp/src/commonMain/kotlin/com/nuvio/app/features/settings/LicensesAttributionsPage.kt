@@ -33,9 +33,7 @@ import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.features.cloud.PremiumizeCloudLibraryPosterUrl
 import com.nuvio.app.features.cloud.TorboxCloudLibraryPosterUrl
 import com.nuvio.app.features.cloud.cloudLibraryDisplayArtworkUrl
-import com.nuvio.app.isDesktop
 import com.nuvio.app.features.usenet.UsenetRepository
-import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -48,12 +46,8 @@ private const val PremiumizeUrl = "https://www.premiumize.me"
 private const val TorboxUrl = "https://torbox.app"
 private const val MdbListUrl = "https://mdblist.com"
 private const val IntroDbUrl = "https://introdb.app/"
-private const val NuvioRepositoryUrl = "https://github.com/NuvioMedia/NuvioMobile"
 private const val DesktopRepositoryUrl = "https://github.com/NuvioMedia/NuvioDesktop"
 private const val MpvUrl = "https://github.com/mpv-player/mpv"
-private const val MpvKitUrl = "https://github.com/mpvkit/MPVKit"
-private const val ApacheLicenseUrl = "https://www.apache.org/licenses/LICENSE-2.0"
-private const val SherpaOnnxUrl = "https://github.com/k2-fsa/sherpa-onnx"
 private const val HazeLicenseUrl = "https://github.com/chrisbanes/haze/blob/1.7.2/LICENSE"
 private const val UsenetEngineUrl = "https://github.com/NuvioMedia/nuvio-usenet-engine"
 
@@ -150,12 +144,7 @@ private fun LicensesAttributionsBody(
                 LicenseRow(
                     item = LicenseItem(
                         titleRes = Res.string.settings_licenses_attributions_usenet_title,
-                        // iOS links the engine into the app instead of starting it.
-                        bodyRes = if (isIos) {
-                            Res.string.settings_licenses_attributions_usenet_body_ios
-                        } else {
-                            Res.string.settings_licenses_attributions_usenet_body
-                        },
+                        bodyRes = Res.string.settings_licenses_attributions_usenet_body,
                         licenseRes = Res.string.settings_licenses_attributions_usenet_license,
                         link = UsenetEngineUrl,
                     ),
@@ -417,48 +406,18 @@ private fun attributionItems(): List<AttributionItem> = listOf(
 
 internal fun appLicenseItem(): LicenseItem =
     LicenseItem(
-        titleRes = if (isDesktop) Res.string.app_brand_name else Res.string.settings_licenses_attributions_nuvio_title,
+        titleRes = Res.string.app_brand_name,
         bodyRes = Res.string.settings_licenses_attributions_nuvio_body,
         licenseRes = Res.string.settings_licenses_attributions_nuvio_license,
-        link = if (isDesktop) DesktopRepositoryUrl else NuvioRepositoryUrl,
+        link = DesktopRepositoryUrl,
     )
 
 internal fun platformLicenseItems(): List<LicenseItem> =
-    when {
-        isDesktop -> listOf(
-            LicenseItem(
-                titleRes = Res.string.settings_licenses_attributions_mpv_title,
-                bodyRes = Res.string.settings_licenses_attributions_mpv_body,
-                licenseRes = Res.string.settings_licenses_attributions_mpv_license,
-                link = MpvUrl,
-            ),
-        )
-        isIos -> listOf(
-            LicenseItem(
-                titleRes = Res.string.settings_licenses_attributions_mpvkit_title,
-                bodyRes = Res.string.settings_licenses_attributions_mpvkit_body,
-                licenseRes = Res.string.settings_licenses_attributions_mpvkit_license,
-                link = MpvKitUrl,
-            ),
-            LicenseItem(
-                titleRes = Res.string.licenses_attributions_audio_sync_title,
-                bodyRes = Res.string.licenses_attributions_audio_sync_body,
-                licenseRes = Res.string.licenses_attributions_audio_sync_license,
-                link = SherpaOnnxUrl,
-            ),
-        )
-        else -> listOf(
-            LicenseItem(
-                titleRes = Res.string.settings_licenses_attributions_exoplayer_title,
-                bodyRes = Res.string.settings_licenses_attributions_exoplayer_body,
-                licenseRes = Res.string.settings_licenses_attributions_exoplayer_license,
-                link = ApacheLicenseUrl,
-            ),
-            LicenseItem(
-                titleRes = Res.string.licenses_attributions_audio_sync_title,
-                bodyRes = Res.string.licenses_attributions_audio_sync_body,
-                licenseRes = Res.string.licenses_attributions_audio_sync_license,
-                link = SherpaOnnxUrl,
-            ),
-        )
-    }
+    listOf(
+        LicenseItem(
+            titleRes = Res.string.settings_licenses_attributions_mpv_title,
+            bodyRes = Res.string.settings_licenses_attributions_mpv_body,
+            licenseRes = Res.string.settings_licenses_attributions_mpv_license,
+            link = MpvUrl,
+        ),
+    )

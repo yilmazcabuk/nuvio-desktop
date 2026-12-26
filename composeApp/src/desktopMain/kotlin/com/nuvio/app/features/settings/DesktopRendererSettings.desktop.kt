@@ -14,7 +14,6 @@ internal actual object DesktopRendererSettings {
 
     actual val isSupported: Boolean
         get() = supportsWindowsOpenGlRenderer(
-            osName = System.getProperty("os.name").orEmpty(),
             osArchitecture = System.getProperty("os.arch").orEmpty(),
         )
 
@@ -38,7 +37,6 @@ internal actual object DesktopRendererSettings {
     fun applyBeforeCompose() {
         val storedOpenGlEnabled = runCatching(::loadStoredPreference).getOrDefault(false)
         if (!shouldApplyStoredOpenGlRenderer(
-                osName = System.getProperty("os.name").orEmpty(),
                 osArchitecture = System.getProperty("os.arch").orEmpty(),
                 environmentRenderer = System.getenv(RenderApiEnvironmentVariable),
                 systemPropertyRenderer = System.getProperty(RenderApiSystemProperty),
@@ -67,18 +65,15 @@ internal fun applyDesktopRendererPreference() {
 }
 
 internal fun supportsWindowsOpenGlRenderer(
-    osName: String,
     osArchitecture: String,
 ): Boolean {
-    val normalizedOsName = osName.lowercase(Locale.ROOT)
     val normalizedArchitecture = osArchitecture.lowercase(Locale.ROOT)
     val isArm64 = normalizedArchitecture.contains("aarch64") ||
         normalizedArchitecture.contains("arm64")
-    return normalizedOsName.startsWith("windows") && !isArm64
+    return !isArm64
 }
 
 internal fun shouldApplyStoredOpenGlRenderer(
-    osName: String,
     osArchitecture: String,
     environmentRenderer: String?,
     systemPropertyRenderer: String?,
@@ -87,4 +82,4 @@ internal fun shouldApplyStoredOpenGlRenderer(
     storedOpenGlEnabled &&
         environmentRenderer == null &&
         systemPropertyRenderer == null &&
-        supportsWindowsOpenGlRenderer(osName, osArchitecture)
+        supportsWindowsOpenGlRenderer(osArchitecture)

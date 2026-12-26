@@ -31,7 +31,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.rememberWindowsMotionEnabled
-import com.nuvio.app.isWindows
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.details_show_less
 import nuvio.composeapp.generated.resources.details_show_more
@@ -48,10 +47,10 @@ internal fun ExpandableDescription(
     var expanded by remember(text) { mutableStateOf(false) }
     var canExpand by remember(text) { mutableStateOf(false) }
     val animate = rememberWindowsMotionEnabled()
-    val resize = when {
-        !isWindows -> Modifier.animateContentSize()
-        animate -> Modifier.animateContentSize(tween(NuvioTokens.Motion.normalMillis, easing = NuvioTokens.Motion.standard))
-        else -> Modifier
+    val resize = if (animate) {
+        Modifier.animateContentSize(tween(NuvioTokens.Motion.normalMillis, easing = NuvioTokens.Motion.standard))
+    } else {
+        Modifier
     }
 
     Column(

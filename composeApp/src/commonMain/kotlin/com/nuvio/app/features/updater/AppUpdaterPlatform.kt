@@ -11,13 +11,6 @@ data class AppUpdateReleaseSource(
     val userAgent: String,
 )
 
-internal fun apkAssetSelector(supportedAbis: List<String>) = AppUpdateAssetSelector(
-    fileExtensions = listOf(".apk"),
-    contentTypes = listOf("application/vnd.android.package-archive"),
-    preferredNameFragments = supportedAbis,
-    fallbackNameFragments = listOf("universal", "all"),
-)
-
 expect object AppUpdaterPlatform : UpdateInstaller {
     val isSupported: Boolean
     val isDebugBuild: Boolean

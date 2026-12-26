@@ -40,7 +40,7 @@ class CheckForUpdateTest {
     @Test
     fun desktopChecksOnlyFirstPublishedReleaseWhileBetaCanUseNextCompatibleInstaller() = runTest {
         val check = checker {
-            listOf(release("2.0.0").copy(draft = true), release("1.9.0", "app.dmg"), release("1.8.0"))
+            listOf(release("2.0.0").copy(draft = true), release("1.9.0", "app.zip"), release("1.8.0"))
         }
         assertEquals(
             UpdateCheck.UpToDate(waitingForStable = false),

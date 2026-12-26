@@ -593,7 +593,7 @@ internal class SiloProvider(
             ?: state.versions.firstOrNull()?.fileId
             ?: throw ServerException(ServerFailure.NOT_FOUND)
         val attemptId = randomId()
-        val support = if (request.capabilities.directPlayAll) SiloDirectSupport.ANY else SiloDirectSupport.EXOPLAYER
+        val support = if (request.capabilities.directPlayAll) SiloDirectSupport.ANY else SiloDirectSupport.COMPATIBLE
         fun startBody(legacy: Boolean) = siloStartBody(
             installationId = installationId,
             fileId = fileId,

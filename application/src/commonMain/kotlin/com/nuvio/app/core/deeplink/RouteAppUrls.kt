@@ -5,7 +5,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 class RouteAppUrls(
-    private val playbackCallback: (String) -> Boolean,
     private val trackingCallback: (String) -> Unit,
     private val parse: (String) -> AppDeepLink?,
 ) {
@@ -14,7 +13,7 @@ class RouteAppUrls(
 
     fun handleUrl(url: String) {
         val normalized = url.trim()
-        if (normalized.isBlank() || playbackCallback(normalized)) return
+        if (normalized.isBlank()) return
         trackingCallback(normalized)
         parse(normalized)?.let { pending.value = it }
     }

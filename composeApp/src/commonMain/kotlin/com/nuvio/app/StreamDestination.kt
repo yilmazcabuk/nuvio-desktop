@@ -3,11 +3,9 @@ package com.nuvio.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,7 +46,6 @@ import com.nuvio.app.features.streams.StreamPreparation
 import com.nuvio.app.features.streams.StreamsRepository
 import com.nuvio.app.features.streams.StreamsScreen
 import com.nuvio.app.features.streams.shouldShowAutoPlayLoading
-import com.nuvio.app.features.streams.shouldUseLandscapeAutoPlayLoading
 import com.nuvio.app.features.streams.StreamsUiState
 import com.nuvio.app.features.streams.YouTubeStreamResolver
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
@@ -82,7 +79,6 @@ internal fun StreamDestination(
     p2pEnabled: Boolean,
     openExternalPlayback: suspend (PlayerLaunch) -> Boolean,
     openExternalStreamUrl: (String) -> Boolean,
-    onLandscapeLoadingChanged: (Boolean) -> Unit,
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)
     val launch = remember(route.launchId) {
@@ -474,13 +470,6 @@ internal fun StreamDestination(
         settings = playerSettings,
         manualSelection = launch.manualSelection,
     )
-    val useLandscapeLoading = autoPlayNavigationStarted || streamsUiState.shouldUseLandscapeAutoPlayLoading(
-        expectedRequestToken = expectedStreamsRequestToken,
-        settings = playerSettings,
-        manualSelection = launch.manualSelection,
-    )
-    SideEffect { onLandscapeLoadingChanged(useLandscapeLoading) }
-
     // With prefetching on, the first Usenet release opens once per search while the list is read.
     // Play claims that session; leaving the screen or the app drops it. Auto-play opens its own pick.
     val usenetPrefetchOwner = remember { Any() }
@@ -802,7 +791,7 @@ internal fun StreamDestination(
 
         // External players cannot be handed ClearKey keys.
         if (!forceInternal && externalPlayerSupported && stream.behaviorHints.clearKeys == null &&
-            (!isDesktop || stream.serverTarget == null) && (forceExternal || playerSettings.externalPlayerEnabled) &&
+            stream.serverTarget == null && (forceExternal || playerSettings.externalPlayerEnabled) &&
             playerSettings.canOpenExternally(playerLaunch.sourceHeaders)
         ) {
             streamRouteScope.launch {

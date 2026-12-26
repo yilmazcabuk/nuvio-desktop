@@ -31,11 +31,6 @@
     <string name="addons_badge_unavailable">Tidak Tersedia</string>
     <string name="addons_configure">Konfigurasi addon</string>
     <string name="addons_delete">Hapus addon</string>
-    <string name="addons_appstore_add_description">Bawa pustaka Anda ke Nuvio dengan addon yang Anda gunakan.</string>
-    <string name="addons_appstore_empty_subtitle">Tambahkan addon untuk mulai membangun pustaka Anda.</string>
-    <string name="addons_appstore_empty_title">Jadikan Nuvio milik Anda.</string>
-    <string name="addons_appstore_input_placeholder">URL Addon</string>
-    <string name="addons_appstore_install_button">Tambah Addon</string>
     <string name="store_empty_unavailable_title">Belum ada apa pun di sini</string>
     <string name="store_empty_unavailable_message">Addon yang Anda gunakan belum memiliki apa pun untuk ditampilkan di sini.</string>
     <string name="addons_empty_subtitle">Tambahkan URL manifes untuk mulai memuat katalog, metadata, streaming, atau subtitle ke Nuvio.</string>
@@ -418,9 +413,7 @@
     <string name="compose_settings_root_check_updates_description">Unduh versi terbaru</string>
     <string name="compose_settings_root_check_updates_title">Periksa pembaruan</string>
     <string name="compose_settings_root_content_discovery_description">Kelola addon dan sumber penemuan.</string>
-    <string name="compose_settings_root_content_discovery_description_appstore">Kelola addon dan pilih apa yang tampil di Nuvio.</string>
     <string name="compose_settings_root_downloads_description">Kelola film dan episode yang telah diunduh.</string>
-    <string name="compose_settings_root_downloads_description_appstore">Kelola yang Anda simpan di perangkat ini.</string>
     <string name="compose_settings_root_downloads_title">Unduhan</string>
     <string name="compose_settings_root_general_section">UMUM</string>
     <string name="compose_settings_root_integrations_description">Kelola integrasi yang tersedia</string>
@@ -451,12 +444,6 @@
     <string name="settings_licenses_attributions_mdblist_body">Nuvio menggunakan MDBList untuk rating dan data penyedia skor eksternal. Nuvio tidak berafiliasi atau didukung oleh MDBList.</string>
     <string name="settings_licenses_attributions_introdb_title">IntroDB</string>
     <string name="settings_licenses_attributions_introdb_body">Nuvio menggunakan API IntroDB untuk intro, rekap, kredit, dan pratinjau cap waktu yang disediakan komunitas yang digunakan oleh kontrol lewati. Nuvio tidak berafiliasi atau didukung oleh IntroDB.</string>
-    <string name="settings_licenses_attributions_mpvkit_title">MPVKit</string>
-    <string name="settings_licenses_attributions_mpvkit_body">Digunakan untuk pemutaran pada build iOS.</string>
-    <string name="settings_licenses_attributions_mpvkit_license">Sumber MPVKit saja dilisensikan di bawah LGPL v3.0. Bundle MPVKit, termasuk libmpv dan pustaka FFmpeg, juga dilisensikan di bawah LGPL v3.0.</string>
-    <string name="settings_licenses_attributions_exoplayer_title">AndroidX Media3 ExoPlayer 1.8.0</string>
-    <string name="settings_licenses_attributions_exoplayer_body">Digunakan untuk pemutaran pada build Android.</string>
-    <string name="settings_licenses_attributions_exoplayer_license">Dilisensikan di bawah Apache License, Versi 2.0.</string>
     <string name="compose_trakt_list_picker_loading">Memuat daftar Trakt Anda…</string>
     <string name="compose_trakt_list_picker_subtitle">Pilih tempat menyimpan judul ini di Trakt</string>
     <string name="action_donate">Donasi</string>
@@ -515,8 +502,6 @@
     <string name="settings_appearance_app_language">Bahasa Aplikasi</string>
     <string name="settings_appearance_app_language_sheet_title">Pilih Bahasa</string>
     <string name="settings_appearance_continue_watching_description">Pengaturan untuk bagian Lanjutkan Menonton.</string>
-    <string name="settings_appearance_liquid_glass">Liquid Glass</string>
-    <string name="settings_appearance_liquid_glass_description">Gunakan tab bar iPhone asli di iOS 26 dan yang lebih baru.</string>
     <string name="settings_appearance_poster_customization_description">Sesuaikan lebar kartu dan radius sudut.</string>
     <string name="settings_appearance_section_display">TAMPILAN</string>
     <string name="settings_appearance_section_home">BERANDA</string>
@@ -603,7 +588,6 @@
     <string name="settings_content_discovery_section_home">BERANDA</string>
     <string name="settings_content_discovery_section_sources">SUMBER</string>
     <string name="settings_content_discovery_addons_description">Pasang, hapus, perbarui, dan urutkan sumber konten Anda.</string>
-    <string name="settings_content_discovery_addons_description_appstore">Tambahkan dan kelola addon yang Anda gunakan dengan Nuvio.</string>
     <string name="settings_content_discovery_plugins_description">Pasang repositori scraper JavaScript dan uji penyedia secara internal.</string>
     <string name="settings_content_discovery_homescreen_description">Sesuaikan tata letak beranda, visibilitas konten, dan poster</string>
     <string name="settings_content_discovery_meta_screen_description">Pengaturan untuk layar detail dan episode.</string>
@@ -775,8 +759,6 @@
     <string name="settings_playback_enable_libass_description">Eksperimental: rendering ASS/SSA lanjutan (gaya, posisi, animasi)</string>
     <string name="settings_playback_external_player">Player Eksternal</string>
     <string name="settings_playback_external_player_app">Applikasi Pemutar Video Eksternal</string>
-    <string name="settings_playback_external_player_description_android">Buka pemutaran baru dengan aplikasi video bawaan Android atau pemilih sistem.</string>
-    <string name="settings_playback_external_player_description_ios">Buka pemutaran baru dengan pemutar video yang dipilih.</string>
     <string name="settings_playback_external_player_none_available">Tidak ada pemutar eksternal yang didukung</string>
     <string name="settings_playback_hold_speed">Kecepatan Putar saat Ditahan</string>
     <string name="settings_playback_hold_to_speed">Tahan untuk Mempercepat</string>
@@ -884,8 +866,6 @@
     <string name="settings_playback_timeout_instant">Instan</string>
     <string name="settings_playback_timeout_seconds">%1$sd</string>
     <string name="settings_playback_timeout_unlimited">Tak Terbatas</string>
-    <string name="settings_playback_tunneled_playback">Pemutaran Tunneled</string>
-    <string name="settings_playback_tunneled_playback_description">Sinkronisasi audio/video tingkat hardware. Dapat meningkatkan pemutaran di beberapa perangkat Android TV</string>
     <string name="settings_tmdb_enable_enrichment">Aktifkan Pengayaan TMDB</string>
     <string name="settings_tmdb_enable_enrichment_description">Gunakan TMDB sebagai sumber metadata untuk meningkatkan data addon</string>
     <string name="settings_tmdb_language_code_label">Kode bahasa</string>
@@ -978,14 +958,6 @@
     <string name="player_skip_intro">Lewati Intro</string>
     <string name="player_skip_outro">Lewati Outro</string>
     <string name="player_skip_recap">Lewati Rekap</string>
-    <string name="player_ios_preset_native_edr_label">EDR Asli</string>
-    <string name="player_ios_preset_native_edr_desc">Terbaik untuk iPhone dan iPad yang mendukung HDR.</string>
-    <string name="player_ios_preset_sdr_tone_mapped_label">Pemetaan nada SDR</string>
-    <string name="player_ios_preset_sdr_tone_mapped_desc">Putih dan hitam lebih konsisten pada output bergaya SDR.</string>
-    <string name="player_ios_preset_compatibility_label">Kompatibilitas</string>
-    <string name="player_ios_preset_compatibility_desc">Paling dekat dengan perilaku MPV iOS versi lama.</string>
-    <string name="player_ios_preset_custom_label">Kustom</string>
-    <string name="player_ios_preset_custom_desc">Gunakan nilai lanjutan di bawah.</string>
     <string name="compose_player_no_subtitles_found">Tidak ada subtitle ditemukan</string>
     <string name="lang_afrikaans">Afrikaans</string>
     <string name="lang_albanian">Albania</string>
@@ -1481,7 +1453,6 @@
     <string name="movie_status_post_production">Pasca Produksi</string>
     <string name="cd_switch_player_engine">Ganti mesin pemutar</string>
     <string name="cd_stream_info">Info stream</string>
-    <string name="player_engine_switching_manual_message">Beralih ke %1$s...</string>
     <string name="stream_info_section_source">SUMBER</string>
     <string name="stream_info_section_video">VIDEO</string>
     <string name="stream_info_section_audio">AUDIO</string>
@@ -1498,6 +1469,4 @@
     <string name="stream_info_subtitle_source_addon">Addon</string>
     <string name="stream_info_subtitle_source_embedded">Tertanam</string>
     <string name="stream_info_player_engine">Mesin Pemutar</string>
-    <string name="player_android_libmpv_output_gpu_next_desc">Renderer libmpv modern dengan pemrosesan berkualitas lebih tinggi.</string>
-    <string name="player_android_libmpv_output_gpu_desc">Renderer kompatibilitas untuk perangkat yang bermasalah dengan GPU next.</string>
 </resources>

@@ -14,7 +14,6 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.isWindows
 import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -59,10 +58,10 @@ class ResumeProgressMotionTest {
         compose.mainClock.advanceTimeByFrame()
         compose.runOnIdle { progress = 0.9f }
         compose.mainClock.advanceTimeBy(300)
-        assertEquals(if (isWindows) 0.2f else 0.9f, filled(), 0.01f)
+        assertEquals(0.2f, filled(), 0.01f)
         compose.runOnIdle { active = true }
         compose.mainClock.advanceTimeBy(64)
-        if (isWindows) assertTrue(filled() in 0.21f..0.88f)
+        assertTrue(filled() in 0.21f..0.88f)
         compose.mainClock.advanceTimeBy(300)
         assertEquals(0.9f, filled(), 0.01f)
 

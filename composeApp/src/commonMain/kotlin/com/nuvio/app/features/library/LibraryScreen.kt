@@ -67,8 +67,6 @@ import com.nuvio.app.core.ui.ScopedDisintegrationTracker
 import com.nuvio.app.core.ui.SkeletonBlock
 import com.nuvio.app.core.ui.nuvioConsumePointerEvents
 import com.nuvio.app.core.ui.posterGridColumnCountForViewport
-import com.nuvio.app.features.home.components.posterGridColumnCountForWidth
-import com.nuvio.app.isDesktop
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.rememberWindowsMotionEnabled
 import com.nuvio.app.core.ui.shimmer
@@ -97,7 +95,6 @@ import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.core.poster.CustomPosterScreen
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.core.poster.withCustomPosterUrl
-import com.nuvio.app.isWindows
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -177,7 +174,7 @@ fun LibraryScreen(
     }
     val coroutineScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
-    val reduceMotion = isWindows && !rememberWindowsMotionEnabled()
+    val reduceMotion = !rememberWindowsMotionEnabled()
 
     ScreenActivityEffect(listState) { screenActive ->
         if (!screenActive) listState.stopScroll()
@@ -320,12 +317,8 @@ fun LibraryScreen(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val posterCardStyle = rememberPosterCardStyleUiState()
-        val gridColumns = remember(maxWidth, maxHeight, posterCardStyle.widthDp, isDesktop) {
-            if (isDesktop) {
-                posterGridColumnCountForViewport(maxWidth, maxHeight, posterCardStyle.widthDp)
-            } else {
-                posterGridColumnCountForWidth(maxWidth)
-            }
+        val gridColumns = remember(maxWidth, maxHeight, posterCardStyle.widthDp) {
+            posterGridColumnCountForViewport(maxWidth, maxHeight, posterCardStyle.widthDp)
         }
 
         // Reveal the result group once, even when a filter leaves the first poster (the row key)
@@ -388,11 +381,7 @@ fun LibraryScreen(
                                         Crossfade(
                                             targetState = targetLayout,
                                             animationSpec = tween(
-                                                durationMillis = when {
-                                                    reduceMotion -> 0
-                                                    isWindows -> NuvioTokens.Motion.fastMillis
-                                                    else -> 140
-                                                },
+                                                durationMillis = if (reduceMotion) 0 else NuvioTokens.Motion.fastMillis,
                                             ),
                                             label = "libraryLayoutAction",
                                         ) { animatedTargetLayout ->
@@ -543,9 +532,8 @@ fun LibraryScreen(
 
                     else -> {
                         // Keep the Windows dropdown and its focus owner alive across sort changes.
-                        val sortSuffix = if (isWindows) "" else ":$effectiveSortOption"
                         item(
-                            key = "library-saved-controls:${uiState.sourceMode}:${displaySettings.layoutMode}$sortSuffix",
+                            key = "library-saved-controls:${uiState.sourceMode}:${displaySettings.layoutMode}",
                         ) {
                             LibrarySavedControls(
                                 layoutMode = displaySettings.layoutMode,
@@ -934,11 +922,7 @@ private fun LibraryChip(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
         color = windowsMotionColor(if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerLow),
-        border = if (isWindows || selected) {
-            BorderStroke(1.dp, windowsMotionColor(colorScheme.primary.copy(alpha = if (selected) 0.45f else 0f)))
-        } else {
-            null
-        },
+        border = BorderStroke(1.dp, windowsMotionColor(colorScheme.primary.copy(alpha = if (selected) 0.45f else 0f))),
     ) {
         Text(
             text = label,
@@ -953,7 +937,7 @@ private fun LibraryChip(
                     else -> colorScheme.onSurfaceVariant
                 },
             ),
-            fontWeight = if (isWindows || selected) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -1323,7 +1307,7 @@ private fun LazyListScope.librarySections(
                 ?.let { source -> onSectionViewAllClick?.let { { it(source, sortOption) } } },
             viewAllPillSize = NuvioViewAllPillSize.Compact,
             key = { entry -> entry.globalKey },
-            animatePlacement = !isWindows || rememberWindowsMotionEnabled(),
+            animatePlacement = rememberWindowsMotionEnabled(),
         ) { entry ->
             val item = entry.item
             val posterItem = remember(item, posterPattern) {

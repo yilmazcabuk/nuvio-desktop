@@ -21,7 +21,7 @@ import kotlin.math.max
  *
  * For seekable Matroska/WebM HTTP sources this reads the container's EBML metadata and Cues index
  * with HTTP range requests. Matroska recommends indexing every subtitle frame in Cues, so a normal
- * remux can expose the whole embedded subtitle timing timeline without playing or seeking ExoPlayer.
+ * remux can expose the whole embedded subtitle timing timeline without starting or seeking playback.
  *
  * This is deliberately best-effort. If range requests, Tracks, or subtitle Cues are unavailable,
  * AutoSync falls back to the existing live Media3 observation path.

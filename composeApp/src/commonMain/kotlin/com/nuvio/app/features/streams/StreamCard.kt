@@ -57,9 +57,7 @@ import com.nuvio.app.core.ui.nuvioDesktopDragScroll
 import com.nuvio.app.core.ui.SkeletonBlock
 import com.nuvio.app.core.ui.windowsMotionColor
 import com.nuvio.app.features.debrid.DebridProviders
-import com.nuvio.app.isDesktop
 import com.nuvio.app.features.usenet.isLabelBadge
-import com.nuvio.app.isWindows
 
 internal val LocalStreamHighlight = staticCompositionLocalOf<(StreamItem) -> String?> { { null } }
 
@@ -79,7 +77,6 @@ internal fun StreamCard(
     showAddonLogo: Boolean,
     badgePlacement: StreamBadgePlacement,
     onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
     onSecondaryClick: ((Offset) -> Unit)? = null,
     modifier: Modifier = Modifier,
     isCurrent: Boolean = false,
@@ -93,7 +90,7 @@ internal fun StreamCard(
     val hasBadges = badgeImages.isNotEmpty() || labelBadges.isNotEmpty() ||
         (showFileSizeBadges && stream.behaviorHints.videoSize != null)
     var cardPositionInRoot by remember { mutableStateOf(Offset.Zero) }
-    val hoverSource = if (isWindows && enabled) remember { MutableInteractionSource() } else null
+    val hoverSource = if (enabled) remember { MutableInteractionSource() } else null
     val hovered = hoverSource?.collectIsHoveredAsState()?.value == true
     val backgroundColor = windowsMotionColor(
         if (isCurrent) {
@@ -126,23 +123,16 @@ internal fun StreamCard(
                     Modifier
                 },
             )
-            .then(
-                if (isDesktop) {
-                    Modifier.onGloballyPositioned { coordinates ->
-                        cardPositionInRoot = coordinates.positionInRoot()
-                    }
-                } else {
-                    Modifier
-                },
-            )
+            .onGloballyPositioned { coordinates ->
+                cardPositionInRoot = coordinates.positionInRoot()
+            }
             .nuvioFocusBorder(cardShape)
             .combinedClickable(
                 enabled = enabled,
                 onClick = onClick,
-                onLongClick = if (isDesktop) null else onLongClick,
             )
             .secondaryClickAt(
-                if (isDesktop && enabled && onSecondaryClick != null) {
+                if (enabled && onSecondaryClick != null) {
                     { localPosition -> onSecondaryClick(cardPositionInRoot + localPosition) }
                 } else {
                     null
@@ -298,7 +288,7 @@ private fun StreamNameWithInstantService(
         null
     }
     val showInstantLabel = instantLabel != null
-    val allowMotion = !isWindows || rememberWindowsMotionEnabled()
+    val allowMotion = rememberWindowsMotionEnabled()
     val visibleState = remember(stream.streamLabel) {
         MutableTransitionState(showInstantLabel)
     }

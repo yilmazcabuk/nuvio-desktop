@@ -1,14 +1,12 @@
 package com.nuvio.app.core.storage
 
 import co.touchlab.kermit.Logger
-import com.nuvio.app.features.player.desktop.DesktopHostOs
 import com.sun.jna.Platform
 
 internal object DesktopJnaBootstrap {
     private val log = Logger.withTag("DesktopJnaBootstrap")
 
     fun configure() {
-        if (DesktopHostOs.current != DesktopHostOs.WINDOWS) return
         if (!System.getProperty("jna.boot.library.path").isNullOrBlank()) return
         runCatching {
             val libraryName = System.mapLibraryName("jnidispatch")

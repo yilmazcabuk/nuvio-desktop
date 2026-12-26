@@ -36,7 +36,6 @@
     <string name="cw_new_episode">புதிய எபிசோடு</string>
     <string name="cw_new_season">புதிய சீசன்</string>
     <string name="collections_editor_trakt_list_title_format">Trakt பட்டியல் %1$s</string>
-    <string name="external_player_android_system">Android கணினி பிளேயர்</string>
     <string name="p2p_consent_title">P2P ஸ்ட்ரீமிங்</string>
     <string name="p2p_consent_body">இந்த ஸ்ட்ரீம் peer-to-peer (P2P) தொழில்நுட்பத்தைப் பயன்படுத்துகிறது. P2P-ஐ இயக்குவதன் மூலம், நீங்கள் பின்வருவனவற்றை ஏற்றுக்கொள்கிறீர்கள்:
 

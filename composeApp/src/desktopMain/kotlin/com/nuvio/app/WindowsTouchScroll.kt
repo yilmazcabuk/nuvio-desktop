@@ -22,7 +22,6 @@ import kotlin.math.abs
 private var windowsTouchQueue: WindowsTouchEventQueue? = null
 
 internal fun installWindowsTouchScroll() {
-    if (!System.getProperty("os.name", "").startsWith("Windows", ignoreCase = true)) return
     if (windowsTouchQueue != null) return
     runCatching {
         val queue = WindowsTouchEventQueue()
@@ -58,7 +57,6 @@ internal class WindowsTouchEventQueue : EventQueue() {
 // input so existing scroll containers (including nested rails) can handle them.
 @OptIn(ExperimentalComposeUiApi::class)
 internal fun Modifier.windowsTouchScroll(): Modifier {
-    if (!System.getProperty("os.name", "").startsWith("Windows", ignoreCase = true)) return this
     return touchScrollFallback(
         isTouchPress = { event ->
             val native = event.awtEventOrNull

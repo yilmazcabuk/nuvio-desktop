@@ -78,13 +78,9 @@ import com.nuvio.app.core.ui.ArtworkBackdrop
 import com.nuvio.app.core.ui.LocalOnBackdrop
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.desktopPageHorizontalPaddingForWidth
-import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
-import com.nuvio.app.core.ui.NuvioBottomSheetDivider
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
-import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.backdropControlColor
-import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.windowsGroupReveal
 import com.nuvio.app.core.ui.windowsMotionColor
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
@@ -95,8 +91,6 @@ import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.downloads.toastMessage
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
 import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.shimmer
@@ -113,8 +107,6 @@ import com.nuvio.app.features.servers.serverDownloadMessage
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watched.watchedItemKeys
-import com.nuvio.app.isDesktop
-import com.nuvio.app.navigation.LocalUseNativeNavigation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -180,8 +172,7 @@ fun StreamsScreen(
         WatchedRepository.ensureLoaded()
         WatchedRepository.uiState
     }.collectAsStateWithLifecycle()
-    val dominantColorEnabled = isDesktop &&
-        metaScreenSettings.backgroundMode == MetaScreenBackgroundMode.DominantColor
+    val dominantColorEnabled = metaScreenSettings.backgroundMode == MetaScreenBackgroundMode.DominantColor
     remember {
         if (AppFeaturePolicy.downloadsEnabled) {
             DownloadsRepository.ensureLoaded()
@@ -287,9 +278,6 @@ fun StreamsScreen(
                 onStreamSelected = { stream, positionMs, progressFraction ->
                     onStreamSelected(stream, positionMs, progressFraction)
                 },
-                onStreamLongPress = { stream ->
-                    streamActionsTarget = StreamActionsTarget(stream = stream)
-                },
                 onStreamSecondaryClick = { stream, position ->
                     streamActionsTarget = StreamActionsTarget(stream = stream, anchorInRoot = position)
                 },
@@ -314,9 +302,6 @@ fun StreamsScreen(
                 onStreamSelected = { stream, positionMs, progressFraction ->
                     onStreamSelected(stream, positionMs, progressFraction)
                 },
-                onStreamLongPress = { stream ->
-                    streamActionsTarget = StreamActionsTarget(stream = stream)
-                },
                 onStreamSecondaryClick = { stream, position ->
                     streamActionsTarget = StreamActionsTarget(stream = stream, anchorInRoot = position)
                 },
@@ -330,31 +315,24 @@ fun StreamsScreen(
                 .padding(LocalVerticalBarPadding.current)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
                 .padding(
-                    start = if (isDesktop) desktopPageHorizontalPaddingForWidth(maxWidth.value) else 12.dp,
-                    top = if (isDesktop) 32.dp else 8.dp,
+                    start = desktopPageHorizontalPaddingForWidth(maxWidth.value),
+                    top = 32.dp,
                 ),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             NuvioBackButton(
                 onClick = onBack,
-                modifier = if (isDesktop) Modifier else Modifier.size(40.dp),
-                containerColor = if (isDesktop) {
-                    Color.Black.copy(alpha = 0.34f)
-                } else {
-                    MaterialTheme.colorScheme.background.copy(alpha = 0.45f)
-                },
+                containerColor = Color.Black.copy(alpha = 0.34f),
                 showContainerOnDesktop = true,
                 contentColor = MaterialTheme.colorScheme.onBackground,
-                buttonSize = if (isDesktop) 48.dp else 40.dp,
-                iconSize = if (isDesktop) 24.dp else 20.dp,
+                buttonSize = 48.dp,
+                iconSize = 24.dp,
             )
 
         }
 
-
         StreamActionsHost(
             target = streamActionsTarget,
-            useDesktopContextMenu = isDesktop,
             externalPlayerSupported = AppFeaturePolicy.externalPlayerSupported &&
                 playerSettings.canOpenExternally(streamActionsTarget?.stream?.behaviorHints?.proxyHeaders?.request),
             externalPlayerEnabled = AppFeaturePolicy.externalPlayerSupported && playerSettings.externalPlayerEnabled,
@@ -475,7 +453,6 @@ private fun MobileStreamsLayout(
     resumePositionMs: Long?,
     resumeProgressFraction: Float?,
     onStreamSelected: (stream: StreamItem, resumePositionMs: Long?, resumeProgressFraction: Float?) -> Unit,
-    onStreamLongPress: (StreamItem) -> Unit,
     onStreamSecondaryClick: (StreamItem, Offset) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
@@ -527,7 +504,6 @@ private fun MobileStreamsLayout(
                     debridEnabled = debridEnabled,
                     appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
                     onStreamSelected = onStreamSelected,
-                    onStreamLongPress = onStreamLongPress,
                     onStreamSecondaryClick = onStreamSecondaryClick,
                     resumePositionMs = resumePositionMs,
                     resumeProgressFraction = resumeProgressFraction,
@@ -752,7 +728,6 @@ internal fun StreamList(
     debridEnabled: Boolean,
     appendInstantServiceToDefaultName: Boolean,
     onStreamSelected: (stream: StreamItem, resumePositionMs: Long?, resumeProgressFraction: Float?) -> Unit,
-    onStreamLongPress: (StreamItem) -> Unit,
     onStreamSecondaryClick: (StreamItem, Offset) -> Unit,
     resumePositionMs: Long?,
     resumeProgressFraction: Float?,
@@ -861,7 +836,6 @@ internal fun StreamList(
                             torrentNotSupportedText = torrentNotSupportedText,
                             fetchingText = fetchingText,
                             onStreamSelected = onStreamSelected,
-                            onStreamLongPress = onStreamLongPress,
                             onStreamSecondaryClick = onStreamSecondaryClick,
                             resumePositionMs = resumePositionMs,
                             resumeProgressFraction = resumeProgressFraction,
@@ -943,7 +917,6 @@ private fun LazyListScope.streamSection(
     torrentNotSupportedText: String,
     fetchingText: String,
     onStreamSelected: (stream: StreamItem, resumePositionMs: Long?, resumeProgressFraction: Float?) -> Unit,
-    onStreamLongPress: (StreamItem) -> Unit,
     onStreamSecondaryClick: (StreamItem, Offset) -> Unit,
     resumePositionMs: Long?,
     resumeProgressFraction: Float?,
@@ -997,11 +970,6 @@ private fun LazyListScope.streamSection(
                         onStreamSelected(stream, resumePositionMs, resumeProgressFraction)
                     } else if (isUnsupportedTorrentStream) {
                         NuvioToastController.show(torrentNotSupportedText)
-                    }
-                },
-                onLongClick = {
-                    if (stream.playableDirectUrl != null || stream.shouldOpenExternally || stream.isAddonDebridCandidate) {
-                        onStreamLongPress(stream)
                     }
                 },
                 onSecondaryClick = { position ->
@@ -1109,13 +1077,12 @@ private fun StreamSourceHeader(
 
 private data class StreamActionsTarget(
     val stream: StreamItem,
-    val anchorInRoot: Offset? = null,
+    val anchorInRoot: Offset,
 )
 
 @Composable
 private fun StreamActionsHost(
     target: StreamActionsTarget?,
-    useDesktopContextMenu: Boolean,
     externalPlayerSupported: Boolean,
     externalPlayerEnabled: Boolean,
     showDownloadAction: Boolean,
@@ -1126,31 +1093,17 @@ private fun StreamActionsHost(
 ) {
     if (target == null) return
 
-    if (useDesktopContextMenu) {
-        val anchor = target.anchorInRoot ?: return
-        DesktopStreamActionsMenu(
-            stream = target.stream,
-            anchorInRoot = anchor,
-            externalPlayerSupported = externalPlayerSupported,
-            externalPlayerEnabled = externalPlayerEnabled,
-            showDownloadAction = showDownloadAction,
-            onDismiss = onDismiss,
-            onCopyLink = onCopyLink,
-            onDownload = onDownload,
-            onOpen = onOpen,
-        )
-    } else {
-        StreamActionsSheet(
-            stream = target.stream,
-            externalPlayerSupported = externalPlayerSupported,
-            externalPlayerEnabled = externalPlayerEnabled,
-            showDownloadAction = showDownloadAction,
-            onDismiss = onDismiss,
-            onCopyLink = onCopyLink,
-            onDownload = onDownload,
-            onOpen = onOpen,
-        )
-    }
+    DesktopStreamActionsMenu(
+        stream = target.stream,
+        anchorInRoot = target.anchorInRoot,
+        externalPlayerSupported = externalPlayerSupported,
+        externalPlayerEnabled = externalPlayerEnabled,
+        showDownloadAction = showDownloadAction,
+        onDismiss = onDismiss,
+        onCopyLink = onCopyLink,
+        onDownload = onDownload,
+        onOpen = onOpen,
+    )
 }
 
 private data class DesktopStreamAction(
@@ -1335,108 +1288,6 @@ internal fun positionContextMenuAxis(
         pointer - popupExtent
     }
     return preferred.coerceIn(minimum, maximum)
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun StreamActionsSheet(
-    stream: StreamItem?,
-    externalPlayerSupported: Boolean,
-    externalPlayerEnabled: Boolean,
-    showDownloadAction: Boolean,
-    onDismiss: () -> Unit,
-    onCopyLink: (StreamItem) -> Unit,
-    onDownload: (StreamItem) -> Unit,
-    onOpen: (StreamItem, openExternally: Boolean) -> Unit,
-) {
-    if (stream == null) return
-
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val coroutineScope = rememberCoroutineScope()
-
-    NuvioModalBottomSheet(
-        onDismissRequest = {
-            coroutineScope.launch {
-                dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
-            }
-        },
-        sheetState = sheetState,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = nuvioSafeBottomPadding(16.dp)),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = stream.streamLabel,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                stream.streamSubtitle
-                    ?.takeIf { it.isNotBlank() }
-                    ?.let { subtitle ->
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-            }
-
-            NuvioBottomSheetDivider()
-            NuvioBottomSheetActionRow(
-                icon = SolarIcons.ContentCopy,
-                title = stringResource(Res.string.streams_copy_link),
-                onClick = {
-                    onCopyLink(stream)
-                    coroutineScope.launch {
-                        dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
-                    }
-                },
-            )
-            if (externalPlayerSupported) {
-                NuvioBottomSheetActionRow(
-                    icon = SolarIcons.OpenInNew,
-                    title = stringResource(
-                        if (externalPlayerEnabled) {
-                            Res.string.streams_open_internal_player
-                        } else {
-                            Res.string.streams_open_external_player
-                        },
-                    ),
-                    onClick = {
-                        onOpen(stream, !externalPlayerEnabled)
-                        coroutineScope.launch {
-                            dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
-                        }
-                    },
-                )
-            }
-            if (showDownloadAction) {
-                NuvioBottomSheetActionRow(
-                    icon = SolarIcons.Download,
-                    title = stringResource(Res.string.streams_download_file),
-                    onClick = {
-                        onDownload(stream)
-                        coroutineScope.launch {
-                            dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
-                        }
-                    },
-                )
-            }
-        }
-    }
 }
 
 private fun Long.toPlaybackClock(): String {

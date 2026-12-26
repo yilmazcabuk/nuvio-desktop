@@ -46,7 +46,7 @@ internal object TrailerExtractionPlatform {
     private val playerAlignedDns = object : Dns {
         override fun lookup(hostname: String): List<InetAddress> {
             val addresses = Dns.SYSTEM.lookup(hostname)
-            return if (com.nuvio.app.isWindows && hasGlobalIpv6Address) {
+            return if (hasGlobalIpv6Address) {
                 addresses.sortedBy { it !is Inet6Address }
             } else {
                 addresses
@@ -70,12 +70,6 @@ internal object TrailerExtractionPlatform {
         .followSslRedirects(true)
         .dns(playerAlignedDns)
         .build()
-
-    fun supportsSeparateVideo(candidate: StreamCandidate): Boolean =
-        com.nuvio.app.isWindows || candidate.ext == "mp4"
-
-    fun supportsSeparateAudio(candidate: StreamCandidate): Boolean =
-        com.nuvio.app.isWindows || candidate.ext == "m4a"
 
     fun diagnostic(message: String) {
         if (diagnosticsEnabled) {
@@ -104,7 +98,7 @@ internal object TrailerExtractionPlatform {
     ): TrailerPlaybackSource? = withContext(Dispatchers.IO) {
         val candidates = TrailerCandidates(bestManifest, bestProgressive, bestVideo, bestAudio)
         val selection = candidates.selectPairedStreams(
-            alwaysPreferSeparate = com.nuvio.app.isWindows,
+            alwaysPreferSeparate = true,
             probe = ::resolveReachableUrlOrNull,
             onVideoBlocked = { diagnostic("blocked stage=video_probe candidate=${bestVideo.diagnosticSummary()}") },
             onAudioBlocked = { diagnostic("blocked stage=audio_probe candidate=${bestAudio.diagnosticSummary()}") },

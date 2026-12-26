@@ -4,11 +4,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,46 +27,35 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.controller.rememberIsControllerNavigationActive
-import com.nuvio.app.isDesktop
 import kotlin.concurrent.Volatile
 
 fun Modifier.nuvioFocusBorder(
     shape: Shape,
     borderWidth: Dp = 3.dp,
-): Modifier = if (!isDesktop) {
+): Modifier = composed {
+    var focused by remember { mutableStateOf(false) }
     this
-} else {
-    composed {
-        var focused by remember { mutableStateOf(false) }
-        this
-            .onFocusChanged { focused = it.isFocused }
-            .nuvioFocusBorder(shape, focused, borderWidth)
-    }
+        .onFocusChanged { focused = it.isFocused }
+        .nuvioFocusBorder(shape, focused, borderWidth)
 }
 
 fun Modifier.nuvioFocusBorder(
     shape: Shape,
     focused: Boolean,
     borderWidth: Dp = 3.dp,
-): Modifier = if (!isDesktop) {
-    this
-} else {
-    composed {
-        val navigating = rememberIsControllerNavigationActive()
-        val palette = MaterialTheme.themePalette
-        if (focused && navigating) {
-            border(width = borderWidth, brush = palette.focusRingBrush(), shape = shape)
-        } else {
-            this
-        }
+): Modifier = composed {
+    val navigating = rememberIsControllerNavigationActive()
+    val palette = MaterialTheme.themePalette
+    if (focused && navigating) {
+        border(width = borderWidth, brush = palette.focusRingBrush(), shape = shape)
+    } else {
+        this
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun rememberFocusBringIntoViewSpec(): BringIntoViewSpec {
-    val current = LocalBringIntoViewSpec.current
-    if (!isDesktop) return current
     val margin = with(LocalDensity.current) { 48.dp.toPx() }
     return remember(margin) { EdgeMarginBringIntoViewSpec(margin) }
 }
@@ -92,16 +79,14 @@ private class EdgeMarginBringIntoViewSpec(private val margin: Float) : BringInto
 fun Modifier.nuvioAutoFocusFirst(): Modifier = composed {
     val focusManager = LocalFocusManager.current
     LaunchedEffect(Unit) {
-        if (isDesktop) {
-            focusManager.clearFocus()
-            // Screens that open with a hero or a header should still start on content, so prefer
-            // the first shelf item over whatever happens to be focusable first in the tree.
-            repeat(6) {
-                if (FirstPosterEntry.request()) return@LaunchedEffect
-                withFrameNanos { }
-            }
-            focusManager.moveFocus(FocusDirection.Next)
+        focusManager.clearFocus()
+        // Screens that open with a hero or a header should still start on content, so prefer
+        // the first shelf item over whatever happens to be focusable first in the tree.
+        repeat(6) {
+            if (FirstPosterEntry.request()) return@LaunchedEffect
+            withFrameNanos { }
         }
+        focusManager.moveFocus(FocusDirection.Next)
     }
     this
 }

@@ -92,7 +92,6 @@ import com.nuvio.app.features.trailer.TrailerPlaybackSource
 import com.nuvio.app.features.tracking.TrackingMembershipApplyResult
 import com.nuvio.app.features.tracking.TrackingProviderId
 import com.nuvio.app.features.watching.application.WatchingActions
-import com.nuvio.app.isDesktop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
@@ -122,10 +121,6 @@ internal fun HomePosterHoverPreview(
     anchorInteractionSource: MutableInteractionSource? = null,
     content: @Composable (Modifier) -> Unit,
 ) {
-    if (!isDesktop) {
-        content(modifier)
-        return
-    }
 
     val posterCardStyle = rememberPosterCardStyleUiState()
     val trailerPlaybackEnabled = AppFeaturePolicy.trailerPlaybackMode == TrailerPlaybackMode.IN_APP &&

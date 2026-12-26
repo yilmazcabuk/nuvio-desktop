@@ -18,7 +18,6 @@ import com.nuvio.app.controller.audio.DesktopControllerSound
 import com.nuvio.app.controller.rememberIsControllerNavigationActive
 import com.nuvio.app.features.player.PlayerCommand
 import com.nuvio.app.features.player.PlayerControllerBridge
-import com.nuvio.app.features.player.desktop.DesktopHostOs
 import java.awt.AWTEvent
 import java.awt.Component
 import java.awt.Cursor
@@ -176,10 +175,10 @@ private fun deepestMouseTarget(component: java.awt.Component): java.awt.Componen
     return component.takeIf { it.isVisible && it.mouseMotionListeners.isNotEmpty() }
 }
 
-internal fun KeyEvent.navigationShortcut(mac: Boolean): XboxButton? {
+internal fun KeyEvent.navigationShortcut(): XboxButton? {
     if (isAltDown || isAltGraphDown) return null
     if (isControlDown && keyCode == KeyEvent.VK_TAB) return if (isShiftDown) XboxButton.LB else XboxButton.RB
-    if (!isShiftDown && (isControlDown || mac && isMetaDown)) {
+    if (!isShiftDown && isControlDown) {
         if (keyCode == KeyEvent.VK_K) return XboxButton.Y
         if (keyCode == KeyEvent.VK_B) return XboxButton.Menu
     }
@@ -199,7 +198,7 @@ actual fun PlatformKeyboardNavigationHost() {
     DesktopKeyboardShortcutHost()
 
     // Controller polling + navigation feedback sounds. DesktopControllerInput normalises XInput
-    // (Windows) and SDL2 (Linux/macOS) into the same spatial-engine events.
+    // into spatial-engine events.
     DisposableEffect(Unit) {
         DesktopControllerSound.install()
         DesktopControllerInput.start()
@@ -296,7 +295,7 @@ actual fun PlatformKeyboardNavigationHost() {
             // handlers (Y=Search, LB/RB=Tabs, Menu=Navigation, X=Options) and are ignored inside
             // the player, where those keys belong to playback.
             if (!isPlayerActive) {
-                val shortcut = event.navigationShortcut(DesktopHostOs.current == DesktopHostOs.MACOS)
+                val shortcut = event.navigationShortcut()
                 if (shortcut != null && ControllerManager.dispatchKeyboardShortcut(shortcut)) {
                     return@KeyEventDispatcher true
                 }

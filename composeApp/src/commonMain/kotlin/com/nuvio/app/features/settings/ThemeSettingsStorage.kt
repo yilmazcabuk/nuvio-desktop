@@ -7,7 +7,6 @@ import com.nuvio.app.core.sync.decodeSyncString
 import com.nuvio.app.core.sync.encodeSyncBoolean
 import com.nuvio.app.core.sync.encodeSyncString
 import com.nuvio.app.features.profiles.ProfileRepository
-import com.nuvio.app.isDesktop
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -73,12 +72,8 @@ internal object ThemeSettingsStorage : PreferenceStorage("nuvio_theme_settings")
         applySelectedAppLanguage(loadSelectedAppLanguage() ?: AppLanguage.DEVICE.code)
     }
 
-    fun loadSelectedAppLanguage(): String? {
-        store.getString(selectedAppLanguageKey)?.let { return it }
-        if (isDesktop) return defaultDesktopLanguage()
-        // Older mobile installations kept this device preference under the profile.
-        return store.getString(ProfileScopedKey.of(selectedAppLanguageKey))?.also(::saveSelectedAppLanguage)
-    }
+    fun loadSelectedAppLanguage(): String? =
+        store.getString(selectedAppLanguageKey) ?: defaultDesktopLanguage()
 
     fun saveSelectedAppLanguage(languageCode: String) {
         store.putString(selectedAppLanguageKey, languageCode)
@@ -119,7 +114,6 @@ internal object ThemeSettingsStorage : PreferenceStorage("nuvio_theme_settings")
         payload.decodeSyncString(desktopNavigationLayoutKey)?.let(::saveDesktopNavigationLayout)
         payload.decodeSyncString(navBarStyleKey)?.let(::saveNavBarStyle)
         payload.decodeSyncBoolean(navBarGlowEnabledKey)?.let(::saveNavBarGlowEnabled)
-        val fallback = if (isDesktop) AppLanguage.ENGLISH else AppLanguage.DEVICE
-        applySelectedAppLanguage(loadSelectedAppLanguage() ?: fallback.code)
+        applySelectedAppLanguage(loadSelectedAppLanguage() ?: AppLanguage.ENGLISH.code)
     }
 }

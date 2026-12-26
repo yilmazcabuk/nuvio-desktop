@@ -12,19 +12,17 @@ internal data class DesktopSentryMetadata(
 
 internal fun currentDesktopSentryMetadata(): DesktopSentryMetadata =
     desktopSentryMetadata(
-        osName = System.getProperty("os.name").orEmpty(),
         osArchitecture = System.getProperty("os.arch").orEmpty(),
-        versionName = AppVersionConfig.DESKTOP_VERSION_NAME,
-        versionCode = AppVersionConfig.DESKTOP_VERSION_CODE,
+        versionName = AppVersionConfig.VERSION_NAME,
+        versionCode = AppVersionConfig.VERSION_CODE,
     )
 
 internal fun desktopSentryMetadata(
-    osName: String,
     osArchitecture: String,
     versionName: String,
     versionCode: Int,
 ): DesktopSentryMetadata {
-    val platform = normalizeDesktopPlatform(osName)
+    val platform = "windows"
     val architecture = normalizeDesktopArchitecture(osArchitecture)
     return DesktopSentryMetadata(
         platform = platform,
@@ -32,16 +30,6 @@ internal fun desktopSentryMetadata(
         release = "com.nuvio.media.desktop@$versionName+$versionCode",
         distribution = "$versionCode-$platform-$architecture",
     )
-}
-
-private fun normalizeDesktopPlatform(osName: String): String {
-    val normalized = osName.lowercase(Locale.ROOT)
-    return when {
-        normalized.contains("mac") -> "macos"
-        normalized.contains("win") -> "windows"
-        normalized.contains("linux") -> "linux"
-        else -> "other"
-    }
 }
 
 private fun normalizeDesktopArchitecture(osArchitecture: String): String =

@@ -12,7 +12,6 @@ import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.library.LocalLibraryMembershipLookup
 import com.nuvio.app.features.home.PosterShape
-import com.nuvio.app.isDesktop
 
 @Composable
 fun HomePosterCard(
@@ -45,7 +44,7 @@ fun HomePosterCard(
         }
     }
 
-    val sharedHoverSource = if (isDesktop && posterCardStyle.hoverPreviewEnabled) {
+    val sharedHoverSource = if (posterCardStyle.hoverPreviewEnabled) {
         remember { MutableInteractionSource() }
     } else {
         null

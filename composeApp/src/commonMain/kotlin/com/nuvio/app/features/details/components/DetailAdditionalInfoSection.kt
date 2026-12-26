@@ -23,7 +23,6 @@ import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.i18n.localizedMediaStatusLabel
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.formatRuntimeForDisplay
-import com.nuvio.app.isDesktop
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -63,7 +62,7 @@ fun DetailAdditionalInfoSection(
         showHeader = showHeader,
     ) {
         Column(
-            modifier = if (isDesktop) Modifier.widthIn(max = 720.dp) else Modifier,
+            modifier = Modifier.widthIn(max = 720.dp),
         ) {
             rows.forEachIndexed { index, (label, value) ->
                 DetailInfoRow(
@@ -90,16 +89,12 @@ private fun DetailInfoRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 10.dp),
-            horizontalArrangement = if (isDesktop) {
-                Arrangement.Start
-            } else {
-                Arrangement.SpaceBetween
-            },
+            horizontalArrangement = Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = label,
-                modifier = if (isDesktop) Modifier.width(176.dp) else Modifier,
+                modifier = Modifier.width(176.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
                 fontWeight = FontWeight.SemiBold,
@@ -112,7 +107,7 @@ private fun DetailInfoRow(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Medium,
-                textAlign = if (isDesktop) TextAlign.Start else TextAlign.End,
+                textAlign = TextAlign.Start,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

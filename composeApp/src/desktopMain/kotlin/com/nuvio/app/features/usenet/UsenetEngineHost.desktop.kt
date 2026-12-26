@@ -2,7 +2,6 @@ package com.nuvio.app.features.usenet
 
 import com.nuvio.app.core.storage.DesktopCache
 import com.nuvio.app.core.storage.DesktopStorage
-import com.nuvio.app.features.player.desktop.DesktopHostOs
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -10,32 +9,14 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/**
- * The engine executable this build ships: the release pinned in `usenet-engine.json`, fetched by
- * Gradle for the build's platform. macOS keeps it in the app bundle's resources, where packaging
- * signs it; Windows and Linux carry it in the app's jar and copy it to the cache before starting it.
- */
+/** Gradle pins the Windows x64 executable and packages it in the application JAR. */
 internal object DesktopUsenetEngineBinary {
     /** Set to an engine built from source to run it instead, as `-Dnuvio.usenet.engine=/path`. */
     private const val OVERRIDE_PROPERTY = "nuvio.usenet.engine"
 
-    /** Whether an engine is built for this computer: Windows and Linux on x64, and macOS. */
-    val isAvailable: Boolean by lazy {
-        val x64 = System.getProperty("os.arch").orEmpty().lowercase(Locale.ROOT) in setOf("amd64", "x86_64", "x64")
-        when (DesktopHostOs.current) {
-            DesktopHostOs.MACOS -> true
-            DesktopHostOs.WINDOWS, DesktopHostOs.LINUX -> x64
-            DesktopHostOs.UNKNOWN -> false
-        }
-    }
-
-    private val directory: String get() = when (DesktopHostOs.current) {
-        DesktopHostOs.MACOS -> "macos"
-        DesktopHostOs.WINDOWS -> "windows"
-        else -> "linux"
-    }
-
-    private val name: String get() = if (DesktopHostOs.current == DesktopHostOs.WINDOWS) "nuvio-usenet.exe" else "nuvio-usenet"
+    private const val FILE_NAME = "nuvio-usenet.exe"
+    val isAvailable: Boolean =
+        System.getProperty("os.arch").orEmpty().lowercase(Locale.ROOT) in setOf("amd64", "x86_64", "x64")
 
     /** The executable to start; null when this build has none. */
     fun resolve(): File? {
@@ -47,21 +28,18 @@ internal object DesktopUsenetEngineBinary {
     private fun packaged(): File? =
         System.getProperty("compose.application.resources.dir")
             ?.takeIf(String::isNotBlank)
-            ?.let { File(it, "native/$directory/$name") }
+            ?.let { File(it, "native/windows/$FILE_NAME") }
             ?.takeIf(File::isFile)
 
     private fun extracted(): File? {
-        val resource = DesktopUsenetEngineBinary::class.java.getResource("/native/$directory/$name") ?: return null
-        val file = DesktopCache.installVersionedResources("nuvio-usenet/$directory", mapOf(name to resource))
-            .resolve(name)
+        val resource = DesktopUsenetEngineBinary::class.java.getResource("/native/windows/$FILE_NAME") ?: return null
+        return DesktopCache.installVersionedResources("nuvio-usenet/windows", mapOf(FILE_NAME to resource))
+            .resolve(FILE_NAME)
             .toFile()
-        // A copied file keeps no execute permission on Linux.
-        if (!file.canExecute()) file.setExecutable(true, true)
-        return file
     }
 }
 
-/** Runs the engine as a child process, as Android does. */
+/** Runs the engine as a child process. */
 internal class DesktopUsenetEngineHost : UsenetEngineHost {
     @Volatile private var process: Process? = null
 
@@ -72,7 +50,7 @@ internal class DesktopUsenetEngineHost : UsenetEngineHost {
     override val nzbCacheDir: String
         get() = DesktopStorage.cacheDir.resolve(UsenetSidecar.NZB_CACHE_DIR).toString()
 
-    // The engine reads the system's trust store itself on Windows, macOS and Linux.
+    // The engine reads the system's trust store itself on Windows.
     override fun certificates(): List<String> = emptyList()
 
     override fun start(bootstrap: String, mark: (String) -> Unit): String {

@@ -19,7 +19,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
-import com.nuvio.app.isDesktop
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.jetbrains_sans_bold
 import nuvio.composeapp.generated.resources.jetbrains_sans_regular
@@ -204,7 +203,7 @@ private const val NuvioDesktopMinUiScale = 1f
 private const val NuvioDesktopMaxUiScale = 1.18f
 
 internal fun desktopUiScaleForWindow(widthDp: Float, heightDp: Float): Float {
-    if (!isDesktop || widthDp <= 0f || heightDp <= 0f) return NuvioDesktopMinUiScale
+    if (widthDp <= 0f || heightDp <= 0f) return NuvioDesktopMinUiScale
 
     val rawScale = minOf(
         widthDp / NuvioDesktopBaseWidthDp,
@@ -229,16 +228,12 @@ fun NuvioTheme(
     val tokens = defaultNuvioThemeTokens(palette, amoled = amoled, colorScheme = colorScheme)
 
     val density = LocalDensity.current
-    val effectiveDesktopUiScale = if (isDesktop) {
-        desktopUiScale.coerceIn(NuvioDesktopMinUiScale, NuvioDesktopMaxUiScale)
-    } else {
-        NuvioDesktopMinUiScale
-    }
+    val effectiveDesktopUiScale = desktopUiScale.coerceIn(NuvioDesktopMinUiScale, NuvioDesktopMaxUiScale)
     CompositionLocalProvider(
         LocalNuvioPlatformDensity provides density,
         LocalDensity provides Density(
             density = density.density * effectiveDesktopUiScale,
-            fontScale = if (isDesktop) NuvioDesktopFontScale else 1f,
+            fontScale = NuvioDesktopFontScale,
         ),
         LocalNuvioThemeTokens provides tokens,
         LocalNuvioTypeScale provides NuvioTypeTokens,

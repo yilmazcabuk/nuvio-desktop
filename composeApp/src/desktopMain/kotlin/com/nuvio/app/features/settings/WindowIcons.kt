@@ -3,7 +3,6 @@ package com.nuvio.app.features.settings
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import com.nuvio.app.features.player.desktop.DesktopHostOs
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.nio.ByteBuffer
@@ -17,18 +16,12 @@ internal val AppIconOption.desktopIconPath: String
     get() = "icons/app-icon-$key-transparent"
 
 internal fun windowsIconPreview(icon: AppIconOption): Painter? {
-    if (DesktopHostOs.current != DesktopHostOs.WINDOWS) return null
     return icon.windowIcons().maxByOrNull { it.width }?.let { BitmapPainter(it.toComposeImageBitmap()) }
 }
 
-internal fun AppIconOption.windowIcons(os: DesktopHostOs = DesktopHostOs.current): List<BufferedImage> =
+internal fun AppIconOption.windowIcons(): List<BufferedImage> =
     runCatching {
-        if (os == DesktopHostOs.WINDOWS) {
-            windowsIcons.computeIfAbsent(this) { readWindowsIcons(it) }
-        } else {
-            val stream = AppIconOption::class.java.getResourceAsStream("/$desktopIconPath.png")
-            listOfNotNull(stream?.use { ImageIO.read(it) })
-        }
+        windowsIcons.computeIfAbsent(this) { readWindowsIcons(it) }
     }.getOrDefault(emptyList())
 
 private fun readWindowsIcons(icon: AppIconOption): List<BufferedImage> {

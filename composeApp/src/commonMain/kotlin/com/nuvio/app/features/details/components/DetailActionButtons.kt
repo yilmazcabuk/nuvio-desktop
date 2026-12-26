@@ -56,7 +56,6 @@ import com.nuvio.app.core.ui.secondaryClick
 import com.nuvio.app.core.ui.backdropControlColor
 import com.nuvio.app.core.ui.windowsGroupReveal
 import com.nuvio.app.core.ui.windowsMotionColor
-import com.nuvio.app.isDesktop
 import kotlinx.coroutines.delay
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_play
@@ -370,10 +369,6 @@ internal fun DetailIconAction(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ActionTooltip(label: String, content: @Composable () -> Unit) {
-    if (!isDesktop) {
-        content()
-        return
-    }
     val interaction = remember { MutableInteractionSource() }
     val pointerOver by interaction.collectIsHoveredAsState()
     val hovered = pointerOver && !rememberIsControllerNavigationActive()

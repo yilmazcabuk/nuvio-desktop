@@ -3,7 +3,7 @@
   <img src="https://nuvio.tv/assets/nuvio-app-logo-wordmark.webp" alt="Nuvio" width="320" />
 
   <p>
-    A free, open-source media app for Windows, macOS, and Linux.
+    A free, open-source media app for Windows.
     <br />
     Bring your own sources. Nuvio turns them into a library with artwork, ratings, subtitles, and your place saved on every screen.
   </p>
@@ -14,28 +14,22 @@
 
 ## Get Nuvio Desktop
 
-Download the latest build from [GitHub Releases](https://github.com/NuvioMedia/NuvioDesktop/releases/latest).
-
-- Windows: MSI installer
-- macOS: DMG installer
-- Linux: DEB, RPM, Flatpak, or AppImage
+Download the Windows x64 MSI from [upstream releases](https://github.com/NuvioMedia/NuvioDesktop/releases/latest). To run this Windows-only fork, build it from source.
 
 ## Build from source
 
-See [Clean Architecture in Nuvio Desktop](ARCHITECTURE.md) for the module layout, feature examples and test commands.
+Use Windows x64 with JDK 25, Git LFS, Visual Studio C++ Build Tools and the WebView2 SDK. Gradle finds the latest `Microsoft.Web.WebView2` package in the user's NuGet cache. For an unpacked SDK elsewhere, pass `-Pnuvio.webview2.dir=C:/path/to/package` to Gradle.
 
-```bash
-git clone https://github.com/NuvioMedia/NuvioDesktop.git
-cd NuvioDesktop
+```powershell
+git clone https://github.com/yilmazcabuk/nuvio-desktop.git
+cd nuvio-desktop
+git lfs pull
+.\gradlew.bat :checkArchitecture :composeApp:desktopTest
 ```
+
+See [Clean Architecture in Nuvio Desktop](ARCHITECTURE.md) for the module layout and test commands.
 
 ### Run the app
-
-```bash
-./gradlew :composeApp:run
-```
-
-On Windows PowerShell:
 
 ```powershell
 .\gradlew.bat :composeApp:run
@@ -79,33 +73,13 @@ try {
 
 ### Package the app
 
-Build a release package for the current host:
-
-```bash
-./gradlew :composeApp:packageReleaseDistributionForCurrentOS
-```
-
-For platform-specific packaging:
-
-Windows PowerShell:
+Run the following command in PowerShell.
 
 ```powershell
-.\gradlew.bat :composeApp:packageReleaseMsi --rerun-tasks
+.\gradlew.bat :composeApp:packageReleaseMsi "-Pcompose.desktop.packaging.checkJdkVendor=false" --no-configuration-cache
 ```
 
-macOS:
-
-```bash
-./scripts/build-macos-release-dmgs.sh --package-only
-```
-
-Linux:
-
-```bash
-./gradlew :composeApp:packageReleaseDeb
-```
-
-The shared app is built with Kotlin Multiplatform and Compose Multiplatform.
+The installer is written to `composeApp/build/compose/release-msis/`. The app and MSI use [DesktopVersion.properties](composeApp/Configuration/DesktopVersion.properties).
 
 ## License
 

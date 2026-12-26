@@ -503,7 +503,7 @@ class SiloProviderTest {
     }
 
     @Test
-    fun exoPlayerOnlyClaimsWhatItPlays() = runTest {
+    fun compatibilityProfileAdvertisesOnlySupportedFormats() = runTest {
         val (silo, http) = provider(playbackRoute)
 
         silo.preparePlayback(session(), request.copy(capabilities = ServerPlayerCapabilities(directPlayAll = false)))

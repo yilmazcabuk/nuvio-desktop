@@ -12,8 +12,6 @@
     <string name="settings_playback_page_subtitles_description">மொழிகள், பாணி மற்றும் காட்சியமைப்பு</string>
     <string name="settings_playback_page_video">வீடியோ</string>
     <string name="settings_playback_page_video_description">குறியாக்கம், வீடியோ வெளியீடு மற்றும் HDR</string>
-    <string name="settings_playback_page_buffer">Buffer மற்றும் cache</string>
-    <string name="settings_playback_page_buffer_description">நினைவகம், buffering மற்றும் வட்டு cache</string>
     <string name="settings_playback_page_p2p">P2P ஸ்ட்ரீமிங்</string>
     <string name="settings_playback_page_p2p_description">Torrent பிளேபேக், சுயவிவரம் மற்றும் cache</string>
     <string name="settings_appearance_description">தீம்கள், பயன்பாட்டு ஐகான் மற்றும் மொழி</string>

@@ -197,9 +197,7 @@ jobs:
                     `${marker}\n` +
                     `Closing this crash report because crash reports must include logs.\n\n` +
                     `Please open a new report, or ask us to reopen this one, with a log snippet or stack trace from around the crash.\n\n` +
-                    `Useful examples:\n` +
-                    `- Windows: Event Viewer crash details or terminal output from around the crash\n` +
-                    `- macOS/Linux: terminal output, crash report, or stack trace from around the crash`,
+                    `Useful logs include Windows Event Viewer crash details or terminal output from around the crash.`,
                 });
               }
               await github.rest.issues.update({

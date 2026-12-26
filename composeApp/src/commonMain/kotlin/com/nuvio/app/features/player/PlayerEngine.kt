@@ -5,7 +5,6 @@ import androidx.compose.ui.Modifier
 import com.nuvio.app.features.streams.StreamBadge
 
 interface PlayerEngineController {
-    val playbackEngine: AndroidPlaybackEngine? get() = null
     fun play()
     fun pause()
     fun seekTo(positionMs: Long)
@@ -57,11 +56,6 @@ interface PlayerEngineController {
     fun isCenterMixActive(): Boolean = false
     /** Center channel level in the downmix, from [CENTER_MIX_LEVEL_MIN_DB] to [CENTER_MIX_LEVEL_MAX_DB]. */
     fun setCenterMixLevelDb(db: Int) {}
-    /** Whether [setNightMode] has an effect; the player hides the night mode control otherwise. */
-    val supportsNightMode: Boolean get() = false
-    /** Lifts dialogue and quiet sounds by the [mode]'s level; [NightMode.OFF] leaves the audio as mixed. */
-    fun setNightMode(mode: NightMode) {}
-    fun configureIosVideoOutput(settings: PlayerSettingsUiState) {}
     fun updateNowPlayingMetadata(info: PlayerNowPlayingInfo) {}
     fun clearNowPlayingInfo() {}
 
@@ -486,7 +480,6 @@ expect fun PlatformPlayerSurface(
     initialProgressFraction: Float? = null,
     initialPositionRequestKey: String? = null,
     resizeMode: PlayerResizeMode = PlayerResizeMode.Fit,
-    playbackEngine: AndroidPlaybackEngine? = null,
     useNativeController: Boolean = false,
     playerControlsState: PlayerControlsState = PlayerControlsState(),
     onPlayerControlsAction: (PlayerControlsAction) -> Boolean = { false },

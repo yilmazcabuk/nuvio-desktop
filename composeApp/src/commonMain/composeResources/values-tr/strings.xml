@@ -55,11 +55,6 @@
     <string name="addons_badge_unavailable">Kullanılamıyor</string>
     <string name="addons_configure">Eklentiyi ayarla</string>
     <string name="addons_delete">Eklentiyi sil</string>
-    <string name="addons_appstore_add_description">Kullandığın eklentilerle kitaplığını Nuvio'ya taşı.</string>
-    <string name="addons_appstore_empty_subtitle">Kitaplığını oluşturmaya başlamak için bir eklenti ekle.</string>
-    <string name="addons_appstore_empty_title">Nuvio'yu kendine göre ayarla.</string>
-    <string name="addons_appstore_input_placeholder">Eklenti URL'si</string>
-    <string name="addons_appstore_install_button">Eklenti ekle</string>
     <string name="store_empty_unavailable_title">Burada henüz bir şey yok</string>
     <string name="store_empty_unavailable_message">Kullandığın eklentilerin burada gösterecek bir şeyi yok.</string>
     <string name="addons_empty_subtitle">Nuvio'ya katalog, meta veri, yayın veya altyazı yüklemeye başlamak için bir manifest URL'si ekle.</string>
@@ -484,9 +479,7 @@
     <string name="compose_settings_root_check_updates_description">Uygulamanın yeni sürümü var mı kontrol et.</string>
     <string name="compose_settings_root_check_updates_title">Güncellemeleri kontrol et</string>
     <string name="compose_settings_root_content_discovery_description">Eklentileri ve keşif kaynaklarını yönet.</string>
-    <string name="compose_settings_root_content_discovery_description_appstore">Eklentileri yönet ve Nuvio’da nelerin görüneceğini seç.</string>
     <string name="compose_settings_root_downloads_description">İndirdiğin film ve bölümleri yönet.</string>
-    <string name="compose_settings_root_downloads_description_appstore">Bu cihaza kaydettiklerini yönet.</string>
     <string name="compose_settings_root_downloads_title">İndirilenler</string>
     <string name="compose_settings_root_general_section">GENEL</string>
     <string name="compose_settings_root_integrations_description">TMDB ve MDBList servislerini bağla.</string>
@@ -512,8 +505,7 @@
     <string name="settings_advanced_opengl_renderer_description">NVIDIA G-SYNC ve bazı yüksek yenileme hızlı ekranlarda arayüz takılmasını veya titremesini giderebilir. Uygulamak için Nuvio'yu yeniden başlat.</string>
     <string name="settings_advanced_opengl_renderer_external_description">Arayüz oluşturucusu SKIKO_RENDER_API veya skiko.renderApi tarafından kontrol ediliyor. Buradan değiştirmek için o geçersiz kılmayı kaldır.</string>
     <string name="settings_advanced_sentry_reports">Sentry Hata Raporları</string>
-    <string name="settings_advanced_sentry_reports_subtitle">Çökme ve ANR raporlarını güvenli bağlamla gönderin. Varsayılan olarak açıktır.</string>
-    <string name="settings_advanced_sentry_reports_subtitle_desktop">Güvenli tanılama bağlamıyla çökme raporları gönder. Varsayılan olarak açıktır.</string>
+    <string name="settings_advanced_sentry_reports_subtitle">Güvenli tanılama bağlamıyla çökme raporları gönder. Varsayılan olarak açıktır.</string>
     <string name="settings_advanced_discord_rich_presence">Discord Rich Presence</string>
     <string name="settings_advanced_discord_rich_presence_description">Discord profilinde neye göz attığını veya ne izlediğini göster. Varsayılan olarak kapalıdır.</string>
     <string name="settings_advanced_controller_input">Kontrolcü Girişi</string>
@@ -521,17 +513,13 @@
     <string name="settings_advanced_controller_sounds">Kontrolcü &amp; Klavye Sesleri</string>
     <string name="settings_advanced_controller_sounds_description">Klavye ve kontrolcü ile gezinirken sesli geri bildirim çal.</string>
     <string name="sentry_enable_dialog_title">Hata raporları açılsın mı?</string>
-    <string name="sentry_enable_dialog_subtitle">Hata raporları, ADB günlükleriyle sorunu yeniden oluşturmanızı istemeden cihaza özel arızaları tespit etmeye yardımcı olur.</string>
-    <string name="sentry_enable_dialog_subtitle_desktop">Çökme raporları, senden manuel olarak günlük toplamanı istemeden Windows ve macOS hatalarını belirlemeye yardımcı olur.</string>
+    <string name="sentry_enable_dialog_subtitle">Çökme raporları, senden manuel olarak günlük toplamanı istemeden Windows hatalarını belirlemeye yardımcı olur.</string>
     <string name="sentry_disable_dialog_title">Hata raporları kapatılsın mı?</string>
-    <string name="sentry_disable_dialog_subtitle">Bu cihazdaki gelecekteki çökmeler ve mevcut ANR'ler raporlanmayacaktır. Bu, cihaza özel hataların düzeltilmesini zorlaştırabilir.</string>
-    <string name="sentry_disable_dialog_subtitle_desktop">Bu bilgisayardaki gelecek uygulama çökmeleri bildirilmeyecek. Bu durum platforma özgü hataların düzeltilmesini zorlaştırabilir.</string>
+    <string name="sentry_disable_dialog_subtitle">Bu bilgisayardaki gelecek uygulama çökmeleri bildirilmeyecek. Bu durum platforma özgü hataların düzeltilmesini zorlaştırabilir.</string>
     <string name="sentry_help_title">Nasıl yardımcı olur</string>
-    <string name="sentry_help_body">Raporlar uygulama sürümü, cihaz modeli, Android sürümü ve yığın izine göre gruplandırılır, böylece en yaygın çökmeler önce düzeltilebilir.</string>
-    <string name="sentry_help_body_desktop">Raporlar uygulama sürümü, işletim sistemi, mimari ve yığın izine göre gruplanır; böylece en sık yaşanan gerçek çökmeler önce düzeltilebilir.</string>
+    <string name="sentry_help_body">Raporlar uygulama sürümü, işletim sistemi, mimari ve yığın izine göre gruplanır; böylece en sık yaşanan gerçek çökmeler önce düzeltilebilir.</string>
     <string name="sentry_sent_title">Gönderilenler</string>
-    <string name="sentry_sent_body">Çökmeler, mevcut ANR'ler, yığın izleri, uygulama sürümü, derleme türü, sürüm varyantı, cihaz ve İŞ metadata'sı, ayrıca yöntem, ana bilgisayar, yol, durum, süre ve istisna türü içeren güvenli ağ kırıntıları.</string>
-    <string name="sentry_sent_body_desktop">İşlenmeyen uygulama hataları, yığın izleri, uygulama sürümü, işletim sistemi, mimari, Java çalışma zamanı üst verileri ve güvenli tanılama izleri.</string>
+    <string name="sentry_sent_body">İşlenmeyen uygulama hataları, yığın izleri, uygulama sürümü, işletim sistemi, mimari, Java çalışma zamanı üst verileri ve güvenli tanılama izleri.</string>
     <string name="sentry_not_sent_title">Gönderilmeyenler</string>
     <string name="sentry_not_sent_body">Şifreler, erişim belirteçleri, yenileme belirteçleri, istek gövdeleri, yanıt gövdeleri, üstbilgiler, çerezler, ekran görüntüleri, görünüm hiyerarşisi, oturum tekrarı, ham tanılama verileri ve yayın URL sorgu veya parçacık değerleri.</string>
     <string name="sentry_keep_enabled">Açık tut</string>
@@ -562,12 +550,6 @@
     <string name="settings_licenses_attributions_mdblist_body">Nuvio; puanlar ve dış kaynak puan verileri için MDBList'i kullanır. Nuvio'nun MDBList ile hiçbir bağı yoktur ve MDBList tarafından onaylanmamıştır.</string>
     <string name="settings_licenses_attributions_introdb_title">IntroDB</string>
     <string name="settings_licenses_attributions_introdb_body">Nuvio; jenerik ve geçme kontrolleri tarafından kullanılan, topluluk tarafından sağlanan giriş, özet ve önizleme zaman damgaları için IntroDB API'sini kullanır. Nuvio'nun IntroDB ile hiçbir bağı yoktur ve IntroDB tarafından onaylanmamıştır.</string>
-    <string name="settings_licenses_attributions_mpvkit_title">MPVKit</string>
-    <string name="settings_licenses_attributions_mpvkit_body">iOS sürümlerinde oynatma için kullanılır.</string>
-    <string name="settings_licenses_attributions_mpvkit_license">Sadece MPVKit kaynak kodu LGPL v3.0 kapsamında lisanslanmıştır. libmpv ve FFmpeg kütüphanelerini içeren MPVKit paketleri de LGPL v3.0 kapsamında lisanslanmıştır.</string>
-    <string name="settings_licenses_attributions_exoplayer_title">AndroidX Media3 ExoPlayer 1.8.0</string>
-    <string name="settings_licenses_attributions_exoplayer_body">Android sürümlerinde oynatma için kullanılır.</string>
-    <string name="settings_licenses_attributions_exoplayer_license">Apache Lisansı, Sürüm 2.0 kapsamında lisanslanmıştır.</string>
     <string name="settings_licenses_attributions_mpv_title">mpv / libmpv</string>
     <string name="settings_licenses_attributions_mpv_body">Masaüstü sürümlerinde oynatma için kullanılır.</string>
     <string name="settings_licenses_attributions_mpv_license">Kaynak kodu ve lisans koşulları mpv deposunda yer alır.</string>
@@ -654,8 +636,8 @@
     <string name="settings_appearance_amoled_description">OLED ekranlar için saf siyah arka planlar kullan.</string>
     <string name="settings_appearance_app_icon">Uygulama Simgesi</string>
     <string name="settings_appearance_app_icon_arctic_blue">Kutup Mavisi</string>
-    <string name="settings_appearance_app_icon_android_confirmation_message">%1$s olarak değiştirmek için Nuvio yeniden başlatılmalıdır. Devam etmek için Tamam'a dokunun.</string>
-    <string name="settings_appearance_app_icon_android_confirmation_title">Uygulama Simgesi Değiştirilsin mi?</string>
+    <string name="settings_appearance_app_icon_confirmation_message">%1$s olarak değiştirmek için Nuvio yeniden başlatılmalıdır. Devam etmek için Tamam'a dokunun.</string>
+    <string name="settings_appearance_app_icon_confirmation_title">Uygulama Simgesi Değiştirilsin mi?</string>
     <string name="settings_appearance_app_icon_change_failed">Simge değiştirilemedi. Lütfen tekrar deneyin.</string>
     <string name="settings_appearance_app_icon_copper">Bakır</string>
     <string name="settings_appearance_app_icon_emerald">Zümrüt</string>
@@ -684,8 +666,6 @@
     <string name="settings_appearance_desktop_navigation_top_bar">Üst Çubuk</string>
     <string name="settings_appearance_desktop_navigation_bottom_bar">Alt Çubuk</string>
     <string name="settings_appearance_hover_preview_description">Poster üzerine gelince açılan kartları ve açılma gecikmesini ayarla.</string>
-    <string name="settings_appearance_liquid_glass">Liquid Glass</string>
-    <string name="settings_appearance_liquid_glass_description">iOS 26 ve sonrasında yerel iPhone sekme çubuğunu kullan.</string>
     <string name="settings_appearance_poster_customization_description">Uygulama genelindeki poster kartlarının ortak genişliğini ve köşe yuvarlaklığını ayarla.</string>
     <string name="settings_appearance_section_display">EKRAN</string>
     <string name="settings_appearance_section_home">ANA SAYFA</string>
@@ -829,7 +809,6 @@
     <string name="settings_content_discovery_section_home">ANA SAYFA</string>
     <string name="settings_content_discovery_section_sources">KAYNAKLAR</string>
     <string name="settings_content_discovery_addons_description">İçerik kaynaklarını kur, kaldır, yenile ve sırala.</string>
-    <string name="settings_content_discovery_addons_description_appstore">Nuvio ile kullandığın eklentileri ekle ve yönet.</string>
     <string name="settings_content_discovery_plugins_description">JavaScript scraper depoları kur ve sağlayıcıları içeriden test et.</string>
     <string name="settings_content_discovery_homescreen_description">Ana sayfada hangi katalogların hangi sırayla görüneceğini kontrol et.</string>
     <string name="settings_content_discovery_meta_screen_description">Detay bölümlerini kapat ve öne çıkanların altındaki her şeyi yeniden sırala.</string>
@@ -1049,13 +1028,11 @@
     <string name="settings_playback_enable_libass_description">ASS/SSA altyazılarını varsayılan işleyici yerine libass ile göster.</string>
     <string name="settings_playback_external_player">Harici Oynatıcı</string>
     <string name="settings_playback_external_player_app">Harici Oynatıcı Uygulaması</string>
-    <string name="settings_playback_external_player_description_android">Yeni oynatmayı Android'in varsayılan video uygulamasıyla veya sistem seçicisiyle aç.</string>
     <string name="settings_playback_external_player_install">Harici oynatmayı etkinleştirmek için Harici Oynatıcı Uygulaması altından özel bir oynatıcı seç.</string>
     <string name="settings_playback_external_player_custom">Özel oynatıcı seç…</string>
     <string name="settings_playback_external_player_invalid">Bir video oynatıcı uygulaması veya çalıştırılabilir dosya seç.</string>
     <string name="settings_playback_external_player_description_desktop">mpv, IINA ve VLC üzerinde izleme ilerlemesini takip etmek için Nuvio'yu açık tut.</string>
     <string name="settings_playback_external_player_basic">Yalnızca video · İzleme ilerlemesi yok</string>
-    <string name="settings_playback_external_player_description_ios">Yeni oynatmayı seçilen yüklü oynatıcıyla aç.</string>
     <string name="settings_playback_external_player_forward_subtitles">Altyazıları Harici Oynatıcıya Aktar</string>
     <string name="settings_playback_external_player_forward_subtitles_description">Tercih ettiğiniz dildeki eklenti altyazılarını getirir ve harici oynatıcıya iletir.</string>
     <string name="settings_playback_external_player_send_skip_segments">Giriş ve Bitiş Zaman Damgalarını Gönder</string>
@@ -1121,10 +1098,6 @@
     <string name="settings_playback_secondary_audio_language">İkinci ses dili</string>
     <string name="settings_playback_secondary_subtitle_language">İkinci altyazı dili</string>
     <string name="settings_playback_section_decoder">ÇÖZÜCÜ</string>
-    <string name="settings_playback_engine">Oynatma Motoru</string>
-    <string name="settings_playback_engine_auto_description">Filmler ve Diziler için ExoPlayer · Anime için MPV</string>
-    <string name="settings_playback_engine_exoplayer_description">ExoPlayer ve Android Media3 kod çözücülerini kullanır.</string>
-    <string name="settings_playback_engine_libmpv_description">Android oynatma için libmpv'yi kullanır.</string>
     <string name="settings_playback_libmpv_video_output">libmpv İşleyici</string>
     <string name="settings_playback_libmpv_video_output_dialog">libmpv İşleyici</string>
     <string name="settings_playback_libmpv_hardware_decoding">libmpv Donanım Kod Çözme</string>
@@ -1154,7 +1127,6 @@
     <string name="settings_playback_subtitle_show_preferred_only_description">Yalnızca tercih ettiğiniz altyazı dilleriyle eşleşen altyazıları gösterir.</string>
     <string name="settings_playback_subtitle_show_preferred_only_needs_language">Önce birincil veya ikincil altyazı dilini seçin.</string>
     <string name="settings_playback_night_mode">Gece modu</string>
-    <string name="settings_playback_night_mode_description">Konuşmaları ve düşük sesleri yükselterek düşük sesle izleme imkanı sağlar. ExoPlayer ile çalışır.</string>
     <string name="settings_playback_night_mode_off">Kapalı</string>
     <string name="settings_playback_night_mode_light">Hafif</string>
     <string name="settings_playback_night_mode_light_desc">En fazla +6 dB hafif yükseltme</string>
@@ -1200,31 +1172,6 @@
     <string name="settings_playback_timeout_instant">Hemen</string>
     <string name="settings_playback_timeout_seconds">%1$ssn</string>
     <string name="settings_playback_timeout_unlimited">Sınırsız</string>
-    <string name="settings_playback_tunneled_playback">Tunneled oynatma</string>
-    <string name="settings_playback_tunneled_playback_description">Daha düşük gecikmeli ses/video senkronu için tunneled oynatmayı aç.</string>
-    <string name="settings_playback_exo_native_memory">ExoPlayer yerel bellek</string>
-    <string name="settings_playback_exo_native_memory_description">Oynatma arabelleğini Java yığını yerine yerel bellekte tutar. Büyük dosyalar bellek baskısı olmadan daha ileri yüklenebilir.</string>
-    <string name="settings_playback_exo_native_memory_unsupported">Bu cihaz yerel oynatma belleğini desteklemiyor.</string>
-    <string name="settings_playback_exo_native_memory_device">Cihaz belleği: %1$s. Güvenli arabellek sınırı: %2$d MB.</string>
-    <string name="settings_playback_buffer_custom">Özel oynatma arabelleği</string>
-    <string name="settings_playback_buffer_custom_description">Oynatıcı arabelleğini değiştirir. Kapalıyken ExoPlayer normal arabelleği kullanır; yerel bellek açıksa onun varsayılanları geçerli olur.</string>
-    <string name="settings_playback_buffer_warning">Bu değerler oynatma öncesi ve sırasındaki yükleme miktarını değiştirir. Çok küçük değer takılmaya, çok büyük değer fazla bellek kullanımına yol açabilir.</string>
-    <string name="settings_playback_buffer_min">Minimum arabellek</string>
-    <string name="settings_playback_buffer_max">Maksimum arabellek</string>
-    <string name="settings_playback_buffer_initial">Başlangıç arabelleği</string>
-    <string name="settings_playback_buffer_rebuffer">Takılma sonrası arabellek</string>
-    <string name="settings_playback_buffer_back">Geriye dönük arabellek</string>
-    <string name="settings_playback_buffer_target">Hedef arabellek boyutu</string>
-    <string name="settings_playback_buffer_seconds">%1$d sn</string>
-    <string name="settings_playback_buffer_same_as_min">%1$d sn (minimumla aynı)</string>
-    <string name="settings_playback_buffer_target_warning">Güvenli sınırın (%1$d MB) üzerinde. Oynatma bellek yetersizliğine düşebilir.</string>
-    <string name="settings_playback_vod_cache">VOD disk önbelleği</string>
-    <string name="settings_playback_vod_cache_description">Güncel progressive yayını diske yazar. Geri sarma bellek arabelleğinin ötesinde anında kalır ve kısa ağ kopmaları oynatmayı kesmez. HLS ve DASH önbelleğe alınmaz.</string>
-    <string name="settings_playback_vod_cache_auto_size">Otomatik boyut</string>
-    <string name="settings_playback_vod_cache_auto_size_description">Önbelleği boş disk alanına göre boyutlandırır. Boyutu kendiniz seçmek için kapatın.</string>
-    <string name="settings_playback_vod_cache_size">VOD önbellek boyutu</string>
-    <string name="settings_playback_vod_cache_size_value">%1$d MB</string>
-    <string name="settings_playback_vod_cache_warning">Önbellekli yayın oynarken diske yazma sürer. Yeni boyut uygulamanın bir sonraki açılışında geçerli olur.</string>
     <string name="settings_tmdb_enable_enrichment">TMDB zenginleştirmeyi aç</string>
     <string name="settings_tmdb_enable_enrichment_description">Eklenti verilerini geliştirmek için TMDB'yi bir meta veri kaynağı olarak kullanın</string>
     <string name="settings_tmdb_language_code_label">Dil kodu</string>
@@ -1945,51 +1892,15 @@
     <string name="player_action_video_settings">Video ayarları</string>
     <!-- CloudLibrary -->
     <string name="cloud_library_provider_unavailable">Bulut kütüphanesi %1$s için kullanılabilir değil.</string>
-    <!-- Player iOS video settings modal -->
-    <string name="player_video_settings_title">Video</string>
-    <string name="player_video_settings_reset_tuning">Ayarları sıfırla</string>
-    <string name="player_video_settings_output_preset">Çıkış önayarı</string>
-    <string name="player_video_settings_hdr_peak_detection">HDR tepe değeri tespiti</string>
-    <string name="player_video_settings_hdr_peak_detection_desc">Meta veriler hatalı veya eksik olduğunda HDR tepe parlaklığını tahmin edin.</string>
-    <string name="player_video_settings_tone_mapping">Ton haritalama</string>
-    <string name="player_video_settings_deband">Bantlaşma önleme</string>
-    <string name="player_video_settings_deband_desc">Küçük bir performans maliyetiyle renk bantlaşmasını azaltın.</string>
-    <string name="player_video_settings_interpolation">Kare interpolasyonu</string>
-    <string name="player_video_settings_interpolation_desc">mpv ekran senkronizasyonunu sorunsuz kullanabildiğinde hareketi yumuşatır.</string>
-    <string name="player_video_settings_brightness">Parlaklık</string>
-    <string name="player_video_settings_contrast">Kontrast</string>
-    <string name="player_video_settings_saturation">Doygunluk</string>
-    <string name="player_video_settings_gamma">Gama</string>
-    <!-- iOS video output presets -->
-    <string name="player_ios_preset_native_edr_label">Yerleşik EDR</string>
-    <string name="player_ios_preset_native_edr_desc">HDR destekli iPhone ve iPad'ler için en iyisidir.</string>
-    <string name="player_ios_preset_sdr_tone_mapped_label">SDR ton haritalanmış</string>
-    <string name="player_ios_preset_sdr_tone_mapped_desc">SDR tarzı çıkışta daha öngörülebilir beyazlar ve siyahlar.</string>
-    <string name="player_ios_preset_compatibility_label">Uyumluluk</string>
-    <string name="player_ios_preset_compatibility_desc">Eski iOS MPV davranışına en yakın olanı.</string>
-    <string name="player_ios_preset_custom_label">Özel</string>
-    <string name="player_ios_preset_custom_desc">Aşağıdaki gelişmiş değerlerinizi kullanın.</string>
-    <string name="player_ios_hardware_decoder_off">Kapalı</string>
+
+
     <string name="settings_playback_nvidia_rtx_video_section">NVIDIA RTX Video</string>
     <string name="settings_playback_nvidia_rtx_super_resolution">RTX Video Super Resolution</string>
     <string name="settings_playback_nvidia_rtx_super_resolution_desc">NVIDIA RTX AI Super Resolution kullanarak düşük çözünürlüklü videoları yükselt.</string>
     <string name="settings_playback_nvidia_rtx_hdr">RTX Video HDR</string>
     <string name="settings_playback_nvidia_rtx_hdr_desc">Daha iyi kontrast, renk ve parlaklık için NVIDIA RTX AI kullanarak SDR videoyu HDR çıkışına dönüştürür. Windows HDR özelliğinin açık olması ve HDR destekli bir ekran gerekir.</string>
-    <!-- Playback settings iOS video output -->
-    <string name="settings_playback_ios_video_output">iOS VİDEO ÇIKIŞI</string>
-    <string name="settings_playback_ios_hardware_decoder">Donanım kodu çözücü</string>
-    <string name="settings_playback_ios_extended_dynamic_range">Genişletilmiş dinamik aralık</string>
-    <string name="settings_playback_ios_extended_dynamic_range_desc">Yeni oynatma oturumları için varsayılan Metal çıkış modu.</string>
-    <string name="settings_playback_ios_display_color_hint">Ekran rengi ipucu</string>
-    <string name="settings_playback_ios_display_color_hint_desc">mpv'nin varsayılan olarak etkin ekran renk alanını hedeflemesine izin verin.</string>
-    <string name="settings_playback_ios_target_primaries">Hedef birincil renkler</string>
-    <string name="settings_playback_ios_target_transfer">Hedef aktarım fonksiyonu</string>
-    <!-- Playback settings iOS audio output -->
-    <string name="settings_playback_ios_audio_output_section">iOS SES ÇIKIŞI</string>
-    <string name="settings_playback_ios_audio_output">Ses çıkışı</string>
-    <string name="settings_playback_ios_audio_output_auto_desc">AVFoundation çıkışı geçici olarak devre dışıyken AudioUnit kullanın.</string>
-    <string name="settings_playback_ios_audio_output_avfoundation_desc">Uzamsal Ses ve çok kanallı çıkış için deneysel destek.</string>
-    <string name="settings_playback_ios_audio_output_audiounit_desc">Eski AudioUnit çıkışını kullanın.</string>
+
+
     <!-- Debrid Result Management section -->
     <string name="settings_debrid_section_result_management">SONUÇ YÖNETİMİ</string>
     <string name="settings_debrid_max_results">Maksimum sonuç</string>
@@ -2088,11 +1999,7 @@
     <string name="submit_intro_end_time">BİTİŞ ZAMANI (DK:SN)</string>
     <string name="submit_intro_submit">Gönder</string>
     <string name="submit_intro_capture">Yakala</string>
-    <!-- iOS advanced playback -->
-    <string name="settings_playback_ios_hw_decoder_dialog">Donanım kodu çözücü</string>
-    <string name="settings_playback_ios_audio_output_dialog">Ses çıkışı</string>
-    <string name="settings_playback_ios_target_primaries_dialog">Hedef birincil renkler</string>
-    <string name="settings_playback_ios_target_transfer_dialog">Hedef aktarım fonksiyonu</string>
+
     <!-- Collection editor -->
     <string name="collections_editor_resolved_trakt_list">Çözümlenmiş Trakt listesi</string>
     <string name="collections_editor_tmdb_discover">TMDB Keşfet</string>
@@ -2259,7 +2166,6 @@
     <string name="cw_new_season">Yeni Sezon</string>
     <!-- Platform stubs and dynamic title fallbacks -->
     <string name="collections_editor_trakt_list_title_format">Trakt Listesi %1$s</string>
-    <string name="external_player_android_system">Android sistem oynatıcısı</string>
     <string name="p2p_consent_title">P2P Yayıncılık</string>
     <string name="p2p_consent_body">Bu yayın eşten eşe (P2P) teknolojisini kullanmaktadır. P2P'yi etkinleştirerek şunları kabul etmiş sayılırsınız:
 
@@ -2356,7 +2262,6 @@ Bu özelliği tamamen kendi sorumluluğunuzda kullanırsınız. P2P istediğiniz
     <string name="movie_status_post_production">Post Prodüksiyon</string>
     <string name="cd_switch_player_engine">Oynatıcı motorunu değiştir</string>
     <string name="cd_stream_info">Yayın bilgisi</string>
-    <string name="player_engine_switching_manual_message">%1$s motoruna geçiliyor...</string>
     <string name="stream_info_section_source">KAYNAK</string>
     <string name="stream_info_section_video">VİDEO</string>
     <string name="stream_info_section_audio">SES</string>
@@ -2530,20 +2435,16 @@ Bu özelliği tamamen kendi sorumluluğunuzda kullanırsınız. P2P istediğiniz
     <string name="settings_playback_render_scale_description">Düşük çözünürlük, keskinlik pahasına ağır dizgiye sahip altyazılarda performansı artırır.</string>
     <string name="settings_playback_render_mode">ASS İşleme Modu</string>
     <string name="settings_playback_render_mode_description">ASS/SSA altyazılarının videoya nasıl çizileceği</string>
-    <string name="settings_playback_render_mode_tunneled">Tünellenmiş oynatma video efektleri hattını atlar. Kaplama otomatik olarak kullanılır.</string>
     <string name="settings_playback_render_mode_video_effect">Video Efekti</string>
     <string name="settings_playback_render_mode_video_effect_description">Altyazıları doğrudan her video karesine çizer. Tüm donanımlarda kare hassasiyetinde zamanlama sağlar. HDR içerik SDR'ye tonlanır.</string>
     <string name="settings_playback_render_mode_overlay">Kaplama</string>
     <string name="settings_playback_render_mode_overlay_description">Altyazıları ayrı bir yüzey katmanında işler. HDR çıkışını korur. Bazı cihazlarda altyazı zamanlaması tam olarak hassas olmayabilir.</string>
-    <string name="settings_playback_auto_switch_engine_on_error">Oynatma hatasında motoru otomatik değiştir</string>
-    <string name="settings_playback_auto_switch_engine_on_error_description">Hangi motor seçili olursa olsun, oynatma başarısız olduğunda diğer oynatma motoruna geçiş yapın.</string>
     <string name="settings_playback_pause_overlay">Duraklatma Kaplaması</string>
     <string name="settings_playback_pause_overlay_description">Duraklatıldığında 5 saniye sonra ayrıntılar kaplamasını göster.</string>
     <string name="settings_playback_subtitle_strip_sdh">SDH Altyazılarını Temizle</string>
     <string name="settings_playback_subtitle_strip_sdh_description">Metin altyazılarından ses açıklamalarını ve konuşmacı etiketlerini gizleyin.</string>
-    <string name="settings_playback_exo_chapters">Sahneleri Göster</string>
+    <string name="settings_playback_chapters">Sahneleri Göster</string>
     <string name="settings_playback_chapters_description">Videonun bölümlerini ilerleme çubuğunda işaretle ve oynatıcıda listele</string>
-    <string name="settings_playback_exo_chapters_description">MKV dosyalarının sahnelerini okuyarak ilerleme çubuğunda işaretler ve oynatıcıda listeler.</string>
     <string name="settings_tmdb_api_key_label">API anahtarı</string>
     <string name="settings_tmdb_api_key_override_description">Kendi TMDB API anahtarınızı kullanın veya varsayılanı kullanmak için boş bırakın.</string>
     <string name="settings_tmdb_personal_api_key">Kişisel API anahtarı</string>
@@ -2669,9 +2570,6 @@ Bu özelliği tamamen kendi sorumluluğunuzda kullanırsınız. P2P istediğiniz
     <string name="shuffle_change_selection">Bölümleri Seç</string>
     <string name="shuffle_badge">Bölüm karıştırma etkin</string>
     <string name="shuffle_unwatched">İzlenmemişler</string>
-    <string name="player_engine_switching_automatic_message">Oynatma başarısız oldu – %1$s motoruna geçiliyor...</string>
-    <string name="player_engine_switch_title">%1$s motoruna geçilsin mi?</string>
-    <string name="player_engine_switch_message">Video kaldığınız yerden yeniden yüklenecek.</string>
     <string name="stream_info_server">Sunucu</string>
     <string name="settings_group_you">Siz</string>
     <string name="settings_group_look">Görünüm</string>
@@ -2703,8 +2601,6 @@ Bu özelliği tamamen kendi sorumluluğunuzda kullanırsınız. P2P istediğiniz
     <string name="settings_playback_page_subtitles_description">Diller, stil ve işleme</string>
     <string name="settings_playback_page_video">Video</string>
     <string name="settings_playback_page_video_description">Kod çözme, video çıkışı ve HDR</string>
-    <string name="settings_playback_page_buffer">Arabellek ve önbellek</string>
-    <string name="settings_playback_page_buffer_description">Bellek, arabelleğe alma ve disk önbelleği</string>
     <string name="settings_playback_page_p2p">P2P akışı</string>
     <string name="settings_playback_page_p2p_description">Torrent oynatma, profil ve önbellek</string>
     <string name="settings_appearance_description">Temalar, uygulama simgesi ve dil</string>
@@ -2752,12 +2648,10 @@ Bu özelliği tamamen kendi sorumluluğunuzda kullanırsınız. P2P istediğiniz
     <string name="settings_continue_watching_blur_calendar_title">Takvimde İzlenmemişleri Bulanıklaştır</string>
     <string name="settings_continue_watching_calendar_only_description">Poster kartları bölüm küçük görsellerini göstermez; bu ayar yalnızca bölüm takvimine uygulanır.</string>
     <string name="settings_continue_watching_use_episode_thumbnails_calendar_title">Takvimde Bölüm Küçük Görsellerini Tercih Et</string>
-    <string name="settings_playback_auto_switch_engine_blocked_by_fallback">Bunu kullanmak için sonraki eşleşen kaynağa geçişi kapatın.</string>
     <string name="settings_playback_fallback_next_source">Hata durumunda sonraki eşleşen kaynağa geç</string>
     <string name="settings_playback_fallback_next_source_description">Otomatik seçilen kaynak başarısız olursa veya zamanında başlamazsa, sessizce sonraki eşleşen kaynakları deneyin.</string>
     <string name="settings_playback_fallback_max_sources">Hata durumunda denenecek kaynak sayısı</string>
     <string name="settings_playback_fallback_startup_timeout">Bir kaynağın başlama süresi</string>
-    <string name="settings_playback_fallback_next_source_blocked_by_engine_switch">Bunu kullanmak için oynatma hatasında motoru otomatik değiştirmeyi kapatın.</string>
     <string name="player_error_source_startup_timeout">Kaynak %1$d saniye içinde başlamadı.</string>
     <string name="settings_playback_chapter_title">Sahne Başlığını Göster</string>
     <string name="settings_playback_chapter_title_description">İlerleme çubuğunun üzerinde geçerli sahnenin adını gösterin.</string>
@@ -2779,6 +2673,4 @@ Bu özelliği tamamen kendi sorumluluğunuzda kullanırsınız. P2P istediğiniz
     <string name="library_watched_filter_unwatched">İzlenmemiş</string>
     <string name="subtitle_outline_width">Dış çizgi genişliği</string>
     <string name="subtitle_customize_ass">ASS/SSA stilini özelleştir</string>
-    <string name="player_android_libmpv_output_gpu_next_desc">Daha yüksek kalitede işleme sahip modern libmpv oluşturucu.</string>
-    <string name="player_android_libmpv_output_gpu_desc">GPU next ile sorun yaşayan cihazlar için uyumluluk oluşturucu.</string>
 </resources>

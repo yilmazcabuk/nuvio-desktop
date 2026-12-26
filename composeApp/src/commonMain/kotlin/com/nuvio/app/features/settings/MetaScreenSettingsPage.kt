@@ -62,8 +62,6 @@ import com.nuvio.app.features.details.MetaScreenSectionKey
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsUiState
 import com.nuvio.app.features.details.desktopHeroOwnedMetaSectionKeys
-import com.nuvio.app.isDesktop
-import com.nuvio.app.supportsPosterNavigationMotion
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_reorder
 import nuvio.composeapp.generated.resources.action_reset
@@ -141,16 +139,6 @@ internal fun LazyListScope.metaScreenSettingsContent(
                     selectedMode = uiState.backgroundMode,
                     onModeSelected = MetaScreenSettingsRepository::setBackgroundMode,
                 )
-                if (supportsPosterNavigationMotion) {
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsSwitchRow(
-                        title = stringResource(Res.string.settings_meta_poster_transition),
-                        description = stringResource(Res.string.settings_meta_poster_transition_description),
-                        checked = uiState.posterTransitionEnabled,
-                        isTablet = isTablet,
-                        onCheckedChange = MetaScreenSettingsRepository::setPosterTransitionEnabled,
-                    )
-                }
                 if (showHeroTrailerPlaybackSetting) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
@@ -426,11 +414,7 @@ private fun MetaSectionRow(
 }
 
 private fun List<MetaScreenSectionItem>.visibleMetaSectionSettingsItems(): List<MetaScreenSectionItem> =
-    if (!isDesktop) {
-        this
-    } else {
-        filterNot { it.key in desktopHeroOwnedMetaSectionKeys }
-    }
+    filterNot { it.key in desktopHeroOwnedMetaSectionKeys }
 
 @Composable
 internal fun BackgroundModeRow(

@@ -45,7 +45,6 @@ import com.nuvio.app.core.ui.nuvioDesktopDragScroll
 import com.nuvio.app.core.ui.backdropControlColor
 import com.nuvio.app.core.ui.nuvioFocusBorder
 import com.nuvio.app.core.ui.rememberWindowsMotionEnabled
-import com.nuvio.app.isWindows
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.collections_tab_all
 import nuvio.composeapp.generated.resources.streams_refresh
@@ -104,7 +103,7 @@ internal fun ProviderFilterRow(
 internal fun rememberRefreshRotation(isLoading: Boolean): Animatable<Float, AnimationVector1D> {
     val rotation = remember { Animatable(0f) }
     var hasCompletedFullRotation by remember { mutableStateOf(false) }
-    val allowMotion = !isWindows || rememberWindowsMotionEnabled()
+    val allowMotion = rememberWindowsMotionEnabled()
     LaunchedEffect(isLoading, allowMotion) {
         if (!allowMotion) {
             rotation.snapTo(0f)
@@ -156,7 +155,7 @@ private fun FilterChip(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val allowMotion = !isWindows || rememberWindowsMotionEnabled()
+    val allowMotion = rememberWindowsMotionEnabled()
     val scale by animateFloatAsState(
         targetValue = if (allowMotion && isPressed) 0.96f else 1f,
         animationSpec = tween(durationMillis = 140),

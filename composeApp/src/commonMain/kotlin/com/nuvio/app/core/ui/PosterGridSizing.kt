@@ -2,7 +2,6 @@ package com.nuvio.app.core.ui
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.isDesktop
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -22,12 +21,8 @@ internal fun posterGridColumnCountForWidth(screenWidth: Dp): Int =
 internal fun posterGridColumnCountForCatalogWidth(
     screenWidth: Dp,
     basePosterWidthDp: Int,
-    useDesktopSizing: Boolean = isDesktop,
 ): Int {
-    val posterWidthDp = catalogPosterBaseWidthDp(
-        basePosterWidthDp = basePosterWidthDp,
-        useDesktopSizing = useDesktopSizing,
-    ).toFloat()
+    val posterWidthDp = catalogPosterBaseWidthDp(basePosterWidthDp).toFloat()
     val availableWidthDp =
         (screenWidth.value - PosterGridHorizontalPaddingDp * 2f).coerceAtLeast(0f)
 
@@ -41,14 +36,13 @@ internal fun posterGridColumnCountForViewport(
     screenWidth: Dp,
     screenHeight: Dp,
     basePosterWidthDp: Int,
-    useDesktopSizing: Boolean = isDesktop,
 ): Int {
     val widthBreakpointColumns = posterGridColumnCountForWidth(screenWidth)
     val ultrawideProgress = ultrawideViewportProgress(
         widthDp = screenWidth.value,
         heightDp = screenHeight.value,
     )
-    if (!useDesktopSizing || ultrawideProgress <= 0f) return widthBreakpointColumns
+    if (ultrawideProgress <= 0f) return widthBreakpointColumns
 
     val referenceWidthDp = min(
         screenWidth.value,
@@ -60,10 +54,7 @@ internal fun posterGridColumnCountForViewport(
     val referencePosterWidthDp = (
         referenceAvailableWidthDp - PosterGridSpacingDp * (referenceColumns - 1)
         ) / referenceColumns
-    val sharedPosterWidthDp = catalogPosterBaseWidthDp(
-        basePosterWidthDp = basePosterWidthDp,
-        useDesktopSizing = true,
-    ).toFloat()
+    val sharedPosterWidthDp = catalogPosterBaseWidthDp(basePosterWidthDp).toFloat()
     val targetPosterWidthDp = referencePosterWidthDp +
         (sharedPosterWidthDp - referencePosterWidthDp) * ultrawideProgress
     val availableWidthDp =

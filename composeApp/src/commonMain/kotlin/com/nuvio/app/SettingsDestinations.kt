@@ -39,7 +39,6 @@ internal fun SettingsDestination(
 internal fun SettingsRootDestination(
     route: SettingsPageRoute,
     navController: NuvioNavigator,
-    useNativeNavigation: Boolean,
     collectionsTitle: String,
     onCheckForUpdates: (() -> Unit)?,
     onTestUpdateBanner: (() -> Unit)?,
@@ -92,26 +91,11 @@ internal fun CollectionsDestination(
 internal fun CollectionEditorDestination(
     route: CollectionEditorRoute,
     navController: NuvioNavigator,
-    useNativeNavigation: Boolean,
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)
     CollectionEditorScreen(
         collectionId = route.collectionId,
         onBack = onBack,
-        initialPage = if (useNativeNavigation) CollectionEditorPage.Root else null,
-        onNavigateToPage = if (useNativeNavigation) {
-            { page, title ->
-                navController.navigate(
-                    CollectionEditorPageRoute(
-                        collectionId = route.collectionId,
-                        pageName = page.name,
-                        title = title,
-                    ),
-                )
-            }
-        } else {
-            null
-        },
     )
 }
 

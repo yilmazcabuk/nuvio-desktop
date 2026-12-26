@@ -11,7 +11,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.nuvio.app.controller.RegisterControllerHandler
 
 // Registers with Compose's window back dispatcher, which already receives Esc and orders
-// handlers against dialogs and NavDisplay the same way BackHandler does on Android.
+// handlers against dialogs and NavDisplay in the window.
 @Composable
 actual fun PlatformBackHandler(
     enabled: Boolean,

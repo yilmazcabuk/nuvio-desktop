@@ -156,11 +156,11 @@ internal class SiloDirectSupport(
     val dolbyVisionProfiles: List<Int>,
 ) {
     companion object {
-        /** mpv (iOS, and Android with the mpv engine) plays any file. */
+        /** Direct play without codec restrictions. */
         val ANY = SiloDirectSupport(DIRECT_CONTAINERS, DIRECT_VIDEO_CODECS, DIRECT_AUDIO_CODECS, listOf(4, 5, 7, 8))
 
-        /** ExoPlayer on a phone: what the Jellyfin and Emby profiles direct-play there. */
-        val EXOPLAYER = SiloDirectSupport(
+        /** Direct-play formats shared with the Jellyfin and Emby compatibility profiles. */
+        val COMPATIBLE = SiloDirectSupport(
             containers = listOf("mp4", "m4v", "mkv", "matroska", "webm", "mov"),
             videoCodecs = listOf("h264", "hevc", "vp8", "vp9", "av1"),
             audioCodecs = listOf("aac", "mp3", "ac3", "eac3", "flac", "opus", "vorbis"),

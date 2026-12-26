@@ -37,9 +37,7 @@
     <string name="compose_settings_root_check_updates_description">சமீபத்திய வெளியீட்டைப் பதிவிறக்கவும்</string>
     <string name="compose_settings_root_check_updates_title">புதுப்பிப்புகளைச் சரிபார்க்கவும்</string>
     <string name="compose_settings_root_content_discovery_description">துணைநிரல்கள் மற்றும் கண்டறிதல் ஆதாரங்களை நிர்வகிக்கவும்.</string>
-    <string name="compose_settings_root_content_discovery_description_appstore">துணைநிரல்களை நிர்வகித்து Nuvio-வில் எது தோன்ற வேண்டும் என்பதைத் தேர்ந்தெடுக்கவும்.</string>
     <string name="compose_settings_root_downloads_description">பதிவிறக்கிய திரைப்படங்கள் மற்றும் எபிசோடுகளை நிர்வகிக்கவும்.</string>
-    <string name="compose_settings_root_downloads_description_appstore">இந்தச் சாதனத்தில் நீங்கள் சேமித்தவற்றை நிர்வகிக்கவும்.</string>
     <string name="compose_settings_root_downloads_title">பதிவிறக்கங்கள்</string>
     <string name="compose_settings_root_general_section">பொது</string>
     <string name="compose_settings_root_integrations_description">கிடைக்கும் ஒருங்கிணைப்புகளை நிர்வகிக்கவும்</string>
@@ -59,15 +57,10 @@
     <string name="settings_advanced_remember_last_profile">கடைசி சுயவிவரத்தை நினைவில் கொள்</string>
     <string name="settings_advanced_remember_last_profile_description">தொடக்கத்தில் கடைசியாகத் தேர்ந்தெடுத்த சுயவிவரத்தை நினைவில் கொள்</string>
     <string name="settings_advanced_sentry_reports">Sentry செயலிழப்பு அறிக்கைகள்</string>
-    <string name="settings_advanced_sentry_reports_subtitle">பாதுகாப்பான சூழல் விவரங்களுடன் செயலிழப்பு மற்றும் ANR அறிக்கைகளை அனுப்பு. இயல்பாக இயக்கப்பட்டுள்ளது.</string>
     <string name="sentry_enable_dialog_title">செயலிழப்பு அறிக்கைகளை இயக்கவா?</string>
-    <string name="sentry_enable_dialog_subtitle">ADB பதிவுகளுடன் சிக்கலை மீண்டும் உருவாக்கச் சொல்லாமல், சாதனத்துக்கே உரிய தோல்விகளை அடையாளம் காண அறிக்கைகள் உதவும்.</string>
     <string name="sentry_disable_dialog_title">செயலிழப்பு அறிக்கைகளை முடக்கவா?</string>
-    <string name="sentry_disable_dialog_subtitle">இந்தச் சாதனத்தின் எதிர்கால செயலிழப்புகளும் தற்போதைய ANR-களும் அறிக்கையிடப்படாது. இதனால் சாதனத்துக்கே உரிய பிழைகளைச் சரிசெய்வது கடினமாகலாம்.</string>
     <string name="sentry_help_title">இது எவ்வாறு உதவுகிறது</string>
-    <string name="sentry_help_body">பொதுவாக நிகழும் உண்மையான செயலிழப்புகளை முதலில் சரிசெய்ய, பயன்பாட்டுப் பதிப்பு, சாதன மாதிரி, Android பதிப்பு மற்றும் stack trace அடிப்படையில் அறிக்கைகள் குழுவாக்கப்படுகின்றன.</string>
     <string name="sentry_sent_title">அனுப்பப்படும்</string>
-    <string name="sentry_sent_body">செயலிழப்புகள், தற்போதைய ANR-கள், stack trace-கள், பயன்பாட்டுப் பதிப்பு, build வகை, flavor, சாதனம் மற்றும் OS விவரங்கள்; மேலும் முறை, host, path, நிலை, கால அளவு மற்றும் exception வகை உள்ளிட்ட பாதுகாப்பான நெட்வொர்க் பதிவுகள்.</string>
     <string name="sentry_not_sent_title">அனுப்பப்படாது</string>
     <string name="sentry_not_sent_body">கடவுச்சொற்கள், அணுகல்/புதுப்பிப்பு டோக்கன்கள், கோரிக்கை அல்லது பதில் உடல்கள், headers, cookies, screenshots, view hierarchy, session replay, மூலக் கண்டறிதல் பதிவுகள் மற்றும் ஸ்ட்ரீம் URL-இன் query அல்லது fragment மதிப்புகள்.</string>
     <string name="sentry_keep_enabled">இயக்கத்திலேயே வைத்திரு</string>

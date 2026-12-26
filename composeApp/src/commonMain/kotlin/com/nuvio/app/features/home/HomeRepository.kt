@@ -7,7 +7,6 @@ import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.catalog.AppCatalogPages
 import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
-import com.nuvio.app.isDesktop
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,7 +18,6 @@ val HomeRepository: LoadHome = LoadHome(
     collections = { CollectionRepository.collections.value },
     addons = { AddonRepository.uiState.value.addons },
     buildDefinitions = ::buildHomeCatalogDefinitions,
-    isDesktop = isDesktop,
     today = CurrentDateProvider::todayIsoDate,
     posterPattern = {
         CustomPosterUrlRepository.ensureLoaded()

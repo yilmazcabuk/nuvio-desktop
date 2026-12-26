@@ -18,18 +18,19 @@ import kotlinx.serialization.json.buildJsonObject
 
 class PlayerPreferenceStorageTest {
     @Test
-    fun replacementUsesExistingTypedKeysAndLeavesLocalSettingsAlone() = forEachPlatform { platform, store ->
-        val preferences = PlayerSettingsPreferences(platform, store)
+    fun replacementUsesExistingTypedKeysAndLeavesLocalSettingsAlone() = withStore { store ->
+        val preferences = PlayerSettingsPreferences(store)
         val payload = buildJsonObject {
             put("hold_to_speed_value", encodeSyncFloat(1.25f))
             put("show_loading_overlay", encodeSyncBoolean(false))
+            put("android_playback_engine", encodeSyncString("Auto"))
+            put("ios_brightness", encodeSyncInt(20))
             put("subtitle_outline_width", encodeSyncInt(3))
             put("preferred_audio_language", encodeSyncString("fr"))
             put("stream_auto_play_selected_addons", encodeSyncStringSet(setOf("two", "one")))
         }
         preferences.savePlaybackBrightness(0.4f)
         preferences.saveUseLegacyPlayerLayout(true)
-        preferences.savePendingExternalPlayback("pending")
         preferences.saveShowPlayerLoadingStatus(true)
         preferences.saveSecondaryPreferredAudioLanguage("tr")
         preferences.saveSecondaryPreferredAudioLanguage(" ")
@@ -38,7 +39,6 @@ class PlayerPreferenceStorageTest {
 
         assertNull(preferences.loadShowPlayerLoadingStatus())
         assertEquals(payload, preferences.exportToSyncPayload())
-        assertEquals("pending", store.getString("pending_external_playback"))
         assertEquals(0.4f, store.getFloat(ProfileScopedKey.of("playback_brightness")))
         assertEquals(true, preferences.loadUseLegacyPlayerLayout())
         assertEquals("fr", store.getString(ProfileScopedKey.of("preferred_audio_language")))
@@ -49,25 +49,22 @@ class PlayerPreferenceStorageTest {
     }
 
     @Test
-    fun syncKeepsPlatformSpecificImportExportAndClearingBehavior() = forEachPlatform { platform, store ->
-        val settings = PlayerSettingsPreferences(platform, store)
-        val desktop = platform == PlayerPreferencePlatform.DESKTOP
-        val ios = platform == PlayerPreferencePlatform.IOS
+    fun syncKeepsWindowsImportExportAndClearingBehavior() = withStore { store ->
+        val settings = PlayerSettingsPreferences(store)
         settings.saveExternalPlayerId("local")
         settings.saveExternalPlayerSendSkipSegments(true)
-        settings.saveVodCacheSizeMb(1)
+        store.putInt(ProfileScopedKey.of("vod_cache_size_mb"), 1)
         settings.saveLibassRenderScale("2x")
         settings.saveUseLibass(true)
         settings.saveIntroDbApiKey("local")
         settings.saveIntroSubmitEnabled(true)
-        val externalKey = if (desktop) "desktop_external_player_id" else "external_player_id"
+        val externalKey = "desktop_external_player_id"
         assertEquals("local", store.getString(ProfileScopedKey.of(externalKey)))
         assertEquals(
             buildJsonObject {
-                if (!desktop) put("external_player_id", encodeSyncString("local"))
-                if (!ios) put("external_player_send_skip_segments", encodeSyncBoolean(true))
-                if (!ios) put("use_libass", encodeSyncBoolean(true))
-                if (desktop) put("libass_render_scale", encodeSyncString("2x"))
+                put("external_player_send_skip_segments", encodeSyncBoolean(true))
+                put("use_libass", encodeSyncBoolean(true))
+                put("libass_render_scale", encodeSyncString("2x"))
             },
             settings.exportToSyncPayload(),
         )
@@ -80,26 +77,20 @@ class PlayerPreferenceStorageTest {
             put("use_libass", encodeSyncBoolean(false))
         })
         assertEquals("remote", settings.loadIntroDbApiKey())
-        assertEquals(ios, settings.loadIntroSubmitEnabled())
-        assertEquals(if (desktop) "local" else "remote", settings.loadExternalPlayerId())
-        assertEquals(if (ios) null else false, settings.loadExternalPlayerSendSkipSegments())
-        assertEquals(if (ios) null else false, settings.loadUseLibass())
-        assertEquals(if (platform == PlayerPreferencePlatform.ANDROID) "2x" else null, settings.loadLibassRenderScale())
-        val expectedCacheSize = when (platform) {
-            PlayerPreferencePlatform.ANDROID -> VodCacheSizing.MIN_SIZE_MB
-            PlayerPreferencePlatform.IOS -> 1
-            PlayerPreferencePlatform.DESKTOP -> null
-        }
-        assertEquals(expectedCacheSize, settings.loadVodCacheSizeMb())
+        assertEquals(false, settings.loadIntroSubmitEnabled())
+        assertEquals("local", settings.loadExternalPlayerId())
+        assertEquals(false, settings.loadExternalPlayerSendSkipSegments())
+        assertEquals(false, settings.loadUseLibass())
+        assertNull(settings.loadLibassRenderScale())
+        assertNull(store.getInt(ProfileScopedKey.of("vod_cache_size_mb")))
         settings.replaceFromSyncPayload(JsonObject(emptyMap()))
         assertEquals("remote", settings.loadIntroDbApiKey())
-        assertEquals(ios, settings.loadIntroSubmitEnabled())
+        assertEquals(false, settings.loadIntroSubmitEnabled())
     }
 
     @Test
-    fun trackFieldsAndDelaysRespectMobileAndDesktopStorageFormats() = forEachPlatform { platform, store ->
-        val tracks = PlayerTrackPreferences(platform, store)
-        val desktop = platform == PlayerPreferencePlatform.DESKTOP
+    fun trackFieldsAndDelaysRespectWindowsStorageFormat() = withStore { store ->
+        val tracks = PlayerTrackPreferences(store)
         val selection = PersistedPlayerTrackPreference(
             subtitleType = "ADDON",
             subtitleLanguage = "tr",
@@ -120,7 +111,7 @@ class PlayerPreferenceStorageTest {
         val forcedOnly = PersistedPlayerTrackPreference(subtitleIsForced = false)
         tracks.save("item", forcedOnly.copy(audioLanguage = " "))
         assertNull(store.getString(ProfileScopedKey.of("audio_language|item")))
-        assertEquals(if (desktop) null else forcedOnly, tracks.load("item"))
+        assertNull(tracks.load("item"))
         tracks.save("item", PersistedPlayerTrackPreference())
         assertNull(tracks.load("item"))
 
@@ -129,12 +120,12 @@ class PlayerPreferenceStorageTest {
         assertEquals(SUBTITLE_DELAY_MIN_MS, tracks.loadSubtitleDelayMs("item"))
         assertEquals(AUDIO_DELAY_MAX_MS, tracks.loadAudioDelayMs("speaker"))
         tracks.saveAudioDelayMs("speaker", 0)
-        assertEquals(if (desktop) 0 else null, tracks.loadAudioDelayMs("speaker"))
+        assertEquals(0, tracks.loadAudioDelayMs("speaker"))
     }
 
     @Test
-    fun secondarySubtitlePreferencesPersistIndependentlyFromPrimary() = forEachPlatform { platform, store ->
-        val tracks = PlayerTrackPreferences(platform, store)
+    fun secondarySubtitlePreferencesPersistIndependentlyFromPrimary() = withStore { store ->
+        val tracks = PlayerTrackPreferences(store)
         val primary = SubtitleTrack(index = 0, id = "sub-en", label = "English", language = "en")
         val secondaryInternal = SubtitleTrack(index = 1, id = "sub-tr", label = "Turkish", language = "tr")
         val secondaryAddon = AddonSubtitle(
@@ -174,14 +165,12 @@ class PlayerPreferenceStorageTest {
         assertNull(loadedDisabled?.secondaryAddonSubtitleUrl)
     }
 
-    private fun forEachPlatform(check: (PlayerPreferencePlatform, PlatformPreferences) -> Unit) {
-        for (platform in PlayerPreferencePlatform.entries) {
-            val name = "player-test-${UUID.randomUUID()}"
-            try {
-                check(platform, PlatformPreferences(name))
-            } finally {
-                Files.deleteIfExists(DesktopStorage.rootDir.resolve("$name.properties"))
-            }
+    private fun withStore(check: (PlatformPreferences) -> Unit) {
+        val name = "player-test-${UUID.randomUUID()}"
+        try {
+            check(PlatformPreferences(name))
+        } finally {
+            Files.deleteIfExists(DesktopStorage.rootDir.resolve("$name.properties"))
         }
     }
 }

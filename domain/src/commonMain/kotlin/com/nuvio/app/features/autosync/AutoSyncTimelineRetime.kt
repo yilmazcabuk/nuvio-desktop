@@ -22,7 +22,7 @@ import kotlin.math.roundToLong
  * only the single validated offset.
  *
  * This file is deliberately commonMain and player-independent so the algorithm can be unit-tested
- * without Android, Media3, networking, or playback state.
+ * without a player or network connection.
  */
 object AutoSyncTimelineRetimer {
     private const val MIN_CUES = 4

@@ -21,7 +21,6 @@ import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.NuvioViewAllPillSize
 import com.nuvio.app.core.ui.applyDesktopCardPrefetchOptions
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
-import com.nuvio.app.isDesktop
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.stableKey
@@ -86,7 +85,7 @@ private fun HomeCatalogRowSectionContent(
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     val rowState = rememberLazyListState()
-    if (isDesktop && entries.isNotEmpty()) {
+    if (entries.isNotEmpty()) {
         val platformContext = LocalPlatformContext.current
         val isLandscapeMode = posterCardStyle.catalogLandscapeModeEnabled
         val alwaysShowLandscapeClearlogo = posterCardStyle.alwaysShowLandscapeClearlogo
@@ -120,7 +119,7 @@ private fun HomeCatalogRowSectionContent(
         headerHorizontalPadding = sectionPadding,
         rowContentPadding = PaddingValues(horizontal = sectionPadding),
         onViewAllClick = onViewAllClick,
-        onTitleClick = onViewAllClick?.takeIf { isDesktop },
+        onTitleClick = onViewAllClick,
         viewAllPillSize = NuvioViewAllPillSize.Compact,
         key = { item -> item.stableKey() },
         state = rowState,
@@ -159,7 +158,7 @@ internal fun prefetchDesktopPosterItems(
     alwaysShowLandscapeClearlogo: Boolean,
     animated: Boolean,
 ) {
-    if (!isDesktop || items.isEmpty()) return
+    if (items.isEmpty()) return
     val start = startIndex.coerceIn(0, items.size)
     val end = endIndexExclusive.coerceIn(start, items.size)
     if (start >= end) return

@@ -8,7 +8,6 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.NuvioDesktopImageScaling
-import com.nuvio.app.isIos
 
 @Composable
 internal expect fun CollectionCardRemoteImage(
@@ -20,7 +19,6 @@ internal expect fun CollectionCardRemoteImage(
     animateIfPossible: Boolean = false,
 )
 
-/** iOS uses Coil's URL defaults. Android and desktop share the existing collection cache keys. */
 @Composable
 internal fun CollectionCardPoster(
     imageUrl: String,
@@ -28,17 +26,13 @@ internal fun CollectionCardPoster(
     modifier: Modifier,
     contentScale: ContentScale,
 ) {
-    val model = if (isIos) {
-        imageUrl
-    } else {
-        val context = LocalPlatformContext.current
-        remember(context, imageUrl) {
-            ImageRequest.Builder(context)
-                .data(imageUrl)
-                .memoryCacheKey("home-collection:$imageUrl")
-                .diskCacheKey(imageUrl)
-                .build()
-        }
+    val context = LocalPlatformContext.current
+    val model = remember(context, imageUrl) {
+        ImageRequest.Builder(context)
+            .data(imageUrl)
+            .memoryCacheKey("home-collection:$imageUrl")
+            .diskCacheKey(imageUrl)
+            .build()
     }
     NuvioAsyncImage(
         model = model,

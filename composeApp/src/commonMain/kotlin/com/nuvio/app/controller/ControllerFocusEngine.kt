@@ -1944,7 +1944,7 @@ object ControllerFocusEngine {
         }
         if (customHandled) return true
 
-        // Deterministic Netflix/Android TV row navigation for Content zone Up and Down
+        // Keep vertical controller navigation within content rows.
         if (activeZone == ControllerFocusZone.Content &&
             (direction == ControllerDirection.Down || direction == ControllerDirection.Up)
         ) {

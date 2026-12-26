@@ -28,13 +28,10 @@ import com.nuvio.app.features.details.components.RatingsRow
 import com.nuvio.app.features.details.components.formatOneDecimal
 import com.nuvio.app.features.details.formatRuntimeForDisplay
 import com.nuvio.app.features.home.MetaPreview
-import com.nuvio.app.isDesktop
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.media_movie
 import nuvio.composeapp.generated.resources.media_series
 import org.jetbrains.compose.resources.stringResource
-
-private const val HERO_RATINGS_LIMIT = 3
 
 @Composable
 internal fun HomeHeroMetaRows(
@@ -124,7 +121,7 @@ internal fun HomeHeroMetaRows(
         if (ratings.isNotEmpty()) {
             RatingsRow(
                 ratings = ratings,
-                maxItems = if (isDesktop) Int.MAX_VALUE else HERO_RATINGS_LIMIT,
+                maxItems = Int.MAX_VALUE,
             )
         }
     }

@@ -1,7 +1,6 @@
 package com.nuvio.app.core.sync
 
 import co.touchlab.kermit.Logger
-import com.nuvio.app.isDesktop
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.NuvioApi
@@ -84,9 +83,6 @@ object ProfileSettingsSync {
 
     private var observeJob: Job? = null
 
-    private val profileSettingsPlatform: String
-        get() = if (isDesktop) DESKTOP_SYNC_PLATFORM else MOBILE_SYNC_PLATFORM
-
     fun startObserving() {
         if (observeJob?.isActive == true) return
         ensureRepositoriesLoaded()
@@ -123,11 +119,11 @@ object ProfileSettingsSync {
                 val localSignature = buildSignature(localBlob)
 
                 val remoteJson = if (NuvioApi.isActive) {
-                    NuvioSettingsApi.load(profileId, profileSettingsPlatform)
+                    NuvioSettingsApi.load(profileId, DESKTOP_SYNC_PLATFORM)
                 } else {
                     val params = buildJsonObject {
                         put("p_profile_id", profileId)
-                        put("p_platform", profileSettingsPlatform)
+                        put("p_platform", DESKTOP_SYNC_PLATFORM)
                     }
                     SupabaseProvider.client.postgrest.rpc("sync_pull_profile_settings_blob", params)
                         .decodeList<SettingsBlobResponse>().firstOrNull()?.settingsJson
@@ -237,11 +233,11 @@ object ProfileSettingsSync {
     private suspend fun pushToRemoteLocked(profileId: Int, blob: MobileProfileSettingsBlob) {
         val settings = json.encodeToJsonElement(MobileProfileSettingsBlob.serializer(), blob)
         if (NuvioApi.isActive) {
-            return NuvioSettingsApi.save(profileId, profileSettingsPlatform, settings)
+            return NuvioSettingsApi.save(profileId, DESKTOP_SYNC_PLATFORM, settings)
         }
         val params = buildJsonObject {
             put("p_profile_id", profileId)
-            put("p_platform", profileSettingsPlatform)
+            put("p_platform", DESKTOP_SYNC_PLATFORM)
             put("p_settings_json", settings)
             putSyncOriginClientId()
         }

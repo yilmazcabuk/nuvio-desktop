@@ -35,7 +35,7 @@ body:
         - Sync (Trakt / remote)
         - Downloads / Offline
         - Installer / Updater
-        - Platform-specific (Windows / macOS / Linux)
+        - Windows integration
         - Other
     validations:
       required: true

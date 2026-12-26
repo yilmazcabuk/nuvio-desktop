@@ -92,7 +92,6 @@ import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.platformTouchScroll
 import com.nuvio.app.core.ui.windowsGroupReveal
 import dev.chrisbanes.haze.HazeState
-import com.nuvio.app.isIos
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
@@ -144,11 +143,7 @@ fun ProfileSwitcherTab(
     }
 
     fun performProfileHoverHaptic() {
-        if (isIos) {
-            ProfileHoverHapticFeedback.perform()
-        } else {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        }
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
 
     fun updateDragTarget(localPosition: Offset) {
@@ -204,7 +199,6 @@ fun ProfileSwitcherTab(
             popupAlpha.snapTo(if (showPopup) 1f else 0f)
             popupScale.snapTo(1f)
             if (!showPopup) {
-                ProfileHoverHapticFeedback.release()
                 pinProfile = null
                 dragTargetProfileIndex = null
             }
@@ -220,7 +214,6 @@ fun ProfileSwitcherTab(
                 )
             }
         } else {
-            ProfileHoverHapticFeedback.release()
             // Animate out
             launch { popupAlpha.animateTo(0f, tween(140, easing = FastOutSlowInEasing)) }
             launch {
@@ -252,7 +245,6 @@ fun ProfileSwitcherTab(
                     onDragStart = { startOffset ->
                         if (profiles.isNotEmpty()) {
                             performProfileHoldHaptic()
-                            ProfileHoverHapticFeedback.prepare()
                             profileBubbleBounds.clear()
                             dragTargetProfileIndex = null
                             showPopup = true
@@ -264,11 +256,9 @@ fun ProfileSwitcherTab(
                         updateDragTarget(change.position)
                     },
                     onDragEnd = {
-                        ProfileHoverHapticFeedback.release()
                         chooseDragTarget()
                     },
                     onDragCancel = {
-                        ProfileHoverHapticFeedback.release()
                         dragTargetProfileIndex = null
                     },
                 )

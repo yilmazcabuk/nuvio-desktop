@@ -16,7 +16,7 @@ internal class DesktopPlayerIntent(
     val request: ExternalPlayerPlaybackRequest,
 ) {
     fun monitor(): PlaybackMonitor? = when (protocol) {
-        "mpv", "iina" -> MpvPlaybackMonitor(request, iina = protocol == "iina")
+        "mpv" -> MpvPlaybackMonitor(request)
         "vlc" -> VlcPlaybackMonitor(request)
         else -> null
     }

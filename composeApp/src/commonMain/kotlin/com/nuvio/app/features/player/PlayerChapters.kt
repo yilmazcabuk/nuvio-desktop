@@ -1,6 +1,6 @@
 package com.nuvio.app.features.player
 
-/** iOS exposes MPV values as strings. Other bridges can supply typed properties. */
+/** Read string-valued mpv properties. */
 internal fun mpvChapters(property: (String) -> String?): List<PlayerChapter> =
     mpvChapters(
         count = property("chapter-list/count")?.trim()?.toIntOrNull() ?: 0,

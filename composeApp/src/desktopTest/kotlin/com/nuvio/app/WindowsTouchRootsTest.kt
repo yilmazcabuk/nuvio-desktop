@@ -43,13 +43,11 @@ import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.core.ui.platformTouchScroll
 import com.nuvio.app.core.ui.PlatformTouchScrollState
-import com.nuvio.app.features.player.desktop.DesktopHostOs
 import com.nuvio.app.features.player.clickableIncludingFlingStop
 import java.awt.Canvas
 import java.awt.Point
 import java.awt.event.InputEvent
 import java.awt.event.MouseEvent
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import kotlin.test.Test
@@ -89,7 +87,6 @@ class WindowsTouchRootsTest {
 
     @Before
     fun installWindowsInputQueue() {
-        assumeTrue(DesktopHostOs.current == DesktopHostOs.WINDOWS)
         compose.runOnUiThread { installWindowsTouchScroll() }
     }
 

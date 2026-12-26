@@ -36,7 +36,6 @@ import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioPlatformExtraTopPadding
 import com.nuvio.app.core.ui.withVerticalBar
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
-import com.nuvio.app.navigation.nativeNavigationBarVisible
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.calendar_empty_subtitle
 import nuvio.composeapp.generated.resources.calendar_empty_title
@@ -136,11 +135,7 @@ internal fun CalendarPage(
     val tokens = MaterialTheme.nuvio
     val horizontal = tokens.spacing.screenHorizontal
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val top = if (nativeNavigationBarVisible()) {
-        statusBarTop
-    } else {
-        tokens.spacing.screenTop + statusBarTop + nuvioPlatformExtraTopPadding
-    }
+    val top = tokens.spacing.screenTop + statusBarTop + nuvioPlatformExtraTopPadding
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -171,7 +166,6 @@ internal fun CalendarHeader(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (nativeNavigationBarVisible()) return
     NuvioScreenHeader(
         title = stringResource(Res.string.calendar_title),
         modifier = modifier,

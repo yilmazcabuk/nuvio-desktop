@@ -21,7 +21,6 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalWindowInfo
-import com.nuvio.app.features.player.desktop.DesktopHostOs
 import java.awt.Component
 import java.awt.Cursor
 import java.awt.KeyEventDispatcher
@@ -50,8 +49,7 @@ private const val DEAD_ZONE = 15.0
 private const val SPEED_FACTOR = 0.04
 private const val SPEED_EXPONENT = 2.2
 
-// Chromium uses the themed all-scroll and resize cursors on Linux, which is
-// what these resolve to under X11. Indexed by (sign(y) + 1) * 3 + sign(x) + 1.
+// Indexed by (sign(y) + 1) * 3 + sign(x) + 1.
 private val PanningIcons = intArrayOf(
     Cursor.NW_RESIZE_CURSOR, Cursor.N_RESIZE_CURSOR, Cursor.NE_RESIZE_CURSOR,
     Cursor.W_RESIZE_CURSOR, Cursor.MOVE_CURSOR, Cursor.E_RESIZE_CURSOR,
@@ -69,10 +67,6 @@ private class Autoscroll(val component: Component, val origin: Point) {
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun MiddleClickAutoscroll(content: @Composable () -> Unit) {
-    if (DesktopHostOs.current != DesktopHostOs.LINUX && DesktopHostOs.current != DesktopHostOs.WINDOWS) {
-        content()
-        return
-    }
     var active by remember { mutableStateOf<Autoscroll?>(null) }
     val windowInfo = LocalWindowInfo.current
 

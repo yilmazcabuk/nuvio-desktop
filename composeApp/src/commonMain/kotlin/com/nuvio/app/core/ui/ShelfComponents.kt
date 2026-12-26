@@ -81,7 +81,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.nuvio.app.controller.rememberIsControllerNavigationActive
-import com.nuvio.app.isDesktop
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.home_view_all
 import nuvio.composeapp.generated.resources.poster_logo_content_description
@@ -361,7 +360,6 @@ internal fun Modifier.nuvioDesktopDragScroll(
     state: ScrollableState,
     orientation: Orientation = Orientation.Horizontal,
 ): Modifier {
-    if (!isDesktop) return this
     val flingBehavior = ScrollableDefaults.flingBehavior()
     val nestedScrollDispatcher = remember { NestedScrollDispatcher() }
     val density = LocalDensity.current
@@ -860,11 +858,7 @@ private const val DesktopPosterHoverScale = 1.045f
 internal fun desktopCatalogShelfPosterBaseWidthDp(
     basePosterWidthDp: Int,
 ): Int =
-    if (isDesktop) {
-        (basePosterWidthDp * NuvioDesktopCatalogShelfPosterScale).roundToInt()
-    } else {
-        basePosterWidthDp
-    }
+    (basePosterWidthDp * NuvioDesktopCatalogShelfPosterScale).roundToInt()
 
 internal fun Modifier.nuvioShelfHoverOverdraw(inset: Dp): Modifier {
     if (inset == 0.dp) return this
@@ -953,7 +947,7 @@ internal fun Modifier.desktopPosterHoverScale(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     attachHoverable: Boolean = true,
 ): Modifier {
-    if (!enabled || !isDesktop || !LocalWindowsMotion.current.enabled || !LocalScreenActive.current) return this
+    if (!enabled || !LocalWindowsMotion.current.enabled || !LocalScreenActive.current) return this
 
     val pointerOver by interactionSource.collectIsHoveredAsState()
     val hovered = pointerOver && !rememberIsControllerNavigationActive()

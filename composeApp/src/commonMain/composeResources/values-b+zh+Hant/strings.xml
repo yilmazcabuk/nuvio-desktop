@@ -47,11 +47,6 @@
     <string name="addons_configure">設定附加元件</string>
     <string name="addons_delete">刪除附加元件</string>
     <string name="addons_delete_confirm_title">刪除附加元件？</string>
-    <string name="addons_appstore_add_description">透過你使用的附加元件，將你的媒體庫帶入 Nuvio。</string>
-    <string name="addons_appstore_empty_subtitle">新增附加元件以開始建立你的媒體庫。</string>
-    <string name="addons_appstore_empty_title">打造專屬於你的 Nuvio。</string>
-    <string name="addons_appstore_input_placeholder">附加元件 URL</string>
-    <string name="addons_appstore_install_button">新增附加元件</string>
     <string name="store_empty_unavailable_title">這裡尚無內容</string>
     <string name="store_empty_unavailable_message">你目前的附加元件沒有可顯示的內容。</string>
     <string name="addons_empty_subtitle">新增 manifest URL，開始將目錄、中繼資料、串流或字幕載入 Nuvio。</string>
@@ -540,9 +535,7 @@
     <string name="compose_settings_root_check_updates_description">下載最新版本</string>
     <string name="compose_settings_root_check_updates_title">檢查更新</string>
     <string name="compose_settings_root_content_discovery_description">管理附加元件與探索來源。</string>
-    <string name="compose_settings_root_content_discovery_description_appstore">管理附加元件並選擇 Nuvio 中顯示的內容。</string>
     <string name="compose_settings_root_downloads_description">管理你已下載的電影與集數。</string>
-    <string name="compose_settings_root_downloads_description_appstore">管理你已儲存至此裝置的內容。</string>
     <string name="compose_settings_root_downloads_title">下載</string>
     <string name="compose_settings_root_general_section">一般</string>
     <string name="compose_settings_root_integrations_description">管理可用的整合</string>
@@ -562,15 +555,10 @@
     <string name="settings_advanced_remember_last_profile">記住上次的個人檔案</string>
     <string name="settings_advanced_remember_last_profile_description">啟動時記住上次選取的個人檔案</string>
     <string name="settings_advanced_sentry_reports">Sentry 當機報告</string>
-    <string name="settings_advanced_sentry_reports_subtitle">傳送含安全內容的當機與 ANR 報告。預設為開啟。</string>
     <string name="sentry_enable_dialog_title">開啟當機報告？</string>
-    <string name="sentry_enable_dialog_subtitle">當機報告有助於找出特定裝置的故障，而不需要你使用 ADB 記錄重現問題。</string>
     <string name="sentry_disable_dialog_title">關閉當機報告？</string>
-    <string name="sentry_disable_dialog_subtitle">此裝置未來的當機與目前的 ANR 將不會被回報。這可能使特定裝置的錯誤更難修正。</string>
     <string name="sentry_help_title">協助方式</string>
-    <string name="sentry_help_body">報告會依應用程式版本、裝置型號、Android 版本與堆疊追蹤分組，以便優先修正最常見的實際當機。</string>
     <string name="sentry_sent_title">已傳送</string>
-    <string name="sentry_sent_body">當機、目前的 ANR、堆疊追蹤、應用程式版本、建置類型、變體、裝置與作業系統中繼資料，以及含方法、主機、路徑、狀態、持續時間與例外類型的安全網路麵包屑。</string>
     <string name="sentry_not_sent_title">未傳送</string>
     <string name="sentry_not_sent_body">密碼、存取權杖、重新整理權杖、請求內容、回應內容、標頭、Cookie、螢幕擷取畫面、檢視階層、工作階段重播、原始診斷資料，以及串流 URL 查詢或片段值。</string>
     <string name="sentry_keep_enabled">保持開啟</string>
@@ -605,12 +593,6 @@
     <string name="settings_licenses_attributions_mdblist_body">Nuvio 使用 MDBList 取得評分、觀看紀錄與播放追蹤。Nuvio 與 MDBList 無隸屬關係，亦未獲其背書。</string>
     <string name="settings_licenses_attributions_introdb_title">IntroDB</string>
     <string name="settings_licenses_attributions_introdb_body">Nuvio 使用 IntroDB API 取得社群提供的片頭、前情提要、片尾與預告時間戳，供跳過控制項使用。Nuvio 與 IntroDB 無隸屬關係，亦未獲其背書。</string>
-    <string name="settings_licenses_attributions_mpvkit_title">MPVKit</string>
-    <string name="settings_licenses_attributions_mpvkit_body">用於 iOS 版本的播放。</string>
-    <string name="settings_licenses_attributions_mpvkit_license">MPVKit 原始碼本身依 LGPL v3.0 授權。MPVKit 套件（包括 libmpv 與 FFmpeg 程式庫）亦依 LGPL v3.0 授權。</string>
-    <string name="settings_licenses_attributions_exoplayer_title">AndroidX Media3 ExoPlayer 1.8.0</string>
-    <string name="settings_licenses_attributions_exoplayer_body">用於 Android 版本的播放。</string>
-    <string name="settings_licenses_attributions_exoplayer_license">依 Apache License, Version 2.0 授權。</string>
     <string name="compose_trakt_list_picker_loading">正在載入你的 Trakt 清單…</string>
     <string name="compose_trakt_list_picker_subtitle">選擇要在 Trakt 上將此標題儲存至何處</string>
     <string name="compose_tracking_list_picker_loading">正在載入清單…</string>
@@ -687,8 +669,8 @@
     <string name="settings_appearance_amoled_description">為 OLED 螢幕使用純黑背景。</string>
     <string name="settings_appearance_app_icon">應用程式圖示</string>
     <string name="settings_appearance_app_icon_arctic_blue">北極藍</string>
-    <string name="settings_appearance_app_icon_android_confirmation_message">切換為 %1$s 將關閉 Nuvio。點按「確定」繼續。</string>
-    <string name="settings_appearance_app_icon_android_confirmation_title">變更應用程式圖示？</string>
+    <string name="settings_appearance_app_icon_confirmation_message">切換為 %1$s 將關閉 Nuvio。點按「確定」繼續。</string>
+    <string name="settings_appearance_app_icon_confirmation_title">變更應用程式圖示？</string>
     <string name="settings_appearance_app_icon_change_failed">無法變更圖示。請再試一次。</string>
     <string name="settings_appearance_app_icon_copper">銅色</string>
     <string name="settings_appearance_app_icon_emerald">祖母綠</string>
@@ -716,8 +698,6 @@
     <string name="settings_nav_bar_style_compact">永遠精簡</string>
     <string name="settings_nav_bar_style_classic">經典</string>
     <string name="settings_appearance_continue_watching_description">「繼續觀看」區段的設定。</string>
-    <string name="settings_appearance_liquid_glass">液態玻璃</string>
-    <string name="settings_appearance_liquid_glass_description">在 iOS 26 及以上版本使用原生 iPhone 標籤列。</string>
     <string name="settings_appearance_poster_customization_description">調整卡片寬度與圓角半徑。</string>
     <string name="settings_appearance_section_display">顯示</string>
     <string name="settings_appearance_section_home">首頁</string>
@@ -883,7 +863,6 @@
     <string name="settings_content_discovery_recent_searches">最近搜尋</string>
     <string name="settings_content_discovery_recent_searches_description">儲存最近搜尋，並在搜尋列聚焦時顯示。</string>
     <string name="settings_content_discovery_addons_description">安裝、移除、重新整理與排序你的內容來源。</string>
-    <string name="settings_content_discovery_addons_description_appstore">新增並管理你與 Nuvio 搭配使用的附加元件。</string>
     <string name="settings_content_discovery_plugins_description">安裝 JavaScript 擷取器儲存庫，並在內部測試提供者。</string>
     <string name="settings_content_discovery_homescreen_description">調整首頁版面配置、內容可見性與海報行為</string>
     <string name="settings_content_discovery_meta_screen_description">詳細資料與集數畫面的設定。</string>
@@ -1124,8 +1103,6 @@
     <string name="settings_playback_enable_libass_description">實驗性：進階 ASS/SSA 呈現（樣式、定位、動畫）</string>
     <string name="settings_playback_external_player">外部播放器</string>
     <string name="settings_playback_external_player_app">外部播放器應用程式</string>
-    <string name="settings_playback_external_player_description_android">使用 Android 預設影片應用程式或系統選擇器開啟新的播放。</string>
-    <string name="settings_playback_external_player_description_ios">使用所選的已安裝播放器開啟新的播放。</string>
     <string name="settings_playback_external_player_forward_subtitles">將字幕轉傳至外部播放器</string>
     <string name="settings_playback_external_player_forward_subtitles_description">以你偏好的語言取得附加元件字幕，並傳遞給外部播放器。</string>
     <string name="settings_playback_external_player_send_skip_segments">傳送片頭與片尾時間戳</string>
@@ -1192,7 +1169,6 @@
     <string name="settings_playback_render_scale_description">較低解析度可提升複雜排版時的效能，但會犧牲銳利度</string>
     <string name="settings_playback_render_mode">ASS 呈現模式</string>
     <string name="settings_playback_render_mode_description">ASS/SSA 字幕繪製到視訊上的方式</string>
-    <string name="settings_playback_render_mode_tunneled">隧道式播放會略過視訊效果管線。將自動使用覆蓋層。</string>
     <string name="settings_playback_render_mode_video_effect">視訊效果</string>
     <string name="settings_playback_render_mode_video_effect_description">將字幕直接繪製到每個視訊影格上。所有硬體皆能達到影格精確的時間。HDR 內容會色調對應至 SDR。</string>
     <string name="settings_playback_render_mode_overlay">覆蓋層</string>
@@ -1202,13 +1178,6 @@
     <string name="settings_playback_secondary_audio_language">次要音訊語言</string>
     <string name="settings_playback_secondary_subtitle_language">次要偏好語言</string>
     <string name="settings_playback_section_decoder">解碼器</string>
-    <string name="settings_playback_engine">播放引擎</string>
-    <string name="settings_playback_engine_auto_description">電影與電視節目使用 ExoPlayer · 動畫使用 MPV</string>
-    <string name="settings_playback_engine_exoplayer_description">使用 ExoPlayer 與 Android Media3 解碼器。</string>
-    <string name="settings_playback_engine_libmpv_description">在 Android 上使用 libmpv 播放。</string>
-    <string name="settings_playback_auto_switch_engine_on_error">播放錯誤時自動切換引擎</string>
-    <string name="settings_playback_auto_switch_engine_on_error_description">播放失敗時切換至另一個播放引擎，無論目前選取哪個引擎。</string>
-    <string name="settings_playback_auto_switch_engine_blocked_by_fallback">請關閉「失敗時改用下一個符合的來源」以使用此功能。</string>
     <string name="settings_playback_libmpv_video_output">libmpv 呈現器</string>
     <string name="settings_playback_libmpv_video_output_dialog">libmpv 呈現器</string>
     <string name="settings_playback_libmpv_hardware_decoding">libmpv 硬體解碼</string>
@@ -1270,7 +1239,6 @@
     <string name="settings_playback_fallback_next_source_description">若自動選取的來源失敗或未及時開始，靜默嘗試下一個符合的來源。</string>
     <string name="settings_playback_fallback_max_sources">失敗時嘗試的來源數</string>
     <string name="settings_playback_fallback_startup_timeout">來源開始的時間</string>
-    <string name="settings_playback_fallback_next_source_blocked_by_engine_switch">請關閉「播放錯誤時自動切換引擎」以使用此功能。</string>
     <string name="player_error_source_startup_timeout">來源未在 %1$d 秒內開始。</string>
     <string name="settings_playback_threshold_minutes">閾值分鐘數</string>
     <string name="settings_playback_threshold_mode">下一集閾值模式</string>
@@ -1282,37 +1250,10 @@
     <string name="settings_playback_timeout_instant">立即</string>
     <string name="settings_playback_timeout_seconds">%1$s 秒</string>
     <string name="settings_playback_timeout_unlimited">無限制</string>
-    <string name="settings_playback_tunneled_playback">隧道式播放</string>
-    <string name="settings_playback_tunneled_playback_description">硬體層級的影音同步。可能改善部分 Android TV 裝置的播放</string>
-    <string name="settings_playback_exo_native_memory">ExoPlayer 原生記憶體</string>
-    <string name="settings_playback_exo_native_memory_description">將播放緩衝區保留在原生記憶體而非 Java 堆積中，讓大型檔案能緩衝更多而不造成記憶體壓力。</string>
-    <string name="settings_playback_exo_native_memory_unsupported">此裝置不支援原生播放記憶體。</string>
-    <string name="settings_playback_exo_native_memory_device">裝置記憶體：%1$s。安全緩衝上限：%2$d MB。</string>
-    <string name="settings_playback_buffer_custom">自訂播放緩衝區</string>
-    <string name="settings_playback_buffer_custom_description">覆寫播放器緩衝區。關閉時，ExoPlayer 使用其一般緩衝區；若開啟原生記憶體選項則使用其預設值。</string>
-    <string name="settings_playback_buffer_warning">這些數值會改變播放前與播放期間的緩衝量。數值太小可能造成停頓，太大則可能使用更多記憶體。</string>
-    <string name="settings_playback_buffer_min">最小緩衝區</string>
-    <string name="settings_playback_buffer_max">最大緩衝區</string>
-    <string name="settings_playback_buffer_initial">起始緩衝區</string>
-    <string name="settings_playback_buffer_rebuffer">停頓後緩衝區</string>
-    <string name="settings_playback_buffer_back">回退緩衝區</string>
-    <string name="settings_playback_buffer_target">目標緩衝區大小</string>
-    <string name="settings_playback_buffer_seconds">%1$d 秒</string>
-    <string name="settings_playback_buffer_same_as_min">%1$d 秒（與最小值相同）</string>
-    <string name="settings_playback_buffer_target_warning">超過 %1$d MB 的安全上限。播放可能會記憶體不足。</string>
-    <string name="settings_playback_vod_cache">VOD 磁碟快取</string>
-    <string name="settings_playback_vod_cache_description">將目前的漸進式串流儲存至磁碟。超過記憶體緩衝區後回退仍可立即播放，短暫網路中斷也能繼續播放。HLS 與 DASH 不會快取。</string>
-    <string name="settings_playback_vod_cache_auto_size">自動大小</string>
-    <string name="settings_playback_vod_cache_auto_size_description">依磁碟可用空間決定快取大小。關閉以選擇大小。</string>
-    <string name="settings_playback_vod_cache_size">VOD 快取大小</string>
-    <string name="settings_playback_vod_cache_size_value">%1$d MB</string>
-    <string name="settings_playback_vod_cache_warning">快取串流播放期間會持續寫入磁碟。新大小會在應用程式下次啟動時生效。</string>
-    <string name="settings_playback_exo_chapters">顯示章節</string>
-    <string name="settings_playback_exo_chapters_description">讀取 MKV 檔案的章節，在進度列上標示並在播放器中列出。</string>
+    <string name="settings_playback_chapters">顯示章節</string>
     <string name="settings_playback_chapter_title">顯示章節標題</string>
     <string name="settings_playback_chapter_title_description">在進度列上方顯示目前章節的名稱。</string>
     <string name="settings_playback_night_mode">夜間模式</string>
-    <string name="settings_playback_night_mode_description">提升對話與微弱聲音，讓你能保持低音量。適用於 ExoPlayer。</string>
     <string name="settings_playback_night_mode_off">關閉</string>
     <string name="settings_playback_night_mode_light">輕度</string>
     <string name="settings_playback_night_mode_light_desc">溫和提升，最高 +6 dB</string>
@@ -2108,46 +2049,10 @@
     <string name="player_action_video_settings">視訊設定</string>
     <!-- CloudLibrary -->
     <string name="cloud_library_provider_unavailable">%1$s 的雲端媒體庫無法使用。</string>
-    <!-- 播放器 iOS 視訊設定彈窗 -->
-    <string name="player_video_settings_title">視訊</string>
-    <string name="player_video_settings_reset_tuning">重設調校</string>
-    <string name="player_video_settings_output_preset">輸出預設集</string>
-    <string name="player_video_settings_hdr_peak_detection">HDR 峰值偵測</string>
-    <string name="player_video_settings_hdr_peak_detection_desc">在中繼資料不良或缺失時估算 HDR 峰值亮度。</string>
-    <string name="player_video_settings_tone_mapping">色調對應</string>
-    <string name="player_video_settings_deband">消除色帶</string>
-    <string name="player_video_settings_deband_desc">以少量效能成本減少色帶。</string>
-    <string name="player_video_settings_interpolation">影格插補</string>
-    <string name="player_video_settings_interpolation_desc">當 mpv 能乾淨地使用顯示同步時，使動作更流暢。</string>
-    <string name="player_video_settings_brightness">亮度</string>
-    <string name="player_video_settings_contrast">對比度</string>
-    <string name="player_video_settings_saturation">飽和度</string>
-    <string name="player_video_settings_gamma">Gamma</string>
-    <!-- iOS 視訊輸出預設集 -->
-    <string name="player_ios_preset_native_edr_label">原生 EDR</string>
-    <string name="player_ios_preset_native_edr_desc">最適合支援 HDR 的 iPhone 與 iPad。</string>
-    <string name="player_ios_preset_sdr_tone_mapped_label">SDR 色調對應</string>
-    <string name="player_ios_preset_sdr_tone_mapped_desc">在 SDR 風格輸出上，黑白表現更可預測。</string>
-    <string name="player_ios_preset_compatibility_label">相容性</string>
-    <string name="player_ios_preset_compatibility_desc">最接近舊版 iOS MPV 行為。</string>
-    <string name="player_ios_preset_custom_label">自訂</string>
-    <string name="player_ios_preset_custom_desc">使用下方的進階數值。</string>
-    <string name="player_ios_hardware_decoder_off">關閉</string>
-    <!-- 播放設定 iOS 視訊輸出 -->
-    <string name="settings_playback_ios_video_output">iOS 視訊輸出</string>
-    <string name="settings_playback_ios_hardware_decoder">硬體解碼器</string>
-    <string name="settings_playback_ios_extended_dynamic_range">延伸動態範圍</string>
-    <string name="settings_playback_ios_extended_dynamic_range_desc">新播放工作階段的預設 Metal 輸出模式。</string>
-    <string name="settings_playback_ios_display_color_hint">顯示色彩提示</string>
-    <string name="settings_playback_ios_display_color_hint_desc">預設讓 mpv 以作用中顯示器的色彩空間為目標。</string>
-    <string name="settings_playback_ios_target_primaries">目標原色</string>
-    <string name="settings_playback_ios_target_transfer">目標傳輸函數</string>
-    <!-- 播放設定 iOS 音訊輸出 -->
-    <string name="settings_playback_ios_audio_output_section">iOS 音訊輸出</string>
-    <string name="settings_playback_ios_audio_output">音訊輸出</string>
-    <string name="settings_playback_ios_audio_output_auto_desc">在 AVFoundation 輸出暫時停用時使用 AudioUnit。</string>
-    <string name="settings_playback_ios_audio_output_avfoundation_desc">實驗性支援空間音訊與多聲道輸出。</string>
-    <string name="settings_playback_ios_audio_output_audiounit_desc">使用舊版 AudioUnit 輸出。</string>
+
+
+
+
     <!-- Debrid 結果管理區段 -->
     <string name="settings_debrid_section_result_management">結果管理</string>
     <string name="settings_debrid_max_results">最大結果數</string>
@@ -2246,11 +2151,7 @@
     <string name="submit_intro_end_time">結束時間（MM:SS）</string>
     <string name="submit_intro_submit">提交</string>
     <string name="submit_intro_capture">擷取</string>
-    <!-- iOS 進階播放 -->
-    <string name="settings_playback_ios_hw_decoder_dialog">硬體解碼器</string>
-    <string name="settings_playback_ios_audio_output_dialog">音訊輸出</string>
-    <string name="settings_playback_ios_target_primaries_dialog">目標原色</string>
-    <string name="settings_playback_ios_target_transfer_dialog">目標傳輸函數</string>
+
     <!-- 收藏編輯器 -->
     <string name="collections_editor_resolved_trakt_list">已解析的 Trakt 清單</string>
     <string name="collections_editor_tmdb_discover">TMDB 探索</string>
@@ -2421,7 +2322,6 @@
     </plurals>
     <!-- Pass 4 — 平台預留位置與動態標題備援 -->
     <string name="collections_editor_trakt_list_title_format">Trakt 清單 %1$s</string>
-    <string name="external_player_android_system">Android 系統播放器</string>
     <string name="p2p_consent_title">P2P 串流</string>
     <string name="p2p_consent_body">此串流使用點對點（P2P）技術。啟用 P2P 即表示你確認並同意：\n\n• 你的 IP 位址將對網路中的其他對等節點可見\n• 你對所存取的內容負全部責任\n• 你確認你在所在司法管轄區擁有串流此內容的合法權利\n• Nuvio 不主機、散布或控制任何 P2P 內容\n• Nuvio 對你使用 P2P 串流所產生的任何法律後果不承擔任何責任\n\n你使用此功能完全風險自負。P2P 可隨時在設定中停用。</string>
     <string name="p2p_consent_enable">啟用 P2P</string>
@@ -2552,10 +2452,6 @@
     <string name="movie_status_post_production">後製中</string>
     <string name="cd_switch_player_engine">切換播放器引擎</string>
     <string name="cd_stream_info">串流資訊</string>
-    <string name="player_engine_switching_manual_message">正在切換至 %1$s...</string>
-    <string name="player_engine_switching_automatic_message">播放失敗 – 正在切換至 %1$s...</string>
-    <string name="player_engine_switch_title">切換至 %1$s？</string>
-    <string name="player_engine_switch_message">影片將從目前位置重新載入。</string>
     <string name="stream_info_section_source">來源</string>
     <string name="stream_info_section_video">視訊</string>
     <string name="stream_info_section_audio">音訊</string>
@@ -2597,8 +2493,6 @@
     <string name="settings_playback_page_subtitles_description">語言、樣式與呈現</string>
     <string name="settings_playback_page_video">視訊</string>
     <string name="settings_playback_page_video_description">解碼、視訊輸出與 HDR</string>
-    <string name="settings_playback_page_buffer">緩衝與快取</string>
-    <string name="settings_playback_page_buffer_description">記憶體、緩衝與磁碟快取</string>
     <string name="settings_playback_page_p2p">P2P 串流</string>
     <string name="settings_playback_page_p2p_description">Torrent 播放、設定檔與快取</string>
     <string name="settings_appearance_description">主題、應用程式圖示與語言</string>
@@ -2646,6 +2540,4 @@
         <item quantity="one">%1$d 集</item>
         <item quantity="other">%1$d 集</item>
     </plurals>
-    <string name="player_android_libmpv_output_gpu_next_desc">現代 libmpv 渲染器，提供更高品質的處理。</string>
-    <string name="player_android_libmpv_output_gpu_desc">適用於對 GPU next 有問題之裝置的相容性渲染器。</string>
 </resources>

@@ -41,7 +41,6 @@ import com.nuvio.app.controller.ControllerFocusZone
 import com.nuvio.app.controller.ControllerManager
 import com.nuvio.app.controller.RegisterControllerHandler
 import com.nuvio.app.controller.controllerFocusable
-import com.nuvio.app.isWindows
 import kotlinx.coroutines.delay
 
 private var bottomSheetActionFocusCounter = 0
@@ -131,14 +130,10 @@ fun NuvioModalBottomSheet(
                     if (showDragHandle) {
                         NuvioBottomSheetDragHandle(Modifier.align(Alignment.CenterHorizontally))
                     }
-                    if (isWindows) {
-                        // Inside the sheet's draggable, so content scrolls before
-                        // the sheet can claim its drag. Keep the handle outside
-                        // this scope so dragging it still moves the sheet.
-                        Column(modifier = Modifier.platformTouchScroll(), content = content)
-                    } else {
-                        content()
-                    }
+                    // Inside the sheet's draggable, so content scrolls before
+                    // the sheet can claim its drag. Keep the handle outside
+                    // this scope so dragging it still moves the sheet.
+                    Column(modifier = Modifier.platformTouchScroll(), content = content)
                 }
             }
         }

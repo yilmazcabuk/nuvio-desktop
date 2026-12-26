@@ -30,8 +30,7 @@ data class UsenetSearchUpdate(
 
 /**
  * What runs only where the Usenet engine exists: credential storage, indexer searches, provider
- * tests and the engine itself. Android launches the engine as a child process; iOS Full links it as
- * a library.
+ * tests and the engine itself.
  */
 internal object UsenetPlatform : UsenetOperations by platformUsenetOperations
 

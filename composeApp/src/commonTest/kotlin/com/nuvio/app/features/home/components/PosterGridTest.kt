@@ -16,7 +16,6 @@ class PosterGridTest {
                 sectionPadding = 32.dp,
                 basePosterWidthDp = 126,
                 useLandscapeMode = false,
-                useDesktopSizing = true,
             ),
         )
     }
@@ -30,7 +29,6 @@ class PosterGridTest {
                 sectionPadding = 32.dp,
                 basePosterWidthDp = 126,
                 useLandscapeMode = false,
-                useDesktopSizing = true,
             ),
         )
     }
@@ -41,7 +39,6 @@ class PosterGridTest {
             screenWidth = 1920.dp,
             screenHeight = 1080.dp,
             basePosterWidthDp = 126,
-            useDesktopSizing = true,
         )
 
         assertEquals(7, columns)
@@ -53,13 +50,11 @@ class PosterGridTest {
             screenWidth = 3840.dp,
             screenHeight = 1080.dp,
             basePosterWidthDp = 126,
-            useDesktopSizing = true,
         )
         val largerPosterColumns = posterGridColumnCountForViewport(
             screenWidth = 3840.dp,
             screenHeight = 1080.dp,
             basePosterWidthDp = 150,
-            useDesktopSizing = true,
         )
 
         assertEquals(20, defaultColumns)

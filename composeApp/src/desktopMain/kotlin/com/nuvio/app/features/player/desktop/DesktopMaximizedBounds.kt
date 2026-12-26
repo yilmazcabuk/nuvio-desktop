@@ -20,11 +20,9 @@ import java.awt.event.ComponentEvent
  *
  * Upstream: JDK-8176359, JDK-8231564, JDK-8187616, JDK-8263086.
  *
- * Windows only; macOS has its own maximize semantics.
  */
 internal fun Window.trackMaximizedBoundsForCurrentScreen(): () -> Unit {
     val frame = this as? Frame ?: return {}
-    if (DesktopHostOs.current != DesktopHostOs.WINDOWS) return {}
 
     var lastConfiguration: GraphicsConfiguration? = null
 

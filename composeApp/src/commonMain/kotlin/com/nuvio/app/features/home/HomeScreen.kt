@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.AppScreenTab
-import com.nuvio.app.isDesktop
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.NetworkCondition
@@ -183,23 +182,15 @@ fun HomeScreen(
 
     LaunchedEffect(homeListState, navBarScrollState) {
         val scrollState = navBarScrollState ?: return@LaunchedEffect
-        if (isDesktop) {
-            // Desktop TopBar only checks whether Home has scrolled past its 35px threshold; emit
-            // once per crossing instead of mutating Compose snapshot state on every scroll pixel.
-            snapshotFlow {
-                homeListState.firstVisibleItemIndex > 0 || homeListState.firstVisibleItemScrollOffset > 35
-            }
-                .distinctUntilChanged()
-                .collect { scrolledAway ->
-                    scrollState.updateScrollOffset(AppScreenTab.Home, if (scrolledAway) 100f else 0f)
-                }
-        } else {
-            snapshotFlow {
-                (homeListState.firstVisibleItemIndex * 80f) + homeListState.firstVisibleItemScrollOffset.toFloat()
-            }.collect { calculatedOffset ->
-                scrollState.updateScrollOffset(AppScreenTab.Home, calculatedOffset)
-            }
+        // Desktop TopBar only checks whether Home has scrolled past its 35px threshold; emit
+        // once per crossing instead of mutating Compose snapshot state on every scroll pixel.
+        snapshotFlow {
+            homeListState.firstVisibleItemIndex > 0 || homeListState.firstVisibleItemScrollOffset > 35
         }
+            .distinctUntilChanged()
+            .collect { scrolledAway ->
+                scrollState.updateScrollOffset(AppScreenTab.Home, if (scrolledAway) 100f else 0f)
+            }
     }
 
     ScreenActivityEffect(networkStatusUiState.condition) { active ->
@@ -798,7 +789,7 @@ fun HomeScreen(
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val homeSectionPadding = homeSectionHorizontalPaddingForWidth(maxWidth.value)
         val posterCardStyle = rememberPosterCardStyleUiState()
-        if (isDesktop && sectionsMap.isNotEmpty()) {
+        if (sectionsMap.isNotEmpty()) {
             val platformContext = coil3.compose.LocalPlatformContext.current
             val isLandscapeMode = posterCardStyle.catalogLandscapeModeEnabled
             val alwaysShowLandscapeClearlogo = posterCardStyle.alwaysShowLandscapeClearlogo
@@ -854,16 +845,12 @@ fun HomeScreen(
                     }
             }
         }
-        val homeCatalogPreviewLimit = if (isDesktop) {
-            homeCatalogPreviewLimitForWidth(
-                maxWidthDp = maxWidth.value,
-                sectionPadding = homeSectionPadding,
-                basePosterWidthDp = posterCardStyle.widthDp,
-                useLandscapeMode = posterCardStyle.catalogLandscapeModeEnabled,
-            )
-        } else {
-            HOME_CATALOG_PREVIEW_LIMIT
-        }
+        val homeCatalogPreviewLimit = homeCatalogPreviewLimitForWidth(
+            maxWidthDp = maxWidth.value,
+            sectionPadding = homeSectionPadding,
+            basePosterWidthDp = posterCardStyle.widthDp,
+            useLandscapeMode = posterCardStyle.catalogLandscapeModeEnabled,
+        )
         val continueWatchingLayout = rememberContinueWatchingLayout(maxWidth.value, posterCardStyle)
         val nativeBottomNavigationOverlayHeight =
             if (LocalNuvioBottomNavigationOverlayPadding.current > 0.dp) {
@@ -909,8 +896,8 @@ fun HomeScreen(
             topChromePadding
         }
 
-        val sidebarWidth = if (isDesktop && showHeroSlot) verticalBarWidth() else 0.dp
-        val backdrop = if (isDesktop && showHeroSlot && homeUiState.heroItems.isNotEmpty()) {
+        val sidebarWidth = if (showHeroSlot) verticalBarWidth() else 0.dp
+        val backdrop = if (showHeroSlot && homeUiState.heroItems.isNotEmpty()) {
             rememberHomeBackdrop(homeUiState.heroItems, posterCardStyle.homeBackgroundMode)
         } else {
             null
@@ -938,7 +925,7 @@ fun HomeScreen(
                                 modifier = Modifier,
                                 viewportHeight = maxHeight,
                                 mobileBelowSectionHeightHint = mobileHeroBelowSectionHeightHint,
-                                sectionPadding = if (isDesktop) homeSectionPadding else null,
+                                sectionPadding = homeSectionPadding,
                             )
 
                             homeUiState.heroItems.isNotEmpty() -> HomeHeroSection(
@@ -947,7 +934,7 @@ fun HomeScreen(
                                 modifier = Modifier,
                                 viewportHeight = maxHeight,
                                 mobileBelowSectionHeightHint = mobileHeroBelowSectionHeightHint,
-                                sectionPadding = if (isDesktop) homeSectionPadding else null,
+                                sectionPadding = homeSectionPadding,
                                 listState = homeListState,
                                 stretchPx = { if (allowMotion) heroStretchState.stretchPx else 0f },
                                 showImdbRating = homeHeroState.showImdbRating,
@@ -986,7 +973,7 @@ fun HomeScreen(
                         contentType = { "skeleton" },
                     ) {
                         HomeSkeletonRow(
-                            horizontalPadding = if (isDesktop) homeSectionPadding else 16.dp,
+                            horizontalPadding = homeSectionPadding,
                         )
                     }
                 }
@@ -1011,7 +998,7 @@ fun HomeScreen(
                                 NuvioNetworkOfflineCard(
                                     condition = networkStatusUiState.condition,
                                     modifier = Modifier.padding(
-                                        horizontal = if (isDesktop) homeSectionPadding else 16.dp,
+                                        horizontal = homeSectionPadding,
                                     ),
                                     onRetry = {
                                         NetworkStatusRepository.requestRefresh(force = true)
@@ -1023,7 +1010,7 @@ fun HomeScreen(
                             addonManifestErrorMessage != null -> {
                                 HomeEmptyStateCard(
                                     modifier = Modifier.padding(
-                                        horizontal = if (isDesktop) homeSectionPadding else 16.dp,
+                                        horizontal = homeSectionPadding,
                                     ),
                                     title = stringResource(Res.string.home_load_failed_title),
                                     message = addonManifestErrorMessage,
@@ -1038,7 +1025,7 @@ fun HomeScreen(
                             else -> {
                                 HomeEmptyStateCard(
                                     modifier = Modifier.padding(
-                                        horizontal = if (isDesktop) homeSectionPadding else 16.dp,
+                                        horizontal = homeSectionPadding,
                                     ),
                                     title = stringResource(Res.string.home_empty_no_sources_title),
                                     message = stringResource(Res.string.home_empty_no_sources_message),
@@ -1057,7 +1044,7 @@ fun HomeScreen(
                             NuvioNetworkOfflineCard(
                                 condition = networkStatusUiState.condition,
                                 modifier = Modifier.padding(
-                                    horizontal = if (isDesktop) homeSectionPadding else 16.dp,
+                                    horizontal = homeSectionPadding,
                                 ),
                                 onRetry = {
                                     NetworkStatusRepository.requestRefresh(force = true)
@@ -1067,7 +1054,7 @@ fun HomeScreen(
                         } else {
                             HomeEmptyStateCard(
                                 modifier = Modifier.padding(
-                                    horizontal = if (isDesktop) homeSectionPadding else 16.dp,
+                                    horizontal = homeSectionPadding,
                                 ),
                                 title = stringResource(
                                     if (loadFailed) {
@@ -1135,13 +1122,7 @@ fun HomeScreen(
                                     }
                                     HomeCatalogRowSection(
                                         section = section,
-                                        entries = if (isDesktop) {
-                                            // The row is lazy, so desktop can expose the fetched catalog without
-                                            // composing every poster up front. Mobile keeps its compact preview.
-                                            section.items
-                                        } else {
-                                            section.items.take(homeCatalogPreviewLimit)
-                                        },
+                                        entries = section.items,
                                         modifier = homeShelfModifier(windowsMotion),
                                         sectionPadding = homeSectionPadding,
                                         onViewAllClick = viewAllClick,
@@ -1158,7 +1139,7 @@ fun HomeScreen(
                     if (homeUiState.isLoading) {
                         item(key = "home_loading_more_catalogs", contentType = "skeleton") {
                             HomeSkeletonRow(
-                                horizontalPadding = if (isDesktop) homeSectionPadding else 16.dp,
+                                horizontalPadding = homeSectionPadding,
                             )
                         }
                     }

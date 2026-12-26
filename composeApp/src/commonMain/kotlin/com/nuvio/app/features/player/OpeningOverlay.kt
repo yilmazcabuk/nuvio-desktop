@@ -54,7 +54,6 @@ import com.nuvio.app.core.ui.nuvioTypeScale
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.centeredVerticalBarPadding
 import com.nuvio.app.core.ui.rememberWindowsMotionEnabled
-import com.nuvio.app.isWindows
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_player_close
 import org.jetbrains.compose.resources.stringResource
@@ -75,7 +74,7 @@ internal fun OpeningOverlay(
         animationSpec = tween(durationMillis = 700, delayMillis = 400, easing = LinearEasing),
         label = "openingOverlayContentAlpha",
     )
-    val allowMotion = !isWindows || rememberWindowsMotionEnabled()
+    val allowMotion = rememberWindowsMotionEnabled()
     val contentScale by if (allowMotion) {
         val pulse = rememberInfiniteTransition(label = "openingOverlayContentPulse")
         pulse.animateFloat(

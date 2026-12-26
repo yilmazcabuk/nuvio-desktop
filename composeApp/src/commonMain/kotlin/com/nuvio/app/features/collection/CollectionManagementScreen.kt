@@ -55,7 +55,6 @@ import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.core.ui.rememberWindowsMotionEnabled
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
-import com.nuvio.app.isWindows
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableCollectionItemScope
@@ -266,18 +265,14 @@ internal fun CollectionDragSurface(isDragging: Boolean, content: @Composable () 
     val colors = MaterialTheme.colorScheme
     val dragElevation = 4.dp
     val target = if (isDragging) dragElevation else 0.dp
-    val elevation = if (isWindows && !rememberWindowsMotionEnabled()) {
+    val elevation = if (!rememberWindowsMotionEnabled()) {
         target
     } else {
         animateDpAsState(target, label = "collectionLift").value
     }
     // Let the reorderable list own placement. The accent settles with the shadow on drop.
     Surface(
-        color = if (isWindows) {
-            lerp(colors.surface, colors.primary, 0.08f * (elevation / dragElevation))
-        } else {
-            colors.surface
-        },
+        color = lerp(colors.surface, colors.primary, 0.08f * (elevation / dragElevation)),
         shape = MaterialTheme.shapes.extraLarge,
         shadowElevation = elevation,
         content = content,

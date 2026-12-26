@@ -541,7 +541,6 @@ const setPipLocked = locked => {
   }
   syncPipLockLabels();
 };
-const windowsOverlay = Boolean(window.chrome?.webview);
 const systemMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let motionOverride = null;
 const syncMotion = () => {
@@ -576,13 +575,7 @@ const chromeInteractionSelector = [
 ].join(",");
 
 const send = (type, value = 0) => {
-  const bridge = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.player;
-  if (bridge) {
-    bridge.postMessage({ type, value });
-    return;
-  }
-  const webViewBridge = window.chrome && window.chrome.webview;
-  if (webViewBridge) webViewBridge.postMessage({ type, value });
+  window.chrome?.webview?.postMessage({ type, value });
 };
 
 const syncFullscreenButtons = () => {
@@ -902,10 +895,8 @@ const setProgress = (positionMs, durationMs, bufferedPositionMs) => {
   seek.style.setProperty("--bufferProgress", `${bufferPercent}%`);
   setTextContent(positionLabel, formatTime(positionMs));
   setTextContent(durationLabel, formatTime(durationMs));
-  if (windowsOverlay) {
-    setAttr(seek, "aria-valuetext", formatTime(positionMs));
-    updateSeekPreview();
-  }
+  setAttr(seek, "aria-valuetext", formatTime(positionMs));
+  updateSeekPreview();
   if (timeLabel) {
     durationMs = durationMs - (durationMs % 1000);
     if (timeLabelShowRemaining) {
@@ -1264,7 +1255,7 @@ const renderSpeedOptionList = () => {
 
 // Feedback for the interaction only. Native state still owns which row is selected.
 const highlightSelection = row => {
-  if (!windowsOverlay || !row || window.nuvioReducedMotion) return;
+  if (!row || window.nuvioReducedMotion) return;
   row.animate([
     { boxShadow: "inset 0 0 0 2px var(--theme-focus)" },
     { boxShadow: "inset 0 0 0 2px transparent" },
@@ -2124,7 +2115,7 @@ const requestSourceVirtualRender = () => {
 };
 
 const revealStreamResults = list => {
-  if (!windowsOverlay || window.nuvioReducedMotion) return;
+  if (window.nuvioReducedMotion) return;
   list.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: "ease-out" });
 };
 
@@ -2171,7 +2162,7 @@ const renderSourceModal = (modalOpened = false) => {
   }
   const nextKey = sourceKeyForItems(items);
   const firstBatch = sourceVirtualItems.length === 0;
-  const appended = windowsOverlay && !firstBatch && items.length > sourceVirtualItems.length &&
+  const appended = !firstBatch && items.length > sourceVirtualItems.length &&
     sourceVirtualItems.every((item, index) =>
       item.index === items[index].index && item.label === items[index].label && item.filterId === items[index].filterId);
   if (nextKey !== sourceVirtualKey) {
@@ -2697,15 +2688,13 @@ const renderOpeningOverlay = suppress => {
   openingLoadingIndicator.setActive(showOpening && !openingSpinner.hidden);
 
   if (messageText !== openingMessage.textContent) {
-    if (windowsOverlay) {
-      const previous = openingMessage.textContent;
-      [previousOpeningMessage, openingMessage].forEach(el => el.getAnimations().forEach(a => a.cancel()));
-      if (showOpening && previous && messageText && !window.nuvioReducedMotion) {
-        previousOpeningMessage.textContent = previous;
-        const options = { duration: 150, easing: "ease-out" };
-        previousOpeningMessage.animate([{ opacity: 1 }, { opacity: 0 }], options);
-        openingMessage.animate([{ opacity: 0 }, { opacity: 1 }], options);
-      }
+    const previous = openingMessage.textContent;
+    [previousOpeningMessage, openingMessage].forEach(el => el.getAnimations().forEach(a => a.cancel()));
+    if (showOpening && previous && messageText && !window.nuvioReducedMotion) {
+      previousOpeningMessage.textContent = previous;
+      const options = { duration: 150, easing: "ease-out" };
+      previousOpeningMessage.animate([{ opacity: 1 }, { opacity: 0 }], options);
+      openingMessage.animate([{ opacity: 0 }, { opacity: 1 }], options);
     }
     openingMessage.textContent = messageText;
   }
@@ -3822,25 +3811,23 @@ const updateSeekPreview = () => {
   const chapter = state.chapterTitleEnabled !== false && chapters[currentChapterIndex(chapters, at)];
   setText(seekChapter, chapter?.title);
 };
-if (windowsOverlay) {
-  const updateSeekHover = event => {
-    if (event.pointerType === "touch") return;
-    const bounds = seek.getBoundingClientRect();
-    seekHoverFraction = Math.max(0, Math.min(1, (event.clientX - bounds.left) / Math.max(1, bounds.width)));
-    updateSeekPreview();
-  };
-  const clearSeekHover = () => {
-    seekHoverFraction = null;
-    updateSeekPreview();
-  };
-  seek.addEventListener("pointerenter", updateSeekHover);
-  seek.addEventListener("pointermove", updateSeekHover);
-  seek.addEventListener("pointerleave", clearSeekHover);
-  seek.addEventListener("pointercancel", clearSeekHover);
-  seek.addEventListener("keydown", clearSeekHover);
-  seek.addEventListener("focusin", updateSeekPreview);
-  seek.addEventListener("focusout", clearSeekHover);
-}
+const updateSeekHover = event => {
+  if (event.pointerType === "touch") return;
+  const bounds = seek.getBoundingClientRect();
+  seekHoverFraction = Math.max(0, Math.min(1, (event.clientX - bounds.left) / Math.max(1, bounds.width)));
+  updateSeekPreview();
+};
+const clearSeekHover = () => {
+  seekHoverFraction = null;
+  updateSeekPreview();
+};
+seek.addEventListener("pointerenter", updateSeekHover);
+seek.addEventListener("pointermove", updateSeekHover);
+seek.addEventListener("pointerleave", clearSeekHover);
+seek.addEventListener("pointercancel", clearSeekHover);
+seek.addEventListener("keydown", clearSeekHover);
+seek.addEventListener("focusin", updateSeekPreview);
+seek.addEventListener("focusout", clearSeekHover);
 
 seek.addEventListener("input", () => {
   noteChromeActivity();
@@ -4378,7 +4365,7 @@ root.addEventListener("wheel", event => {
 }, { passive: false });
 
 // Windows virtual keyboards can omit the physical scan code.
-const isSpaceKey = event => event.code === "Space" || (windowsOverlay && event.key === " ");
+const isSpaceKey = event => event.code === "Space" || event.key === " ";
 
 document.addEventListener("keyup", event => {
   if (event.key === "Alt" || event.key === "Control" || event.key === "Meta" || event.metaKey || event.ctrlKey || event.altKey) {
@@ -4722,7 +4709,7 @@ document.addEventListener("keydown", event => {
   if (isSpaceKey(event)) {
     // WebView2 leaves the timeline focused after a seek. Space has no built-in
     // range action, so keep play/pause available while preserving button behavior.
-    if (isInteractiveControlTarget(event.target) && !(windowsOverlay && event.target === seek)) return;
+    if (isInteractiveControlTarget(event.target) && event.target !== seek) return;
     event.preventDefault();
     if (event.repeat) return;
     spacePressed = true;
@@ -4765,65 +4752,6 @@ document.addEventListener("keydown", event => {
   showCommandToast(command);
   send(command, 0);
 });
-
-const overlayDirtyBridge = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.overlayDirty;
-if (overlayDirtyBridge) {
-  let overlayDirtyQueued = false;
-  const markOverlayDirty = () => {
-    if (overlayDirtyQueued) return;
-    overlayDirtyQueued = true;
-    window.setTimeout(() => {
-      overlayDirtyQueued = false;
-      overlayDirtyBridge.postMessage(0);
-    }, 0);
-  };
-  const isOverlayMutationVisible = record => {
-    if (record.type === "attributes" &&
-        record.oldValue === record.target.getAttribute(record.attributeName)) {
-      return false;
-    }
-    if (record.type === "childList" &&
-        record.addedNodes.length === 1 &&
-        record.removedNodes.length === 1 &&
-        record.addedNodes[0].nodeType === Node.TEXT_NODE &&
-        record.removedNodes[0].nodeType === Node.TEXT_NODE &&
-        record.addedNodes[0].data === record.removedNodes[0].data) {
-      return false;
-    }
-    const node = record.type === "childList" ? record.target : record.target.parentElement;
-    if (!node || typeof node.checkVisibility !== "function") return true;
-    return node.checkVisibility({ opacityProperty: true, visibilityProperty: true });
-  };
-  new MutationObserver(records => {
-    if (records.some(isOverlayMutationVisible)) markOverlayDirty();
-  }).observe(document.documentElement, {
-    subtree: true,
-    childList: true,
-    attributes: true,
-    attributeOldValue: true,
-    characterData: true,
-  });
-  [
-    "transitionrun",
-    "transitionend",
-    "transitioncancel",
-    "animationstart",
-    "animationiteration",
-    "animationend",
-    "animationcancel",
-    "load",
-    "error",
-    "scroll",
-    "input",
-    "focusin",
-    "focusout",
-    "pointerover",
-    "pointerout",
-    "pointerdown",
-    "pointerup",
-  ].forEach(type => document.addEventListener(type, markOverlayDirty, true));
-  if (document.fonts) document.fonts.addEventListener("loadingdone", markOverlayDirty);
-}
 
 setProgress(0, 0, 0);
 focusShortcutRoot();

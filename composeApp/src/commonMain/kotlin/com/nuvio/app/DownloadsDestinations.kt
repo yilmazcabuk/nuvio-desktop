@@ -12,7 +12,6 @@ import com.nuvio.app.navigation.NuvioNavigator
 internal fun DownloadsDestination(
     route: DownloadsRoute,
     navController: NuvioNavigator,
-    useNativeNavigation: Boolean,
     onOpenDownload: (DownloadItem) -> Unit,
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)
@@ -20,11 +19,6 @@ internal fun DownloadsDestination(
         onBack = onBack,
         onOpenDownload = onOpenDownload,
         onOpenDetails = navController::openDownloadDetails,
-        onNavigateToShow = if (useNativeNavigation) {
-            { showId, title -> navController.navigate(DownloadShowRoute(showId, title)) }
-        } else {
-            null
-        },
     )
 }
 

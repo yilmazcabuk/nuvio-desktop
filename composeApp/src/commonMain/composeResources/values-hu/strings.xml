@@ -47,11 +47,6 @@
     <string name="addons_configure">Kiegészítő konfigurálása</string>
     <string name="addons_delete">Kiegészítő törlése</string>
     <string name="addons_delete_confirm_title">Kiegészítő törlése?</string>
-    <string name="addons_appstore_add_description">Hozd át a könyvtáradat a Nuvióba a már használt kiegészítőiddel.</string>
-    <string name="addons_appstore_empty_subtitle">Adj hozzá egy kiegészítőt, és kezdd el felépíteni a könyvtáradat.</string>
-    <string name="addons_appstore_empty_title">Szabd személyre a Nuviót.</string>
-    <string name="addons_appstore_input_placeholder">Kiegészítő URL-je</string>
-    <string name="addons_appstore_install_button">Kiegészítő hozzáadása</string>
     <string name="store_empty_unavailable_title">Még nincs itt semmi</string>
     <string name="store_empty_unavailable_message">A jelenlegi kiegészítőidnek nincs itt megjeleníthető tartalma.</string>
     <string name="addons_empty_subtitle">Adj meg egy manifest URL-t, hogy katalógusokat, metaadatokat, streameket vagy feliratokat tölthess be a Nuvióba.</string>
@@ -542,9 +537,7 @@
     <string name="compose_settings_root_check_updates_description">A legújabb verzió letöltése</string>
     <string name="compose_settings_root_check_updates_title">Frissítések keresése</string>
     <string name="compose_settings_root_content_discovery_description">Kiegészítők és tartalomforrások kezelése</string>
-    <string name="compose_settings_root_content_discovery_description_appstore">Kezeld a kiegészítőket, és válaszd ki, mi jelenjen meg a Nuvióban.</string>
     <string name="compose_settings_root_downloads_description">A letöltött filmek és epizódok kezelése</string>
-    <string name="compose_settings_root_downloads_description_appstore">Kezeld az eszközre mentett tartalmakat.</string>
     <string name="compose_settings_root_downloads_title">Letöltések</string>
     <string name="compose_settings_root_general_section">ÁLTALÁNOS</string>
     <string name="compose_settings_root_integrations_description">Elérhető integrációk kezelése</string>
@@ -564,15 +557,10 @@
     <string name="settings_advanced_remember_last_profile">Utolsó profil megjegyzése</string>
     <string name="settings_advanced_remember_last_profile_description">Indításkor a legutóbb kiválasztott profil nyílik meg. Zárolt profilnál továbbra is meg kell adni a PIN-kódot.</string>
     <string name="settings_advanced_sentry_reports">Sentry-összeomlási jelentések</string>
-    <string name="settings_advanced_sentry_reports_subtitle">Összeomlás- és lefagyásjelentések (ANR) küldése, csak biztonságos környezeti adatokkal. Alapértelmezés szerint be van kapcsolva.</string>
     <string name="sentry_enable_dialog_title">Bekapcsolod az összeomlási jelentéseket?</string>
-    <string name="sentry_enable_dialog_subtitle">Az összeomlási jelentések segítenek azonosítani az eszközspecifikus hibákat anélkül, hogy ADB-naplókkal kellene reprodukálnod a hibát.</string>
     <string name="sentry_disable_dialog_title">Kikapcsolod az összeomlási jelentéseket?</string>
-    <string name="sentry_disable_dialog_subtitle">Az eszköz többé nem küld jelentést az összeomlásokról és a lefagyásokról (ANR). Ez jelentősen megnehezítheti az eszközspecifikus hibák javítását.</string>
     <string name="sentry_help_title">Miben segít?</string>
-    <string name="sentry_help_body">A jelentéseket alkalmazásverzió, eszközmodell, Android-verzió és veremkivonat (stack trace) alapján csoportosítjuk, így először a leggyakoribb valós összeomlásokat javíthatjuk ki.</string>
     <string name="sentry_sent_title">Elküldött adatok</string>
-    <string name="sentry_sent_body">Összeomlások, jelenlegi ANR-ek, veremkivonatok, alkalmazásverzió, build típusa, flavor, eszköz- és OS-metaadatok, valamint biztonságos hálózati nyomkövetési adatok (breadcrumbs): metódus, hoszt, útvonal, státusz, időtartam és kivétel típusa.</string>
     <string name="sentry_not_sent_title">Nem küldött adatok</string>
     <string name="sentry_not_sent_body">Jelszavak, hozzáférési tokenek, frissítési tokenek, kérések és válaszok törzsei, fejlécek, sütik, képernyőképek, nézethierarchia, munkamenet-visszajátszás, nyers diagnosztika, valamint a stream-URL-ek lekérdezési (query) és töredék (fragment) értékei.</string>
     <string name="sentry_keep_enabled">Maradjon bekapcsolva</string>
@@ -607,12 +595,6 @@
     <string name="settings_licenses_attributions_mdblist_body">A Nuvio az MDBListet használja az értékelésekhez, a megtekintési előzményekhez és a lejátszáskövetéshez. A Nuvio nem áll kapcsolatban az MDBListtel, és az MDBList nem hagyta jóvá.</string>
     <string name="settings_licenses_attributions_introdb_title">IntroDB</string>
     <string name="settings_licenses_attributions_introdb_body">A Nuvio az IntroDB API-t használja a közösség által beküldött intró-, összefoglaló-, stáblista- és előzetes-időbélyegekhez, amelyeket az átugrási vezérlők használnak. A Nuvio nem áll kapcsolatban az IntroDB-vel, és az IntroDB nem hagyta jóvá.</string>
-    <string name="settings_licenses_attributions_mpvkit_title">MPVKit</string>
-    <string name="settings_licenses_attributions_mpvkit_body">Az iOS-es változatban a lejátszáshoz használjuk.</string>
-    <string name="settings_licenses_attributions_mpvkit_license">Az MPVKit forráskódja önmagában az LGPL v3.0 szerint licencelt. Az MPVKit-csomagok, beleértve a libmpv- és FFmpeg-könyvtárakat, szintén az LGPL v3.0 szerint licenceltek.</string>
-    <string name="settings_licenses_attributions_exoplayer_title">AndroidX Media3 ExoPlayer 1.8.0</string>
-    <string name="settings_licenses_attributions_exoplayer_body">Az androidos változatban a lejátszáshoz használjuk.</string>
-    <string name="settings_licenses_attributions_exoplayer_license">Licenc: Apache License 2.0.</string>
     <string name="compose_trakt_list_picker_loading">A Trakt-listáid betöltése...</string>
     <string name="compose_trakt_list_picker_subtitle">Válaszd ki, hová szeretnéd menteni ezt a címet a Trakton</string>
     <string name="compose_tracking_list_picker_loading">Listák betöltése...</string>
@@ -689,8 +671,8 @@
     <string name="settings_appearance_amoled_description">Tiszta fekete háttér használata OLED-képernyőkhöz.</string>
     <string name="settings_appearance_app_icon">Alkalmazásikon</string>
     <string name="settings_appearance_app_icon_arctic_blue">Jégkék</string>
-    <string name="settings_appearance_app_icon_android_confirmation_message">A(z) %1$s ikonra váltás bezárja a Nuviót. A folytatáshoz koppints az OK gombra.</string>
-    <string name="settings_appearance_app_icon_android_confirmation_title">Módosítod az alkalmazásikont?</string>
+    <string name="settings_appearance_app_icon_confirmation_message">A(z) %1$s ikonra váltás bezárja a Nuviót. A folytatáshoz koppints az OK gombra.</string>
+    <string name="settings_appearance_app_icon_confirmation_title">Módosítod az alkalmazásikont?</string>
     <string name="settings_appearance_app_icon_change_failed">Az ikont nem sikerült módosítani. Kérjük, próbáld újra.</string>
     <string name="settings_appearance_app_icon_copper">Rézvörös</string>
     <string name="settings_appearance_app_icon_emerald">Smaragd</string>
@@ -718,8 +700,6 @@
     <string name="settings_nav_bar_style_compact">Mindig kompakt</string>
     <string name="settings_nav_bar_style_classic">Klasszikus</string>
     <string name="settings_appearance_continue_watching_description">A Nézés folytatása sor beállításai</string>
-    <string name="settings_appearance_liquid_glass">Liquid Glass</string>
-    <string name="settings_appearance_liquid_glass_description">A natív iPhone-lapfülsáv használata iOS 26 és újabb verziókon.</string>
     <string name="settings_appearance_poster_customization_description">Kártyaszélesség és sarokkerekítés finomhangolása</string>
     <string name="settings_appearance_section_display">MEGJELENÍTÉS</string>
     <string name="settings_appearance_section_home">KEZDŐLAP</string>
@@ -885,7 +865,6 @@
     <string name="settings_content_discovery_recent_searches">Legutóbbi keresések</string>
     <string name="settings_content_discovery_recent_searches_description">Legutóbbi keresések mentése és megjelenítése a keresősáv kijelölésekor.</string>
     <string name="settings_content_discovery_addons_description">Tartalomforrások telepítése, eltávolítása, frissítése és rendezése</string>
-    <string name="settings_content_discovery_addons_description_appstore">Add hozzá és kezeld a Nuvióval használt kiegészítőket.</string>
     <string name="settings_content_discovery_plugins_description">JavaScript-alapú scrapertárolók telepítése és a szolgáltatók tesztelése az alkalmazáson belül</string>
     <string name="settings_content_discovery_homescreen_description">Kezdőlap elrendezésének, a tartalom láthatóságának és a poszterek viselkedésének beállítása</string>
     <string name="settings_content_discovery_meta_screen_description">Az adatlap és az epizódok képernyőjének beállításai</string>
@@ -1127,8 +1106,6 @@
     <string name="settings_playback_enable_libass_description">Kísérleti: fejlett ASS/SSA felirat-megjelenítés (stílusok, pozicionálás, animációk)</string>
     <string name="settings_playback_external_player">Külső lejátszó</string>
     <string name="settings_playback_external_player_app">Külső lejátszóalkalmazás</string>
-    <string name="settings_playback_external_player_description_android">A lejátszás megnyitása az Android alapértelmezett videólejátszójával vagy a rendszer választójával.</string>
-    <string name="settings_playback_external_player_description_ios">A lejátszás megnyitása a kiválasztott, telepített külső lejátszóval.</string>
     <string name="settings_playback_external_player_forward_subtitles">Feliratok továbbítása a külső lejátszónak</string>
     <string name="settings_playback_external_player_forward_subtitles_description">Lekéri a kiegészítőfeliratokat a preferált nyelveden, és átadja őket a külső lejátszónak.</string>
     <string name="settings_playback_external_player_send_skip_segments">Intró- és outró-időbélyegek küldése</string>
@@ -1195,7 +1172,6 @@
     <string name="settings_playback_render_scale_description">Az alacsonyabb felbontás javítja a teljesítményt az erősen formázott (typesetting) feliratoknál, a képélesség rovására</string>
     <string name="settings_playback_render_mode">ASS-renderelési mód</string>
     <string name="settings_playback_render_mode_description">Hogyan kerüljenek rá az ASS/SSA feliratok a videóra</string>
-    <string name="settings_playback_render_mode_tunneled">A közvetlen hardveres (tunneled) lejátszás megkerüli a videóeffekt-feldolgozást, ezért a feliratok automatikusan külön rétegen jelennek meg.</string>
     <string name="settings_playback_render_mode_video_effect">Videóeffekt</string>
     <string name="settings_playback_render_mode_video_effect_description">A feliratokat közvetlenül az egyes videóképkockákra rajzolja. Képkockapontos időzítés minden hardveren. A HDR-tartalom SDR-re tónusleképezve jelenik meg.</string>
     <string name="settings_playback_render_mode_overlay">Külön réteg</string>
@@ -1205,13 +1181,6 @@
     <string name="settings_playback_secondary_audio_language">Másodlagos hangnyelv</string>
     <string name="settings_playback_secondary_subtitle_language">Másodlagos feliratnyelv</string>
     <string name="settings_playback_section_decoder">DEKÓDER</string>
-    <string name="settings_playback_engine">Lejátszómotor</string>
-    <string name="settings_playback_engine_auto_description">ExoPlayer filmekhez és sorozatokhoz · MPV animékhez</string>
-    <string name="settings_playback_engine_exoplayer_description">Az ExoPlayer és az Android Media3 dekóderek használata.</string>
-    <string name="settings_playback_engine_libmpv_description">A libmpv használata androidos lejátszáshoz.</string>
-    <string name="settings_playback_auto_switch_engine_on_error">Lejátszómotor automatikus váltása hiba esetén</string>
-    <string name="settings_playback_auto_switch_engine_on_error_description">Sikertelen lejátszás esetén átvált a másik lejátszómotorra, függetlenül attól, melyik van kiválasztva.</string>
-    <string name="settings_playback_auto_switch_engine_blocked_by_fallback">Ehhez kapcsold ki a „Következő egyező forrás hiba esetén” beállítást.</string>
     <string name="settings_playback_libmpv_video_output">libmpv-megjelenítő</string>
     <string name="settings_playback_libmpv_video_output_dialog">libmpv-megjelenítő</string>
     <string name="settings_playback_libmpv_hardware_decoding">libmpv hardveres dekódolás</string>
@@ -1273,7 +1242,6 @@
     <string name="settings_playback_fallback_next_source_description">Ha az automatikusan kiválasztott forrás hibát ad vagy nem indul el időben, a háttérben megpróbálja a következő egyező forrásokat.</string>
     <string name="settings_playback_fallback_max_sources">Kipróbálandó források száma hiba esetén</string>
     <string name="settings_playback_fallback_startup_timeout">Várakozási idő a forrás indulására</string>
-    <string name="settings_playback_fallback_next_source_blocked_by_engine_switch">Ehhez kapcsold ki a „Lejátszómotor automatikus váltása hiba esetén” beállítást.</string>
     <string name="player_error_source_startup_timeout">A forrás nem indult el %1$d másodpercen belül.</string>
     <string name="settings_playback_threshold_minutes">Küszöbérték (perc)</string>
     <string name="settings_playback_threshold_mode">Következő epizód: küszöbérték típusa</string>
@@ -1285,37 +1253,10 @@
     <string name="settings_playback_timeout_instant">Azonnali</string>
     <string name="settings_playback_timeout_seconds">%1$ss</string>
     <string name="settings_playback_timeout_unlimited">Korlátlan</string>
-    <string name="settings_playback_tunneled_playback">Közvetlen hardveres lejátszás (Tunneled)</string>
-    <string name="settings_playback_tunneled_playback_description">Hardverszintű hang- és videószinkronizáció. Javíthatja a lejátszást egyes Android TV-eszközökön.</string>
-    <string name="settings_playback_exo_native_memory">ExoPlayer natív memória</string>
-    <string name="settings_playback_exo_native_memory_description">A lejátszási pufferek natív memóriában tartása a Java heap helyett, így a nagy fájlokból többet lehet előre pufferelni a memória megterhelése nélkül.</string>
-    <string name="settings_playback_exo_native_memory_unsupported">Ez az eszköz nem támogatja a natív lejátszási memóriát.</string>
-    <string name="settings_playback_exo_native_memory_device">Eszközmemória: %1$s. Biztonságos pufferkorlát: %2$d MB.</string>
-    <string name="settings_playback_buffer_custom">Egyéni lejátszási pufferek</string>
-    <string name="settings_playback_buffer_custom_description">A lejátszó pufferének felülbírálása. Kikapcsolt állapotban az ExoPlayer a normál pufferét használja, vagy a natív memória alapértelmezéseit, ha az be van kapcsolva.</string>
-    <string name="settings_playback_buffer_warning">Ezek az értékek azt határozzák meg, mennyi kerül a pufferbe a lejátszás előtt és alatt. A túl kicsi érték akadozást, a túl nagy pedig magasabb memóriahasználatot okozhat.</string>
-    <string name="settings_playback_buffer_min">Min. puffer</string>
-    <string name="settings_playback_buffer_max">Max. puffer</string>
-    <string name="settings_playback_buffer_initial">Indítási puffer</string>
-    <string name="settings_playback_buffer_rebuffer">Puffer akadás után</string>
-    <string name="settings_playback_buffer_back">Visszatekerési puffer</string>
-    <string name="settings_playback_buffer_target">Cél pufferméret</string>
-    <string name="settings_playback_buffer_seconds">%1$ds</string>
-    <string name="settings_playback_buffer_same_as_min">%1$ds (megegyezik a minimummal)</string>
-    <string name="settings_playback_buffer_target_warning">Meghaladja a biztonságos %1$d MB-os korlátot. A lejátszás közben elfogyhat a memória.</string>
-    <string name="settings_playback_vod_cache">VOD-lemezgyorsítótár</string>
-    <string name="settings_playback_vod_cache_description">Az aktuális progresszív stream lemezre mentése. A visszatekerés a memóriapufferen túl is azonnali marad, a rövid hálózati kimaradások alatt pedig folytatódik a lejátszás. A HLS- és DASH-streameket nem gyorsítótárazza.</string>
-    <string name="settings_playback_vod_cache_auto_size">Automatikus méret</string>
-    <string name="settings_playback_vod_cache_auto_size_description">A gyorsítótár méretezése a szabad lemezterület alapján. Kapcsold ki a méret kézi megadásához.</string>
-    <string name="settings_playback_vod_cache_size">VOD-gyorsítótár mérete</string>
-    <string name="settings_playback_vod_cache_size_value">%1$d MB</string>
-    <string name="settings_playback_vod_cache_warning">A lemezre írás folytatódik a gyorsítótárazott stream lejátszása közben. Az új méret az alkalmazás következő indításakor lép életbe.</string>
-    <string name="settings_playback_exo_chapters">Fejezetek megjelenítése</string>
-    <string name="settings_playback_exo_chapters_description">Az MKV-fájlok fejezeteinek beolvasása, hogy megjelenjenek az idősávon és a lejátszó fejezetlistájában.</string>
+    <string name="settings_playback_chapters">Fejezetek megjelenítése</string>
     <string name="settings_playback_chapter_title">Fejezetcím megjelenítése</string>
     <string name="settings_playback_chapter_title_description">Az aktuális fejezet nevének megjelenítése az idősáv felett.</string>
     <string name="settings_playback_night_mode">Éjszakai mód</string>
-    <string name="settings_playback_night_mode_description">Kiemeli a párbeszédet és a halk hangokat, így alacsonyabb hangerőn is jól hallható minden. Az ExoPlayerrel működik.</string>
     <string name="settings_playback_night_mode_off">Ki</string>
     <string name="settings_playback_night_mode_light">Enyhe</string>
     <string name="settings_playback_night_mode_light_desc">Finom kiemelés, legfeljebb +6 dB</string>
@@ -2111,46 +2052,10 @@
     <string name="player_action_video_settings">Videóbeállítások</string>
     <!-- CloudLibrary -->
     <string name="cloud_library_provider_unavailable">A felhőkönyvtár nem érhető el a(z) %1$s szolgáltatóhoz.</string>
-    <!-- Player iOS video settings modal -->
-    <string name="player_video_settings_title">Videó</string>
-    <string name="player_video_settings_reset_tuning">Finomhangolás visszaállítása</string>
-    <string name="player_video_settings_output_preset">Kimeneti előbeállítás</string>
-    <string name="player_video_settings_hdr_peak_detection">HDR-csúcsfényerő-észlelés</string>
-    <string name="player_video_settings_hdr_peak_detection_desc">Megbecsüli a HDR-csúcsfényerőt, ha a metaadatok hibásak vagy hiányoznak.</string>
-    <string name="player_video_settings_tone_mapping">Tónusleképezés (Tone mapping)</string>
-    <string name="player_video_settings_deband">Sávosodás csökkentése</string>
-    <string name="player_video_settings_deband_desc">Csökkenti a színátmenetek sávosodását, kis teljesítménycsökkenés árán.</string>
-    <string name="player_video_settings_interpolation">Képkocka-interpoláció</string>
-    <string name="player_video_settings_interpolation_desc">Simább mozgás, ha az mpv megbízhatóan tudja használni a kijelzőszinkront (display sync).</string>
-    <string name="player_video_settings_brightness">Fényerő</string>
-    <string name="player_video_settings_contrast">Kontraszt</string>
-    <string name="player_video_settings_saturation">Telítettség</string>
-    <string name="player_video_settings_gamma">Gamma</string>
-    <!-- iOS video output presets -->
-    <string name="player_ios_preset_native_edr_label">Natív EDR</string>
-    <string name="player_ios_preset_native_edr_desc">HDR-képes iPhone-okhoz és iPadekhez ajánlott.</string>
-    <string name="player_ios_preset_sdr_tone_mapped_label">SDR (tónusleképezett)</string>
-    <string name="player_ios_preset_sdr_tone_mapped_desc">Kiszámíthatóbb fehérek és feketék SDR-stílusú kimeneten.</string>
-    <string name="player_ios_preset_compatibility_label">Kompatibilitás</string>
-    <string name="player_ios_preset_compatibility_desc">A legközelebb áll a korábbi iOS-es MPV-viselkedéshez.</string>
-    <string name="player_ios_preset_custom_label">Egyéni</string>
-    <string name="player_ios_preset_custom_desc">A lentebb megadott haladó értékeid használata.</string>
-    <string name="player_ios_hardware_decoder_off">Ki</string>
-    <!-- Playback settings iOS video output -->
-    <string name="settings_playback_ios_video_output">VIDEÓKIMENET (iOS)</string>
-    <string name="settings_playback_ios_hardware_decoder">Hardveres dekóder</string>
-    <string name="settings_playback_ios_extended_dynamic_range">Kiterjesztett dinamikatartomány (EDR)</string>
-    <string name="settings_playback_ios_extended_dynamic_range_desc">Alapértelmezett Metal-kimeneti mód az új lejátszásokhoz.</string>
-    <string name="settings_playback_ios_display_color_hint">Kijelző színterének követése</string>
-    <string name="settings_playback_ios_display_color_hint_desc">Az mpv alapértelmezetten az aktív kijelző színterét célozza meg.</string>
-    <string name="settings_playback_ios_target_primaries">Cél alapszínek</string>
-    <string name="settings_playback_ios_target_transfer">Cél átviteli karakterisztika</string>
-    <!-- Playback settings iOS audio output -->
-    <string name="settings_playback_ios_audio_output_section">HANGKIMENET (iOS)</string>
-    <string name="settings_playback_ios_audio_output">Hangkimenet</string>
-    <string name="settings_playback_ios_audio_output_auto_desc">Az AudioUnit használata, amíg az AVFoundation-kimenet átmenetileg le van tiltva.</string>
-    <string name="settings_playback_ios_audio_output_avfoundation_desc">Kísérleti támogatás a térbeli hangzáshoz (Spatial Audio) és a többcsatornás kimenethez.</string>
-    <string name="settings_playback_ios_audio_output_audiounit_desc">A régebbi AudioUnit-kimenet használata.</string>
+
+
+
+
     <!-- Debrid Result Management section -->
     <string name="settings_debrid_section_result_management">TALÁLATOK KEZELÉSE</string>
     <string name="settings_debrid_max_results">Maximális találatszám</string>
@@ -2249,11 +2154,7 @@
     <string name="submit_intro_end_time">BEFEJEZÉS IDEJE (MM:SS)</string>
     <string name="submit_intro_submit">Beküldés</string>
     <string name="submit_intro_capture">Rögzítés</string>
-    <!-- iOS advanced playback -->
-    <string name="settings_playback_ios_hw_decoder_dialog">Hardveres dekóder</string>
-    <string name="settings_playback_ios_audio_output_dialog">Hangkimenet</string>
-    <string name="settings_playback_ios_target_primaries_dialog">Cél alapszínek</string>
-    <string name="settings_playback_ios_target_transfer_dialog">Cél átviteli karakterisztika</string>
+
     <!-- Collection editor -->
     <string name="collections_editor_resolved_trakt_list">Megtalált Trakt-lista</string>
     <string name="collections_editor_tmdb_discover">TMDB-felfedezés</string>
@@ -2424,7 +2325,6 @@
     </plurals>
     <!-- Pass 4 — platform stubs and dynamic title fallbacks -->
     <string name="collections_editor_trakt_list_title_format">Trakt-lista (%1$s)</string>
-    <string name="external_player_android_system">Android-rendszerlejátszó</string>
     <string name="p2p_consent_title">P2P-streamelés</string>
     <string name="p2p_consent_body">Ez a stream peer-to-peer (P2P) technológiát használ. A P2P engedélyezésével tudomásul veszed és elfogadod az alábbiakat:\n\n• Az IP-címed látható lesz a hálózat többi tagja (peer) számára\n• Kizárólag te felelsz az általad elért tartalmakért\n• Megerősíted, hogy a helyi jogszabályok szerint jogosult vagy a tartalom streamelésére\n• A Nuvio nem tárol, nem terjeszt és nem ellenőriz semmilyen P2P-tartalmat\n• A Nuvio nem vállal felelősséget a P2P-streamelés használatából eredő esetleges jogi következményekért\n\nEzt a funkciót teljesen a saját felelősségedre használod. A P2P-funkció bármikor kikapcsolható a Beállításokban.</string>
     <string name="p2p_consent_enable">P2P engedélyezése</string>
@@ -2557,10 +2457,6 @@
     <string name="movie_status_post_production">Utómunka alatt</string>
     <string name="cd_switch_player_engine">Lejátszómotor váltása</string>
     <string name="cd_stream_info">Streaminformációk</string>
-    <string name="player_engine_switching_manual_message">Váltás erre: %1$s...</string>
-    <string name="player_engine_switching_automatic_message">Sikertelen lejátszás – váltás erre: %1$s...</string>
-    <string name="player_engine_switch_title">Váltás erre: %1$s?</string>
-    <string name="player_engine_switch_message">A videó az aktuális pozíciótól újratöltődik.</string>
     <string name="stream_info_section_source">FORRÁS</string>
     <string name="stream_info_section_video">VIDEÓ</string>
     <string name="stream_info_section_audio">HANG</string>
@@ -2602,8 +2498,6 @@
     <string name="settings_playback_page_subtitles_description">Nyelvek, stílus és megjelenítés</string>
     <string name="settings_playback_page_video">Videó</string>
     <string name="settings_playback_page_video_description">Dekódolás, videókimenet és HDR</string>
-    <string name="settings_playback_page_buffer">Puffer és gyorsítótár</string>
-    <string name="settings_playback_page_buffer_description">Memória, pufferelés és lemezgyorsítótár</string>
     <string name="settings_playback_page_p2p">P2P-streamelés</string>
     <string name="settings_playback_page_p2p_description">Torrentlejátszás, profil és gyorsítótár</string>
     <string name="settings_appearance_description">Témák, alkalmazásikon és nyelv</string>
@@ -2651,6 +2545,4 @@
         <item quantity="one">%1$d epizód</item>
         <item quantity="other">%1$d epizód</item>
     </plurals>
-    <string name="player_android_libmpv_output_gpu_next_desc">Modern libmpv renderer jobb minőségű feldolgozással.</string>
-    <string name="player_android_libmpv_output_gpu_desc">Kompatibilitási renderer a GPU next-tel problémázó eszközökhöz.</string>
 </resources>

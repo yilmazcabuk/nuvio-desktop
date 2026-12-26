@@ -13,14 +13,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -52,7 +50,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nuvio.app.isDesktop
 import com.nuvio.app.core.ui.nuvio
 import kotlin.math.roundToInt
 
@@ -196,7 +193,7 @@ internal fun buildContextHints(
         }
 
         ControllerScreenType.Search -> buildList {
-            if (xLabel != null || !isDesktop) add(ControllerHintItem(XboxGlyph.X, xLabel ?: "Clear Search"))
+            if (xLabel != null) add(ControllerHintItem(XboxGlyph.X, xLabel))
             add(ControllerHintItem(XboxGlyph.Y, yLabel ?: "Focus Search"))
             add(ControllerHintItem(XboxGlyph.LB_RB, "Tabs"))
             add(ControllerHintItem(XboxGlyph.Menu, "Navigation"))

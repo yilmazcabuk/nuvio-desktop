@@ -208,12 +208,7 @@ internal actual object DownloadsPlatformDownloader {
 }
 
 private fun openDirectoryWithPlatformCommand(directory: File): Boolean {
-    val osName = System.getProperty("os.name").orEmpty().lowercase()
-    val command = when {
-        osName.contains("mac") -> listOf("open", directory.absolutePath)
-        osName.contains("win") -> listOf("explorer", directory.absolutePath)
-        else -> listOf("xdg-open", directory.absolutePath)
-    }
+    val command = listOf("explorer", directory.absolutePath)
     return runCatching { ProcessBuilder(command).start() }.isSuccess
 }
 

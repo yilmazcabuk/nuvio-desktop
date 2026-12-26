@@ -59,7 +59,6 @@
     <string name="settings_playback_render_scale_description">கூர்மை குறையும்; ஆனால் அதிக அமைப்புள்ள வசனங்களில் குறைந்த தீர்மானம் செயல்திறனை மேம்படுத்தும்</string>
     <string name="settings_playback_render_mode">ASS காட்சி முறை</string>
     <string name="settings_playback_render_mode_description">ASS/SSA வசன வரிகள் வீடியோவில் எவ்வாறு வரையப்படுகின்றன</string>
-    <string name="settings_playback_render_mode_tunneled">Tunneled பிளேபேக் வீடியோ விளைவு செயல்முறையைத் தவிர்க்கிறது. Overlay தானாகப் பயன்படுத்தப்படும்.</string>
     <string name="settings_playback_render_mode_video_effect">வீடியோ விளைவு</string>
     <string name="settings_playback_render_mode_video_effect_description">ஒவ்வொரு வீடியோ ஃப்ரேமிலும் வசன வரிகளை நேரடியாக வரைகிறது. எல்லா வன்பொருளிலும் ஃப்ரேம் துல்லியமான நேரம். HDR உள்ளடக்கம் SDR-ஆக மாற்றப்படும்.</string>
     <string name="settings_playback_render_mode_overlay">Overlay</string>
@@ -69,12 +68,6 @@
     <string name="settings_playback_secondary_audio_language">இரண்டாம் ஒலி மொழி</string>
     <string name="settings_playback_secondary_subtitle_language">இரண்டாம் விருப்ப மொழி</string>
     <string name="settings_playback_section_decoder">DECODER</string>
-    <string name="settings_playback_engine">பிளேபேக் இயந்திரம்</string>
-    <string name="settings_playback_engine_auto_description">திரைப்படங்கள் மற்றும் தொடர்களுக்கு ExoPlayer · Anime-க்கு MPV</string>
-    <string name="settings_playback_engine_exoplayer_description">ExoPlayer மற்றும் Android Media3 decoder-களைப் பயன்படுத்தவும்.</string>
-    <string name="settings_playback_engine_libmpv_description">Android பிளேபேக்கிற்கு libmpv-ஐப் பயன்படுத்தவும்.</string>
-    <string name="settings_playback_auto_switch_engine_on_error">பிளேபேக் பிழையில் இயந்திரத்தைத் தானாக மாற்று</string>
-    <string name="settings_playback_auto_switch_engine_on_error_description">எந்த இயந்திரம் தேர்ந்தெடுக்கப்பட்டிருந்தாலும், பிளேபேக் தோல்வியடைந்தால் மற்ற இயந்திரத்திற்கு மாறவும்.</string>
     <string name="settings_playback_libmpv_video_output">libmpv Renderer</string>
     <string name="settings_playback_libmpv_video_output_dialog">libmpv Renderer</string>
     <string name="settings_playback_libmpv_hardware_decoding">libmpv வன்பொருள் குறியாக்கம்</string>

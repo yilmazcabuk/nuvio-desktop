@@ -59,8 +59,7 @@ internal fun Url.resolveLink(reference: String): String? {
 }
 
 /**
- * [value] as OkHttp writes a URL it reads, as Android wrote indexer endpoints and NZB links before
- * this code was common; release outcomes are stored under those links. The scheme and host are
+ * Match the OkHttp URL format of previously stored release outcomes. The scheme and host are
  * lowercase, a default port and dot segments are dropped, an empty path is "/", and what a request
  * line cannot carry is percent-encoded: controls, non-ASCII, space, " < > and, in the path, ^ ` { } |
  * and in the query '. Escapes stay as written. Null for a value that is no scheme://authority URL.

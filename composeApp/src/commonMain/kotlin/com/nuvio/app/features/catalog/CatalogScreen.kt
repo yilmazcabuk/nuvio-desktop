@@ -2,9 +2,7 @@ package com.nuvio.app.features.catalog
 
 import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.nuvioDesktopDragScroll
-import com.nuvio.app.core.ui.nuvioFocusBorder
 import androidx.compose.foundation.gestures.Orientation
-import com.nuvio.app.core.ui.rememberAnimatedArtworkAnimation
 import com.nuvio.app.controller.RegisterControllerVerticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -44,7 +42,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,40 +52,27 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
-import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
-import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
-import com.nuvio.app.core.ui.NuvioCardDepthSurface
-import com.nuvio.app.core.ui.NuvioPosterWatchedOverlay
 import com.nuvio.app.core.ui.PosterLandscapeAspectRatio
 import com.nuvio.app.core.ui.catalogPosterBaseWidthDp
 import com.nuvio.app.core.ui.desktopPageHorizontalPaddingForWidth
 import com.nuvio.app.core.ui.landscapePosterWidth
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
-import com.nuvio.app.core.ui.desktopPosterHoverScale
 import com.nuvio.app.features.library.LocalLibraryMembershipLookup
-import com.nuvio.app.core.ui.nuvioCardDepth
-import com.nuvio.app.core.ui.posterCardClickable
 import com.nuvio.app.core.ui.posterGridColumnCountForViewport
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
-import com.nuvio.app.core.ui.SkeletonPoster
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
-import com.nuvio.app.core.ui.posterCardClickable
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.windowsGroupReveal
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
-import com.nuvio.app.isDesktop
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
-import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
-import com.nuvio.app.features.home.components.HomePosterHoverPreview
 import com.nuvio.app.features.home.components.HomePosterCard
 import com.nuvio.app.features.home.components.prefetchDesktopPosterItems
 import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watching.application.WatchingState
-import com.nuvio.app.navigation.LocalUseNativeNavigation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -180,17 +164,9 @@ fun CatalogScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        val pageHorizontalPadding = if (isDesktop) {
-            desktopPageHorizontalPaddingForWidth(maxWidth.value)
-        } else {
-            16.dp
-        }
-        val columns = remember(maxWidth, maxHeight, posterCardStyle.widthDp, isDesktop) {
-            if (isDesktop) {
-                posterGridColumnCountForViewport(maxWidth, maxHeight, posterCardStyle.widthDp)
-            } else {
-                catalogGridColumnsForWidth(maxWidth)
-            }
+        val pageHorizontalPadding = desktopPageHorizontalPaddingForWidth(maxWidth.value)
+        val columns = remember(maxWidth, maxHeight, posterCardStyle.widthDp) {
+            posterGridColumnCountForViewport(maxWidth, maxHeight, posterCardStyle.widthDp)
         }
         val basePosterWidthDp = catalogPosterBaseWidthDp(posterCardStyle.widthDp)
         val desktopCellWidthDp = if (posterCardStyle.catalogLandscapeModeEnabled) {
@@ -199,20 +175,14 @@ fun CatalogScreen(
             basePosterWidthDp.dp
         }
         val effectiveColumns = remember(
-            isDesktop,
             maxWidth,
             pageHorizontalPadding,
             desktopCellWidthDp,
-            columns,
         ) {
-            if (isDesktop) {
-                val availableWidthDp = (maxWidth.value - pageHorizontalPadding.value * 2f).coerceAtLeast(0f)
-                ((availableWidthDp + 12f) / (desktopCellWidthDp.value + 12f)).toInt().coerceAtLeast(1)
-            } else {
-                columns
-            }
+            val availableWidthDp = (maxWidth.value - pageHorizontalPadding.value * 2f).coerceAtLeast(0f)
+            ((availableWidthDp + 12f) / (desktopCellWidthDp.value + 12f)).toInt().coerceAtLeast(1)
         }
-        val loadMoreThreshold = if (isDesktop) (effectiveColumns * 3).coerceAtLeast(18) else 6
+        val loadMoreThreshold = (effectiveColumns * 3).coerceAtLeast(18)
         LaunchedEffect(gridState, loadMoreThreshold, uiState.canLoadMore, uiState.isLoading) {
             snapshotFlow { gridState.layoutInfo }
                 .map { layoutInfo ->
@@ -225,7 +195,7 @@ fun CatalogScreen(
                     CatalogRepository.loadMore()
                 }
         }
-        if (isDesktop && uiState.items.isNotEmpty()) {
+        if (uiState.items.isNotEmpty()) {
             val platformContext = coil3.compose.LocalPlatformContext.current
             val isLandscapeMode = posterCardStyle.catalogLandscapeModeEnabled
             val alwaysShowLandscapeClearlogo = posterCardStyle.alwaysShowLandscapeClearlogo
@@ -278,11 +248,7 @@ fun CatalogScreen(
         val keyedItems = remember(uiState.items) {
             uiState.items.withDuplicateSafeLazyKeys { item -> item.stableKey() }
         }
-        val gridCells = if (isDesktop) {
-            GridCells.FixedSize(desktopCellWidthDp)
-        } else {
-            GridCells.Fixed(columns)
-        }
+        val gridCells = GridCells.FixedSize(desktopCellWidthDp)
 
         Box(modifier = Modifier.fillMaxSize()) {
             LazyVerticalGrid(
@@ -306,22 +272,14 @@ fun CatalogScreen(
             ) {
                 if (uiState.items.isEmpty() && uiState.isLoading) {
                     items(columns * 3) {
-                        if (isDesktop) {
-                            CatalogSkeletonTile(
-                                cornerRadiusDp = posterCardStyle.cornerRadiusDp,
-                                aspectRatio = if (posterCardStyle.catalogLandscapeModeEnabled) {
-                                    PosterLandscapeAspectRatio
-                                } else {
-                                    0.68f
-                                },
-                            )
-                        } else {
-                            SkeletonPoster(
-                                modifier = Modifier.fillMaxWidth(),
-                                cornerRadius = posterCardStyle.cornerRadiusDp.dp,
-                                showLabels = !posterCardStyle.hideLabelsEnabled,
-                            )
-                        }
+                        CatalogSkeletonTile(
+                            cornerRadiusDp = posterCardStyle.cornerRadiusDp,
+                            aspectRatio = if (posterCardStyle.catalogLandscapeModeEnabled) {
+                                PosterLandscapeAspectRatio
+                            } else {
+                                0.68f
+                            },
+                        )
                     }
                 } else if (uiState.items.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
@@ -353,26 +311,14 @@ fun CatalogScreen(
                             LocalLibraryMembershipLookup.current.contains(item.id, item.type)
                         val itemOnClick = remember(onPosterClick, item) { onPosterClick?.let { cb -> { cb(item) } } }
                         val itemOnLongClick = remember(onPosterLongClick, item) { onPosterLongClick?.let { cb -> { cb(item) } } }
-                        if (isDesktop) {
-                            HomePosterCard(
-                                item = item,
-                                useLandscapeBackdropMode = posterCardStyle.catalogLandscapeModeEnabled,
-                                isWatched = isWatched,
-                                isInLibrary = isInLibrary,
-                                onClick = itemOnClick,
-                                onLongClick = itemOnLongClick,
-                            )
-                        } else {
-                            CatalogPosterTile(
-                                item = item,
-                                cornerRadiusDp = posterCardStyle.cornerRadiusDp,
-                                hideLabels = posterCardStyle.hideLabelsEnabled,
-                                isWatched = isWatched,
-                                isInLibrary = isInLibrary,
-                                onClick = itemOnClick,
-                                onLongClick = itemOnLongClick,
-                            )
-                        }
+                        HomePosterCard(
+                            item = item,
+                            useLandscapeBackdropMode = posterCardStyle.catalogLandscapeModeEnabled,
+                            isWatched = isWatched,
+                            isInLibrary = isInLibrary,
+                            onClick = itemOnClick,
+                            onLongClick = itemOnLongClick,
+                        )
                     }
                     if (uiState.isLoading) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -408,27 +354,18 @@ private fun CatalogHeader(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (LocalUseNativeNavigation.current) {
-        Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .height(44.dp),
-        )
-        return
-    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
-            .then(if (isDesktop) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier)
+            .windowInsetsPadding(WindowInsets.statusBars)
             .padding(horizontal = pageHorizontalPadding)
-            .padding(top = if (isDesktop) 32.dp else 52.dp, bottom = 12.dp),
+            .padding(top = 32.dp, bottom = 12.dp),
     ) {
         NuvioBackButton(
             onClick = onBack,
-            modifier = Modifier.size(if (isDesktop) 48.dp else 40.dp),
+            modifier = Modifier.size(48.dp),
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             iconSize = 24.dp,
@@ -456,108 +393,6 @@ private fun CatalogHeader(
 }
 
 @Composable
-private fun CatalogPosterTile(
-    item: MetaPreview,
-    cornerRadiusDp: Int,
-    hideLabels: Boolean,
-    isWatched: Boolean,
-    isInLibrary: Boolean,
-    onClick: (() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null,
-) {
-    HomePosterHoverPreview(
-        item = item,
-        isWatched = isWatched,
-        onClick = onClick,
-        onLongClick = onLongClick,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier
-                .desktopPosterHoverScale()
-                .then(it),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(item.posterShape.catalogAspectRatio())
-                    // Compose focus border must be outside the clickable focus target; the engine
-                    // ring inside posterCardClickable stays outside the clip below.
-                    .nuvioFocusBorder(RoundedCornerShape(cornerRadiusDp.dp))
-                    .posterCardClickable(
-                        onClick = onClick,
-                        onLongClick = onLongClick,
-                        zoomImageUrl = item.poster,
-                        zoomCornerRadius = cornerRadiusDp.dp,
-                        hoverScaleEnabled = false,
-                    )
-                    .clip(RoundedCornerShape(cornerRadiusDp.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .nuvioCardDepth(
-                        shape = RoundedCornerShape(cornerRadiusDp.dp),
-                        surface = NuvioCardDepthSurface.Posters,
-                    ),
-            ) {
-                if (item.poster != null) {
-                    val platformContext = coil3.compose.LocalPlatformContext.current
-                    val hasFallback = !item.rawPosterUrl.isNullOrBlank() && item.rawPosterUrl != item.poster
-                    val imageModel = remember(item.poster, item.rawPosterUrl, platformContext) {
-                        if (hasFallback) {
-                            coil3.request.ImageRequest.Builder(platformContext)
-                                .data(item.poster)
-                                .memoryCacheKeyExtras(
-                                    mapOf(com.nuvio.app.core.poster.CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to item.rawPosterUrl!!)
-                                )
-                                .build()
-                        } else {
-                            item.poster
-                        }
-                    }
-                    AsyncImage(
-                        model = imageModel,
-                        contentDescription = item.name,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop,
-                        desktopAnimation = rememberAnimatedArtworkAnimation(),
-                    )
-                }
-                NuvioPosterWatchedOverlay(
-                    isWatched = isWatched,
-                    isInLibrary = isInLibrary,
-                )
-            }
-            if (!hideLabels) {
-                Text(
-                    text = item.name,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val detail = item.releaseInfo?.let { formatReleaseDateForDisplay(it) }
-                if (detail != null) {
-                    Text(
-                        text = detail,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                } else {
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CatalogSkeletonTile(cornerRadiusDp: Int) {
-    CatalogSkeletonTile(cornerRadiusDp = cornerRadiusDp, aspectRatio = 0.68f)
-}
-
-@Composable
 private fun CatalogSkeletonTile(
     cornerRadiusDp: Int,
     aspectRatio: Float,
@@ -570,22 +405,6 @@ private fun CatalogSkeletonTile(
             .background(MaterialTheme.colorScheme.surface),
     )
 }
-
-private fun PosterShape.catalogAspectRatio(): Float =
-    when (this) {
-        PosterShape.Poster -> 0.68f
-        PosterShape.Square -> 1f
-        PosterShape.Landscape -> 1.78f
-    }
-
-private fun catalogGridColumnsForWidth(screenWidth: Dp): Int =
-    when {
-        screenWidth >= 1400.dp -> 7
-        screenWidth >= 1200.dp -> 6
-        screenWidth >= 1000.dp -> 5
-        screenWidth >= 840.dp -> 4
-        else -> 3
-    }
 
 @Composable
 private fun CatalogEmptyState(

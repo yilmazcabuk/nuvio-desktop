@@ -34,8 +34,7 @@ fun StreamRankingProfile.tierOf(facts: StreamRankingFacts): Int = tiers.indexOfF
 }
 
 /**
- * Its own fixed patterns run on the platform's regex (java.util.regex on Android, about twice as fast
- * as RE2J for them); they stay linear in the bounded title, since none nests or leaves open a
+ * Fixed patterns use JVM regex and stay linear in the bounded title, since none nests or leaves open a
  * quantifier. Patterns that users write in profiles use the supplied pattern compiler. `\z` ends the text as `$`
  * does in RE2J (java.util.regex's `$` also matches before a final line break).
  */

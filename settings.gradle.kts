@@ -3,7 +3,6 @@ pluginManagement {
         google {
             mavenContent {
                 includeGroupAndSubgroups("androidx")
-                includeGroupAndSubgroups("com.android")
                 includeGroupAndSubgroups("com.google")
             }
         }
@@ -16,6 +15,10 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
+check(System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
+    "Nuvio Desktop requires a Windows build host."
+}
+
 rootProject.name = "Nuvio"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
@@ -24,7 +27,6 @@ dependencyResolutionManagement {
         google {
             mavenContent {
                 includeGroupAndSubgroups("androidx")
-                includeGroupAndSubgroups("com.android")
                 includeGroupAndSubgroups("com.google")
             }
         }
@@ -33,10 +35,4 @@ dependencyResolutionManagement {
 }
 
 include(":domain", ":application", ":composeApp")
-include(":androidApp")
 include(":desktopSentry")
-if (!System.getProperty("os.name").contains("win", ignoreCase = true)) {
-    include(":composeMediaPlayer")
-    project(":composeMediaPlayer").projectDir = file("vendor/compose-media-player/mediaplayer")
-}
-include(":baselineprofile")

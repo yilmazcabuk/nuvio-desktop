@@ -8,7 +8,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.util.Comparator
-import java.util.Locale
 import java.util.Properties
 import kotlin.io.path.exists
 
@@ -20,7 +19,6 @@ internal object DesktopStorage {
     val rootDir: Path by lazy {
         resolveAppDataDir().also { dir ->
             Files.createDirectories(dir)
-            DesktopSecretProtector.applyOwnerOnlyPermissions(dir, isDirectory = true)
         }
     }
 
@@ -50,38 +48,16 @@ internal object DesktopStorage {
         }
     }
 
-    private fun resolveAppDataDir(): Path {
-        val directory = DesktopDevelopmentServer.directoryName
-        val osName = System.getProperty("os.name").orEmpty().lowercase(Locale.ROOT)
-        val userHome = Paths.get(System.getProperty("user.home").orEmpty())
-        return when {
-            osName.contains("mac") -> userHome.resolve("Library/Application Support").resolve(directory)
-            osName.contains("win") -> {
-                val appData = System.getenv("APPDATA")?.takeIf { it.isNotBlank() }
-                (appData?.let(Paths::get) ?: userHome.resolve("AppData/Roaming")).resolve(directory)
-            }
-            else -> {
-                val xdgConfig = System.getenv("XDG_CONFIG_HOME")?.takeIf { it.isNotBlank() }
-                (xdgConfig?.let(Paths::get) ?: userHome.resolve(".config")).resolve(directory.lowercase())
-            }
-        }
-    }
+    private fun resolveAppDataDir(): Path =
+        appDataPath("APPDATA", "Roaming")
 
-    private fun resolveCacheDir(): Path {
-        val directory = DesktopDevelopmentServer.directoryName
-        val osName = System.getProperty("os.name").orEmpty().lowercase(Locale.ROOT)
-        val userHome = Paths.get(System.getProperty("user.home").orEmpty())
-        return when {
-            osName.contains("mac") -> userHome.resolve("Library/Caches").resolve(directory)
-            osName.contains("win") -> {
-                val localAppData = System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() }
-                (localAppData?.let(Paths::get) ?: userHome.resolve("AppData/Local")).resolve(directory).resolve("Cache")
-            }
-            else -> {
-                val xdgCache = System.getenv("XDG_CACHE_HOME")?.takeIf { it.isNotBlank() }
-                (xdgCache?.let(Paths::get) ?: userHome.resolve(".cache")).resolve(directory.lowercase())
-            }
-        }
+    private fun resolveCacheDir(): Path =
+        appDataPath("LOCALAPPDATA", "Local").resolve("Cache")
+
+    private fun appDataPath(variable: String, fallback: String): Path {
+        val root = System.getenv(variable)?.takeIf { it.isNotBlank() }?.let(Paths::get)
+            ?: Paths.get(System.getProperty("user.home").orEmpty(), "AppData", fallback)
+        return root.resolve(DesktopDevelopmentServer.directoryName)
     }
 
     internal class Store(
@@ -198,9 +174,7 @@ internal object DesktopStorage {
                     Files.newOutputStream(pending).use { output ->
                         properties.store(output, "Nuvio desktop preferences")
                     }
-                    DesktopSecretProtector.applyOwnerOnlyPermissions(pending, isDirectory = false)
                 }
-                DesktopSecretProtector.applyOwnerOnlyPermissions(file, isDirectory = false)
             }.onFailure { error -> log.w(error) { "could not save ${file.fileName}" } }
         }
     }

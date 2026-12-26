@@ -47,11 +47,6 @@
     <string name="addons_configure">Addon ترتیب دیں</string>
     <string name="addons_delete">Addon حذف کریں</string>
     <string name="addons_delete_confirm_title">Addon حذف کریں؟</string>
-    <string name="addons_appstore_add_description">اپنے استعمال کیے جانے والے Addons کے ذریعے اپنی لائبریری Nuvio میں لائیں۔</string>
-    <string name="addons_appstore_empty_subtitle">اپنی لائبریری بنانا شروع کرنے کے لیے ایک Addon شامل کریں۔</string>
-    <string name="addons_appstore_empty_title">Nuvio کو اپنی پسند کے مطابق بنائیں۔</string>
-    <string name="addons_appstore_input_placeholder">Addon URL</string>
-    <string name="addons_appstore_install_button">Addon شامل کریں</string>
     <string name="store_empty_unavailable_title">ابھی یہاں کچھ نہیں ہے</string>
     <string name="store_empty_unavailable_message">آپ کے موجودہ Addons کے پاس یہاں دکھانے کے لیے کچھ نہیں ہے۔</string>
     <string name="addons_empty_subtitle">Nuvio میں کیٹلاگز، میٹاڈیٹا، اسٹریمز یا سب ٹائٹلز لوڈ کرنے کے لیے Manifest URL شامل کریں۔</string>
@@ -528,9 +523,7 @@
     <string name="compose_settings_root_check_updates_description">تازہ ترین ریلیز ڈاؤن لوڈ کریں</string>
     <string name="compose_settings_root_check_updates_title">اپ ڈیٹس تلاش کریں</string>
     <string name="compose_settings_root_content_discovery_description">ایڈ آنز اور مواد دریافت کرنے کے ذرائع کا نظم کریں۔</string>
-    <string name="compose_settings_root_content_discovery_description_appstore">ایڈ آنز کا نظم کریں اور منتخب کریں کہ Nuvio میں کیا دکھائی دے۔</string>
     <string name="compose_settings_root_downloads_description">اپنی ڈاؤن لوڈ کردہ فلموں اور اقساط کا نظم کریں۔</string>
-    <string name="compose_settings_root_downloads_description_appstore">اس ڈیوائس پر محفوظ کردہ مواد کا نظم کریں۔</string>
     <string name="compose_settings_root_downloads_title">ڈاؤن لوڈز</string>
     <string name="compose_settings_root_general_section">عمومی</string>
     <string name="compose_settings_root_integrations_description">دستیاب انٹیگریشنز کا نظم کریں</string>
@@ -550,15 +543,10 @@
     <string name="settings_advanced_remember_last_profile">آخری پروفائل یاد رکھیں</string>
     <string name="settings_advanced_remember_last_profile_description">ایپ شروع ہونے پر آخری منتخب پروفائل یاد رکھیں</string>
     <string name="settings_advanced_sentry_reports">Sentry کریش رپورٹس</string>
-    <string name="settings_advanced_sentry_reports_subtitle">محفوظ context کے ساتھ crash اور ANR reports بھیجیں۔ یہ بطور ڈیفالٹ فعال ہے۔</string>
     <string name="sentry_enable_dialog_title">کریش رپورٹس فعال کریں؟</string>
-    <string name="sentry_enable_dialog_subtitle">کریش رپورٹس آپ سے ADB logs کے ذریعے مسئلہ دوبارہ پیدا کروائے بغیر، مخصوص ڈیوائس سے متعلق خرابیوں کی نشاندہی میں مدد دیتی ہیں۔</string>
     <string name="sentry_disable_dialog_title">کریش رپورٹس بند کریں؟</string>
-    <string name="sentry_disable_dialog_subtitle">اس ڈیوائس کے آئندہ کریشز اور موجودہ ANRs رپورٹ نہیں ہوں گے۔ اس سے مخصوص ڈیوائس کے bugs ٹھیک کرنا کافی مشکل ہو سکتا ہے۔</string>
     <string name="sentry_help_title">یہ کیسے مدد کرتا ہے</string>
-    <string name="sentry_help_body">رپورٹس کو ایپ ورژن، ڈیوائس ماڈل، Android ورژن اور stack trace کے حساب سے گروپ کیا جاتا ہے تاکہ سب سے عام حقیقی کریشز پہلے ٹھیک کیے جا سکیں۔</string>
     <string name="sentry_sent_title">بھیجی جانے والی معلومات</string>
-    <string name="sentry_sent_body">کریشز، موجودہ ANRs، stack traces، ایپ ورژن، build type، flavor، ڈیوائس اور OS metadata، اور محفوظ network breadcrumbs جن میں method، host، path، status، duration اور exception type شامل ہیں۔</string>
     <string name="sentry_not_sent_title">نہیں بھیجی جانے والی معلومات</string>
     <string name="sentry_not_sent_body">Passwords، access tokens، refresh tokens، request bodies، response bodies، headers، cookies، screenshots، view hierarchy، session replay، raw diagnostics، اور stream URL کے query یا fragment values نہیں بھیجے جاتے۔</string>
     <string name="sentry_keep_enabled">فعال رکھیں</string>
@@ -593,12 +581,6 @@
     <string name="settings_licenses_attributions_mdblist_body">Nuvio ratings، watched history اور playback tracking کے لیے MDBList استعمال کرتا ہے۔ Nuvio کا MDBList سے کوئی الحاق نہیں اور نہ ہی MDBList اس کی توثیق کرتا ہے۔</string>
     <string name="settings_licenses_attributions_introdb_title">IntroDB</string>
     <string name="settings_licenses_attributions_introdb_body">Nuvio، community-provided intro، recap، credits اور preview timestamps کے لیے IntroDB API استعمال کرتا ہے، جنہیں skip controls استعمال کرتے ہیں۔ Nuvio کا IntroDB سے کوئی الحاق نہیں اور نہ ہی IntroDB اس کی توثیق کرتا ہے۔</string>
-    <string name="settings_licenses_attributions_mpvkit_title">MPVKit</string>
-    <string name="settings_licenses_attributions_mpvkit_body">iOS builds پر پلے بیک کے لیے استعمال ہوتا ہے۔</string>
-    <string name="settings_licenses_attributions_mpvkit_license">صرف MPVKit source، LGPL v3.0 کے تحت لائسنس یافتہ ہے۔ MPVKit bundles، جن میں libmpv اور FFmpeg libraries شامل ہیں، بھی LGPL v3.0 کے تحت لائسنس یافتہ ہیں۔</string>
-    <string name="settings_licenses_attributions_exoplayer_title">AndroidX Media3 ExoPlayer 1.8.0</string>
-    <string name="settings_licenses_attributions_exoplayer_body">Android builds پر پلے بیک کے لیے استعمال ہوتا ہے۔</string>
-    <string name="settings_licenses_attributions_exoplayer_license">Apache License، Version 2.0 کے تحت لائسنس یافتہ۔</string>
     <string name="compose_trakt_list_picker_loading">آپ کی Trakt لسٹس لوڈ ہو رہی ہیں…</string>
     <string name="compose_trakt_list_picker_subtitle">منتخب کریں کہ یہ عنوان Trakt پر کہاں محفوظ کرنا ہے</string>
     <string name="compose_tracking_list_picker_loading">لسٹس لوڈ ہو رہی ہیں…</string>
@@ -661,8 +643,8 @@
     <string name="settings_appearance_amoled_description">OLED اسکرینز کے لیے خالص سیاہ پس منظر استعمال کریں۔</string>
     <string name="settings_appearance_app_icon">ایپ آئیکن</string>
     <string name="settings_appearance_app_icon_arctic_blue">آرکٹک بلیو</string>
-    <string name="settings_appearance_app_icon_android_confirmation_message">%1$s میں تبدیل کرنے سے Nuvio بند ہو جائے گا۔ جاری رکھنے کے لیے OK پر ٹیپ کریں۔</string>
-    <string name="settings_appearance_app_icon_android_confirmation_title">App Icon تبدیل کریں؟</string>
+    <string name="settings_appearance_app_icon_confirmation_message">%1$s میں تبدیل کرنے سے Nuvio بند ہو جائے گا۔ جاری رکھنے کے لیے OK پر ٹیپ کریں۔</string>
+    <string name="settings_appearance_app_icon_confirmation_title">App Icon تبدیل کریں؟</string>
     <string name="settings_appearance_app_icon_change_failed">Icon تبدیل نہیں ہو سکا۔ دوبارہ کوشش کریں۔</string>
     <string name="settings_appearance_app_icon_copper">کاپر</string>
     <string name="settings_appearance_app_icon_emerald">ایمرلڈ</string>
@@ -687,8 +669,6 @@
     <string name="settings_nav_bar_style_compact">ہمیشہ مختصر</string>
     <string name="settings_nav_bar_style_classic">کلاسک</string>
     <string name="settings_appearance_continue_watching_description">Continue Watching سیکشن کی ترتیبات۔</string>
-    <string name="settings_appearance_liquid_glass">لیکوئڈ گلاس</string>
-    <string name="settings_appearance_liquid_glass_description">iOS 26 یا بعد کے ورژن پر native iPhone tab bar استعمال کریں۔</string>
     <string name="settings_appearance_poster_customization_description">Card کی چوڑائی اور corner radius ترتیب دیں۔</string>
     <string name="settings_appearance_section_display">ڈسپلے</string>
     <string name="settings_appearance_section_home">ہوم</string>
@@ -832,7 +812,6 @@
     <string name="settings_content_discovery_recent_searches">حالیہ تلاشیں</string>
     <string name="settings_content_discovery_recent_searches_description">حالیہ تلاشیں محفوظ کریں اور سرچ بار منتخب ہونے پر انہیں دکھائیں۔</string>
     <string name="settings_content_discovery_addons_description">اپنے مواد کے ذرائع انسٹال، حذف، ریفریش اور ترتیب دیں۔</string>
-    <string name="settings_content_discovery_addons_description_appstore">Nuvio کے ساتھ استعمال ہونے والے Addons شامل کریں اور منظم کریں۔</string>
     <string name="settings_content_discovery_plugins_description">JavaScript scraper repositories انسٹال کریں اور providers کو ایپ کے اندر ٹیسٹ کریں۔</string>
     <string name="settings_content_discovery_homescreen_description">ہوم کا لے آؤٹ، مواد کی نمائش اور پوسٹر کا رویّہ ایڈجسٹ کریں۔</string>
     <string name="settings_content_discovery_meta_screen_description">تفصیلات اور قسط کی اسکرینز کی ترتیبات۔</string>
@@ -1070,8 +1049,6 @@
     <string name="settings_playback_enable_libass_description">تجرباتی: advanced ASS/SSA rendering، جس میں styles، positioning اور animations شامل ہیں۔</string>
     <string name="settings_playback_external_player">بیرونی پلیئر</string>
     <string name="settings_playback_external_player_app">بیرونی پلیئر ایپ</string>
-    <string name="settings_playback_external_player_description_android">نیا playback Android کی default video app یا system chooser میں کھولیں۔</string>
-    <string name="settings_playback_external_player_description_ios">نیا playback منتخب installed player میں کھولیں۔</string>
     <string name="settings_playback_external_player_forward_subtitles">سب ٹائٹلز External Player کو بھیجیں</string>
     <string name="settings_playback_external_player_forward_subtitles_description">اپنی پسندیدہ زبان میں Addon subtitles حاصل کریں اور انہیں External Player کو بھیجیں۔</string>
     <string name="settings_playback_external_player_send_skip_segments">Intro اور Outro Timestamps بھیجیں</string>
@@ -1137,9 +1114,6 @@
     <string name="settings_playback_secondary_audio_language">ثانوی Audio زبان</string>
     <string name="settings_playback_secondary_subtitle_language">ثانوی پسندیدہ زبان</string>
     <string name="settings_playback_section_decoder">Decoder</string>
-    <string name="settings_playback_engine">پلے بیک انجن</string>
-    <string name="settings_playback_engine_exoplayer_description">ExoPlayer اور Android Media3 decoders استعمال کریں۔</string>
-    <string name="settings_playback_engine_libmpv_description">Android playback کے لیے libmpv استعمال کریں۔</string>
     <string name="settings_playback_libmpv_video_output">libmpv Renderer</string>
     <string name="settings_playback_libmpv_video_output_dialog">libmpv Renderer</string>
     <string name="settings_playback_libmpv_hardware_decoding">libmpv Hardware Decoding</string>
@@ -1206,8 +1180,6 @@
     <string name="settings_playback_timeout_instant">فوراً</string>
     <string name="settings_playback_timeout_seconds">%1$s سیکنڈ</string>
     <string name="settings_playback_timeout_unlimited">لامحدود</string>
-    <string name="settings_playback_tunneled_playback">Tunneled Playback</string>
-    <string name="settings_playback_tunneled_playback_description">Hardware-level audio/video sync۔ کچھ Android TV devices پر playback بہتر ہو سکتا ہے۔</string>
     <string name="settings_tmdb_api_key_label">API Key</string>
     <string name="settings_tmdb_api_key_override_description">اپنی TMDB API Key استعمال کریں، یا ڈیفالٹ استعمال کرنے کے لیے خالی چھوڑ دیں۔</string>
     <string name="settings_tmdb_personal_api_key">ذاتی API Key</string>
@@ -1951,46 +1923,10 @@
     <string name="player_action_video_settings">ویڈیو ترتیبات</string>
     <!-- CloudLibrary -->
     <string name="cloud_library_provider_unavailable">%1$s کے لیے Cloud Library دستیاب نہیں ہے۔</string>
-    <!-- Player iOS video settings modal -->
-    <string name="player_video_settings_title">ویڈیو</string>
-    <string name="player_video_settings_reset_tuning">ٹیوننگ ری سیٹ کریں</string>
-    <string name="player_video_settings_output_preset">آؤٹ پٹ پری سیٹ</string>
-    <string name="player_video_settings_hdr_peak_detection">HDR peak detection</string>
-    <string name="player_video_settings_hdr_peak_detection_desc">اگر metadata غلط یا موجود نہ ہو تو HDR کی زیادہ سے زیادہ brightness کا اندازہ لگائیں۔</string>
-    <string name="player_video_settings_tone_mapping">Tone mapping</string>
-    <string name="player_video_settings_deband">Deband</string>
-    <string name="player_video_settings_deband_desc">معمولی performance cost کے ساتھ color banding کم کریں۔</string>
-    <string name="player_video_settings_interpolation">Frame interpolation</string>
-    <string name="player_video_settings_interpolation_desc">جب mpv display sync درست طور پر استعمال کر سکے تو motion کو ہموار کریں۔</string>
-    <string name="player_video_settings_brightness">روشنائی</string>
-    <string name="player_video_settings_contrast">کنٹراسٹ</string>
-    <string name="player_video_settings_saturation">رنگوں کی شدت</string>
-    <string name="player_video_settings_gamma">Gamma</string>
-    <!-- iOS video output presets -->
-    <string name="player_ios_preset_native_edr_label">Native EDR</string>
-    <string name="player_ios_preset_native_edr_desc">HDR سپورٹ کرنے والے iPhones اور iPads کے لیے موزوں۔</string>
-    <string name="player_ios_preset_sdr_tone_mapped_label">SDR tone mapped</string>
-    <string name="player_ios_preset_sdr_tone_mapped_desc">SDR طرز کے آؤٹ پٹ پر سفید اور سیاہ رنگ زیادہ قابلِ پیش گوئی رہتے ہیں۔</string>
-    <string name="player_ios_preset_compatibility_label">مطابقت</string>
-    <string name="player_ios_preset_compatibility_desc">پرانے iOS MPV behavior کے سب سے قریب۔</string>
-    <string name="player_ios_preset_custom_label">حسبِ ضرورت</string>
-    <string name="player_ios_preset_custom_desc">نیچے اپنی advanced values استعمال کریں۔</string>
-    <string name="player_ios_hardware_decoder_off">بند</string>
-    <!-- Playback settings iOS video output -->
-    <string name="settings_playback_ios_video_output">iOS ویڈیو آؤٹ پٹ</string>
-    <string name="settings_playback_ios_hardware_decoder">ہارڈویئر Decoder</string>
-    <string name="settings_playback_ios_extended_dynamic_range">Extended Dynamic Range</string>
-    <string name="settings_playback_ios_extended_dynamic_range_desc">نئے playback sessions کے لیے ڈیفالٹ Metal output mode۔</string>
-    <string name="settings_playback_ios_display_color_hint">Display Color Hint</string>
-    <string name="settings_playback_ios_display_color_hint_desc">mpv کو بطور ڈیفالٹ فعال display color space کے مطابق output دینے دیں۔</string>
-    <string name="settings_playback_ios_target_primaries">Target primaries</string>
-    <string name="settings_playback_ios_target_transfer">Target transfer</string>
-    <!-- Playback settings iOS audio output -->
-    <string name="settings_playback_ios_audio_output_section">iOS آڈیو آؤٹ پٹ</string>
-    <string name="settings_playback_ios_audio_output">آڈیو آؤٹ پٹ</string>
-    <string name="settings_playback_ios_audio_output_auto_desc">جب AVFoundation output عارضی طور پر بند ہو تو AudioUnit استعمال کریں۔</string>
-    <string name="settings_playback_ios_audio_output_avfoundation_desc">Spatial Audio اور multichannel output کے لیے تجرباتی support۔</string>
-    <string name="settings_playback_ios_audio_output_audiounit_desc">پرانا AudioUnit output استعمال کریں۔</string>
+
+
+
+
     <!-- Debrid Result Management section -->
     <string name="settings_debrid_section_result_management">نتائج کا انتظام</string>
     <string name="settings_debrid_max_results">زیادہ سے زیادہ نتائج</string>
@@ -2089,11 +2025,7 @@
     <string name="submit_intro_end_time">اختتام کا وقت (MM:SS)</string>
     <string name="submit_intro_submit">جمع کریں</string>
     <string name="submit_intro_capture">کیپچر کریں</string>
-    <!-- iOS advanced playback -->
-    <string name="settings_playback_ios_hw_decoder_dialog">ہارڈویئر Decoder</string>
-    <string name="settings_playback_ios_audio_output_dialog">آڈیو آؤٹ پٹ</string>
-    <string name="settings_playback_ios_target_primaries_dialog">Target primaries</string>
-    <string name="settings_playback_ios_target_transfer_dialog">Target transfer</string>
+
     <!-- Collection editor -->
     <string name="collections_editor_resolved_trakt_list">شناخت شدہ Trakt فہرست</string>
     <string name="collections_editor_tmdb_discover">TMDB Discover</string>
@@ -2256,7 +2188,6 @@
     <string name="cw_new_season">نیا سیزن</string>
     <!-- Pass 4 — platform stubs and dynamic title fallbacks -->
     <string name="collections_editor_trakt_list_title_format">Trakt فہرست %1$s</string>
-    <string name="external_player_android_system">Android سسٹم پلیئر</string>
     <string name="p2p_consent_title">P2P اسٹریمنگ</string>
     <string name="p2p_consent_body">یہ اسٹریم peer-to-peer (P2P) ٹیکنالوجی استعمال کرتی ہے۔ P2P فعال کرکے آپ تسلیم اور قبول کرتے ہیں کہ:\n\n• آپ کا IP address نیٹ ورک کے دوسرے peers کو نظر آئے گا\n• جس مواد تک آپ رسائی حاصل کرتے ہیں اس کی ذمہ داری صرف آپ پر ہے\n• آپ تصدیق کرتے ہیں کہ اپنے علاقے میں اس مواد کو stream کرنے کا قانونی حق رکھتے ہیں\n• Nuvio کسی P2P مواد کو host، distribute یا control نہیں کرتا\n• P2P streaming کے استعمال سے پیدا ہونے والے قانونی نتائج کی Nuvio کوئی ذمہ داری قبول نہیں کرتا\n\nآپ یہ feature مکمل طور پر اپنی ذمہ داری پر استعمال کرتے ہیں۔ P2P کو Settings میں کسی بھی وقت بند کیا جا سکتا ہے۔</string>
     <string name="p2p_consent_enable">P2P فعال کریں</string>
@@ -2390,6 +2321,4 @@
     <string name="library_status_on_hold">روکا گیا</string>
     <string name="library_status_completed">مکمل</string>
     <string name="library_status_dropped">چھوڑ دیا</string>
-    <string name="player_android_libmpv_output_gpu_next_desc">بہتر معیار کی پروسیسنگ کے ساتھ جدید libmpv رینڈرر۔</string>
-    <string name="player_android_libmpv_output_gpu_desc">GPU next میں مسائل رکھنے والے آلات کے لیے مطابقت پذیر رینڈرر۔</string>
 </resources>

@@ -5,9 +5,8 @@ import kotlinx.coroutines.delay
 private const val CHAPTER_RETRIES = 8
 
 /**
- * Reads the chapters once per source, when it has loaded: libmpv lists them itself, ExoPlayer
- * reads them from the file (when allowed), so a rebuffer must not read them again. They always
- * feed skip intro, and reach the chapter UI only while "Show Chapters" is on, on either engine.
+ * Read chapters from libmpv once per source. Skip intro always uses the chapters.
+ * The chapter UI shows them only when "Show Chapters" is enabled.
  */
 internal suspend fun PlayerScreenRuntime.loadChaptersIfNeeded() {
     val controller = playerController ?: return
@@ -23,7 +22,7 @@ internal suspend fun PlayerScreenRuntime.loadChaptersIfNeeded() {
     }
     if (playerControllerSourceUrl != sourceUrl || playerController !== controller) return
     chaptersLoadedForSourceUrl = sourceUrl
-    chapters = if (playerSettingsUiState.androidExoChaptersEnabled) loaded else emptyList()
+    chapters = if (playerSettingsUiState.chaptersEnabled) loaded else emptyList()
     onChaptersLoaded(loaded)
 }
 

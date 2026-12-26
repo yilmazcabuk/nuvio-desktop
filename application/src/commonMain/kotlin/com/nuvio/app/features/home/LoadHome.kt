@@ -30,7 +30,6 @@ class LoadHome(
     private val collections: () -> List<Collection>,
     private val addons: () -> List<ManagedAddon>,
     private val buildDefinitions: (List<ManagedAddon>) -> List<HomeCatalogDefinition>,
-    private val isDesktop: Boolean,
     private val today: () -> String,
     private val posterPattern: () -> String,
     private val withPosters: (List<MetaPreview>, String) -> List<MetaPreview>,
@@ -327,7 +326,7 @@ class LoadHome(
             manifestUrl = manifestUrl,
             type = type,
             catalogId = catalogId,
-            maxItems = if (isDesktop) DESKTOP_HOME_ROW_ITEM_LIMIT else HOME_CATALOG_PREVIEW_FETCH_LIMIT,
+            maxItems = DESKTOP_HOME_ROW_ITEM_LIMIT,
             forceRefresh = forceRefresh,
         )
         val items = if (pattern.isNotBlank()) withPosters(page.items, pattern) else page.items
@@ -366,11 +365,7 @@ class LoadHome(
         )
         return LoadedHomeRow(
             section = section,
-            continuation = if (isDesktop) {
-                desktopRowContinuation(supportsPagination, page, items.size)
-            } else {
-                null
-            },
+            continuation = desktopRowContinuation(supportsPagination, page, items.size),
         )
     }
 

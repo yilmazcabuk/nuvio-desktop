@@ -10,9 +10,7 @@ import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.streams.StreamItem
-import com.nuvio.app.isDesktop
 import com.nuvio.app.features.usenet.UsenetPlayback
-import com.nuvio.app.isIos
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -112,7 +110,7 @@ internal fun PlayerScreenRuntime.tryNextUsenetReleaseAfterError(message: String?
 /**
  * When the auto-selected source fails before playback starts, quietly plays the next source that
  * auto source selection would pick, up to the configured number of further sources. It never
- * applies to a source the user picked, and it excludes the engine switch on error.
+ * applies to a source the user picked.
  *
  * Returns `true` when a fallback was started and the error must not be shown yet.
  */
@@ -120,7 +118,6 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
     if (sourceReplacementInProgress) return true
     val settings = playerSettingsUiState
     if (!settings.streamAutoPlayFallbackActive) return false
-    if (!isIos && !isDesktop && settings.autoSwitchPlaybackEngineOnError) return false
     if (initialLoadCompleted) return false
     val failedUrl = activeSourceUrl
     if (failedUrl.isBlank() || failedUrl != autoSelectedSourceUrl) return false

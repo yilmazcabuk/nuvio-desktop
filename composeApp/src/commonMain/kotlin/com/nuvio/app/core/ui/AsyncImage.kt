@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.DefaultAlpha
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.drawscope.DrawScope.Companion.DefaultFilterQuality
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import coil3.ImageLoader
@@ -23,7 +22,6 @@ import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.NullRequestDataException
-import com.nuvio.app.isDesktop
 
 private val AlwaysPlaying: () -> Boolean = { true }
 private val NeverPlaying: () -> Boolean = { false }
@@ -76,7 +74,7 @@ internal fun NuvioAsyncImage(
     desktopAnimation: NuvioDesktopAnimation = NuvioDesktopAnimation.Off,
 ) {
     // Hover tracking only exists for On hover, so the common case pays nothing for it.
-    val animation = if (isDesktop && desktopAnimation != NuvioDesktopAnimation.Off && LocalWindowsMotion.current.enabled) {
+    val animation = if (desktopAnimation != NuvioDesktopAnimation.Off && LocalWindowsMotion.current.enabled) {
         desktopAnimation
     } else NuvioDesktopAnimation.Off
     val hoverSource = if (animation == NuvioDesktopAnimation.OnHover) {
@@ -95,11 +93,9 @@ internal fun NuvioAsyncImage(
     val animated = animation != NuvioDesktopAnimation.Off
 
     val context = LocalPlatformContext.current
-    val requestModel = if (isDesktop) {
-        remember(context, model, desktopImageScaling, animated) {
-            model.withDesktopImageOptions(context, desktopImageScaling, animated)
-        }
-    } else model
+    val requestModel = remember(context, model, desktopImageScaling, animated) {
+        model.withDesktopImageOptions(context, desktopImageScaling, animated)
+    }
     val transform: (AsyncImagePainter.State) -> AsyncImagePainter.State = remember(
         placeholder,
         error,
@@ -120,7 +116,7 @@ internal fun NuvioAsyncImage(
                 }
                 is AsyncImagePainter.State.Error -> {
                     val fallbackPainter = if (state.result.throwable is NullRequestDataException) {
-                        if (isDesktop) fallback ?: error else fallback
+                        fallback ?: error
                     } else {
                         error
                     }
@@ -156,7 +152,7 @@ internal fun NuvioAsyncImage(
         contentScale = contentScale,
         alpha = alpha,
         colorFilter = colorFilter,
-        filterQuality = filterQuality ?: if (isDesktop) FilterQuality.Medium else DefaultFilterQuality,
+        filterQuality = filterQuality ?: FilterQuality.Medium,
         clipToBounds = clipToBounds,
     )
 }

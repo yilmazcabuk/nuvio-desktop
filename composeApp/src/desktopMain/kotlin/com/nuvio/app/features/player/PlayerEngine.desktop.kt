@@ -29,12 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.core.ui.AppPresenceState
 import com.nuvio.app.core.ui.LocalNuvioPlatformDensity
-import com.nuvio.app.core.ui.PresenceSnapshot
 import com.nuvio.app.core.ui.rememberWindowsMotionEnabled
 import com.nuvio.app.core.ui.windowsGroupReveal
-import com.nuvio.app.features.player.desktop.DesktopHostOs
 import com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture
 import com.nuvio.app.features.player.desktop.NativePlayerController
 import com.nuvio.app.features.player.desktop.NativePlayerHost
@@ -64,7 +61,6 @@ actual fun PlatformPlayerSurface(
     initialProgressFraction: Float?,
     initialPositionRequestKey: String?,
     resizeMode: PlayerResizeMode,
-    playbackEngine: com.nuvio.app.features.player.AndroidPlaybackEngine?,
     useNativeController: Boolean,
     playerControlsState: PlayerControlsState,
     onPlayerControlsAction: (PlayerControlsAction) -> Boolean,
@@ -77,42 +73,28 @@ actual fun PlatformPlayerSurface(
     onError: (String?) -> Unit,
     sourceAvailable: Boolean,
 ) {
-    if (DesktopHostOs.current == DesktopHostOs.MACOS ||
-        DesktopHostOs.current == DesktopHostOs.WINDOWS ||
-        DesktopHostOs.current == DesktopHostOs.LINUX
-    ) {
-        NativePlayerSurface(
-            sourceUrl = sourceUrl,
-            sourceAudioUrl = sourceAudioUrl,
-            sourceAvailable = sourceAvailable,
-            sourceHeaders = sourceHeaders,
-            clearKeys = clearKeys,
-            externalSubtitles = externalSubtitles,
-            modifier = modifier,
-            playWhenReady = playWhenReady,
-            resizeMode = resizeMode,
-            initialPositionMs = initialPositionMs ?: 0L,
-            initialProgressFraction = initialProgressFraction.resumeStartFraction(initialPositionMs ?: 0L),
-            initialPositionRequestKey = initialPositionRequestKey,
-            playerControlsState = playerControlsState,
-            onPlayerControlsAction = onPlayerControlsAction,
-            onPlayerControlsEvent = onPlayerControlsEvent,
-            onPlayerControlsScrubChange = onPlayerControlsScrubChange,
-            onPlayerControlsScrubFinished = onPlayerControlsScrubFinished,
-            onInitialPositionHandled = onInitialPositionHandled,
-            onControllerReady = onControllerReady,
-            onSnapshot = onSnapshot,
-            onError = onError,
-        )
-        return
-    }
-
-    DesktopStubPlayerSurface(
+    NativePlayerSurface(
+        sourceUrl = sourceUrl,
+        sourceAudioUrl = sourceAudioUrl,
+        sourceAvailable = sourceAvailable,
+        sourceHeaders = sourceHeaders,
+        clearKeys = clearKeys,
+        externalSubtitles = externalSubtitles,
         modifier = modifier,
+        playWhenReady = playWhenReady,
+        resizeMode = resizeMode,
+        initialPositionMs = initialPositionMs ?: 0L,
+        initialProgressFraction = initialProgressFraction.resumeStartFraction(initialPositionMs ?: 0L),
         initialPositionRequestKey = initialPositionRequestKey,
+        playerControlsState = playerControlsState,
+        onPlayerControlsAction = onPlayerControlsAction,
+        onPlayerControlsEvent = onPlayerControlsEvent,
+        onPlayerControlsScrubChange = onPlayerControlsScrubChange,
+        onPlayerControlsScrubFinished = onPlayerControlsScrubFinished,
         onInitialPositionHandled = onInitialPositionHandled,
         onControllerReady = onControllerReady,
         onSnapshot = onSnapshot,
+        onError = onError,
     )
 }
 
@@ -296,7 +278,7 @@ private fun NativePlayerSurface(
         controller.setResizeMode(resizeMode)
     }
 
-    val reduceMotion = if (DesktopHostOs.current == DesktopHostOs.WINDOWS && !rememberWindowsMotionEnabled()) true else null
+    val reduceMotion = if (!rememberWindowsMotionEnabled()) true else null
     LaunchedEffect(controller, playerControlsState, reduceMotion) {
         controller.updateControls(playerControlsState, reduceMotion)
         DesktopPlayerPictureInPicture.setWindowTitle(playerControlsState.pipWindowTitle)
@@ -305,35 +287,6 @@ private fun NativePlayerSurface(
     LaunchedEffect(controller) {
         DesktopPlayerPictureInPicture.changes.drop(1).collect {
             controller.updateControls(latestControlsState.value)
-        }
-    }
-
-    val mprisPlayer = remember(controller) {
-        if (DesktopHostOs.current == DesktopHostOs.LINUX) {
-            LinuxMprisPlayer(onCommand = { command ->
-                controller.dispatchMediaPlayback(
-                    when (command) {
-                        LinuxMediaCommand.Play -> true
-                        LinuxMediaCommand.Pause, LinuxMediaCommand.Stop -> false
-                        LinuxMediaCommand.PlayPause -> null
-                    },
-                )
-            })
-        } else {
-            null
-        }
-    }
-
-    DisposableEffect(mprisPlayer) {
-        mprisPlayer?.start()
-        onDispose { mprisPlayer?.close() }
-    }
-
-    LaunchedEffect(controller) {
-        AppPresenceState.current.collect { snapshot ->
-            val player = snapshot as? PresenceSnapshot.Player
-            controller.setNowPlayingMetadata(player?.title, player?.episodeLabel, player?.posterUrl)
-            mprisPlayer?.setMetadata(player?.title, player?.episodeLabel, player?.posterUrl)
         }
     }
 
@@ -352,7 +305,6 @@ private fun NativePlayerSurface(
                 }
                 isActivePlayback = !paused && !snapshot.isEnded
                 onSnapshot(snapshot)
-                mprisPlayer?.setPlaying(!paused)
             } else {
                 isActivePlayback = false
             }
@@ -420,54 +372,4 @@ private fun NativePlayerSurface(
             }
         }
     }
-}
-
-@Composable
-private fun DesktopStubPlayerSurface(
-    modifier: Modifier,
-    initialPositionRequestKey: String?,
-    onInitialPositionHandled: (key: String, handled: Boolean) -> Unit,
-    onControllerReady: (PlayerEngineController) -> Unit,
-    onSnapshot: (PlayerPlaybackSnapshot) -> Unit,
-) {
-    val controller = remember { DesktopStubPlayerController() }
-
-    LaunchedEffect(controller) {
-        onControllerReady(controller)
-        onSnapshot(PlayerPlaybackSnapshot(isLoading = false))
-    }
-
-    LaunchedEffect(initialPositionRequestKey) {
-        initialPositionRequestKey?.let { key -> onInitialPositionHandled(key, false) }
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.Black),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = "Desktop in-app playback is not available yet.",
-            color = Color.White,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    }
-}
-
-private class DesktopStubPlayerController : PlayerEngineController {
-    override fun play() = Unit
-    override fun pause() = Unit
-    override fun seekTo(positionMs: Long) = Unit
-    override fun seekBy(offsetMs: Long) = Unit
-    override fun retry() = Unit
-    override fun setPlaybackSpeed(speed: Float) = Unit
-    override fun getAudioTracks(): List<AudioTrack> = emptyList()
-    override fun getSubtitleTracks(): List<SubtitleTrack> = emptyList()
-    override fun applyAudioLanguagePreferences(languages: List<String>) = Unit
-    override fun selectAudioTrack(index: Int) = Unit
-    override fun selectSubtitleTrack(index: Int) = Unit
-    override fun setSubtitleUri(url: String) = Unit
-    override fun clearExternalSubtitle() = Unit
-    override fun clearExternalSubtitleAndSelect(trackIndex: Int) = Unit
 }

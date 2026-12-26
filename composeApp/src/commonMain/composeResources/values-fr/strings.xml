@@ -47,11 +47,6 @@
     <string name="addons_configure">Configurer l’addon</string>
     <string name="addons_delete">Supprimer l’addon</string>
     <string name="addons_delete_confirm_title">Supprimer l’addon&#160;?</string>
-    <string name="addons_appstore_add_description">Retrouvez votre bibliothèque dans Nuvio avec les addons que vous utilisez.</string>
-    <string name="addons_appstore_empty_subtitle">Ajoutez un addon pour commencer à créer votre bibliothèque.</string>
-    <string name="addons_appstore_empty_title">Personnalisez Nuvio</string>
-    <string name="addons_appstore_input_placeholder">URL de l’addon</string>
-    <string name="addons_appstore_install_button">Ajouter un addon</string>
     <string name="store_empty_unavailable_title">Rien ici pour l’instant</string>
     <string name="store_empty_unavailable_message">Vos addons actuels n’ont encore rien à afficher ici.</string>
     <string name="addons_empty_subtitle">Ajoutez une URL de manifeste pour commencer à charger des catalogues, des métadonnées, des flux ou des sous-titres dans Nuvio.</string>
@@ -542,9 +537,7 @@
     <string name="compose_settings_root_check_updates_description">Télécharger la dernière version.</string>
     <string name="compose_settings_root_check_updates_title">Rechercher des mises à jour</string>
     <string name="compose_settings_root_content_discovery_description">Gérez les addons et sources de découverte.</string>
-    <string name="compose_settings_root_content_discovery_description_appstore">Gérez vos addons et choisissez ce qui apparaît dans Nuvio.</string>
     <string name="compose_settings_root_downloads_description">Gérez vos films et épisodes téléchargés.</string>
-    <string name="compose_settings_root_downloads_description_appstore">Gérez ce que vous avez enregistré sur cet appareil.</string>
     <string name="compose_settings_root_downloads_title">Téléchargements</string>
     <string name="compose_settings_root_general_section">GÉNÉRAL</string>
     <string name="compose_settings_root_integrations_description">Gérer les intégrations disponibles.</string>
@@ -564,18 +557,13 @@
     <string name="settings_advanced_remember_last_profile">Mémoriser le dernier profil</string>
     <string name="settings_advanced_remember_last_profile_description">Ouvrir le dernier profil sélectionné au démarrage. Un profil verrouillé demande toujours son code PIN.</string>
     <string name="settings_advanced_sentry_reports">Rapports de plantage Sentry</string>
-    <string name="settings_advanced_sentry_reports_subtitle">Envoyer les rapports de plantage et d’ANR avec un contexte sécurisé. Activé par défaut.</string>
     <string name="settings_advanced_section_discord">DISCORD</string>
     <string name="settings_advanced_discord_rich_presence">Discord Rich Presence</string>
     <string name="settings_advanced_discord_rich_presence_description">Affichez ce que vous consultez ou regardez sur votre profil Discord. Désactivé par défaut.</string>
     <string name="sentry_enable_dialog_title">Activer les rapports de plantage&#160;?</string>
-    <string name="sentry_enable_dialog_subtitle">Les rapports de plantage aident à identifier les défaillances propres à un appareil sans vous demander de reproduire le problème avec des journaux ADB.</string>
     <string name="sentry_disable_dialog_title">Désactiver les rapports de plantage&#160;?</string>
-    <string name="sentry_disable_dialog_subtitle">Les futurs plantages et les ANR en cours de cet appareil ne seront pas signalés. Les bugs propres à l’appareil risquent alors d’être beaucoup plus difficiles à corriger.</string>
     <string name="sentry_help_title">En quoi c’est utile</string>
-    <string name="sentry_help_body">Les rapports sont regroupés par version de l’application, modèle d’appareil, version d’Android et trace d’exécution, afin de corriger en priorité les plantages réels les plus fréquents.</string>
     <string name="sentry_sent_title">Données envoyées</string>
-    <string name="sentry_sent_body">Plantages, ANR en cours, traces d’exécution, version de l’application, type de build, variante, métadonnées de l’appareil et du système, ainsi que des traces réseau sécurisées comprenant la méthode, l’hôte, le chemin, le statut, la durée et le type d’exception.</string>
     <string name="sentry_not_sent_title">Données non envoyées</string>
     <string name="sentry_not_sent_body">Mots de passe, jetons d’accès, jetons d’actualisation, corps des requêtes, corps des réponses, en-têtes, cookies, captures d’écran, hiérarchie des vues, relecture de session, diagnostics bruts, ainsi que les paramètres de requête et les fragments des URL de flux.</string>
     <string name="sentry_keep_enabled">Garder activé</string>
@@ -610,12 +598,6 @@
     <string name="settings_licenses_attributions_mdblist_body">Nuvio utilise MDBList pour les notes, l’historique de visionnage et le suivi de lecture. Nuvio n’est ni affilié à MDBList ni approuvé par MDBList.</string>
     <string name="settings_licenses_attributions_introdb_title">IntroDB</string>
     <string name="settings_licenses_attributions_introdb_body">Nuvio utilise l’API IntroDB pour les repères temporels d’intro, de résumé, de générique et d’aperçu fournis par la communauté et utilisés par les commandes de saut. Nuvio n’est ni affilié à IntroDB ni approuvé par IntroDB.</string>
-    <string name="settings_licenses_attributions_mpvkit_title">MPVKit</string>
-    <string name="settings_licenses_attributions_mpvkit_body">Utilisé pour la lecture sur les versions iOS</string>
-    <string name="settings_licenses_attributions_mpvkit_license">Le code source MPVKit seul est distribué sous LGPL v3.0. Les paquets MPVKit, y compris les bibliothèques libmpv et FFmpeg, sont également distribués sous LGPL v3.0.</string>
-    <string name="settings_licenses_attributions_exoplayer_title">AndroidX Media3 ExoPlayer 1.8.0</string>
-    <string name="settings_licenses_attributions_exoplayer_body">Utilisé pour la lecture sur les versions Android</string>
-    <string name="settings_licenses_attributions_exoplayer_license">Distribué sous la licence Apache, version 2.0</string>
     <string name="compose_trakt_list_picker_loading">Chargement de vos listes Trakt…</string>
     <string name="compose_trakt_list_picker_subtitle">Choisissez où enregistrer ce titre dans Trakt.</string>
     <string name="compose_tracking_list_picker_loading">Chargement des listes…</string>
@@ -692,8 +674,8 @@
     <string name="settings_appearance_amoled_description">Utilise des fonds noirs purs pour les écrans OLED.</string>
     <string name="settings_appearance_app_icon">Icône de l’application</string>
     <string name="settings_appearance_app_icon_arctic_blue">Bleu arctique</string>
-    <string name="settings_appearance_app_icon_android_confirmation_message">Passer à %1$s fermera Nuvio. Appuyez sur OK pour continuer.</string>
-    <string name="settings_appearance_app_icon_android_confirmation_title">Changer l’icône de l’application&#160;?</string>
+    <string name="settings_appearance_app_icon_confirmation_message">Passer à %1$s fermera Nuvio. Appuyez sur OK pour continuer.</string>
+    <string name="settings_appearance_app_icon_confirmation_title">Changer l’icône de l’application&#160;?</string>
     <string name="settings_appearance_app_icon_change_failed">L’icône n’a pas pu être modifiée. Veuillez réessayer.</string>
     <string name="settings_appearance_app_icon_copper">Cuivre</string>
     <string name="settings_appearance_app_icon_emerald">Émeraude</string>
@@ -721,8 +703,6 @@
     <string name="settings_nav_bar_style_compact">Toujours compact</string>
     <string name="settings_nav_bar_style_classic">Classique</string>
     <string name="settings_appearance_continue_watching_description">Paramètres de la section Continuer à regarder</string>
-    <string name="settings_appearance_liquid_glass">Liquid Glass</string>
-    <string name="settings_appearance_liquid_glass_description">Utilise la barre d’onglets native iPhone sur iOS 26 et versions ultérieures.</string>
     <string name="settings_appearance_poster_customization_description">Ajuster la largeur et le rayon des coins des cartes.</string>
     <string name="settings_appearance_section_display">AFFICHAGE</string>
     <string name="settings_appearance_section_home">ACCUEIL</string>
@@ -888,7 +868,6 @@
     <string name="settings_content_discovery_recent_searches">Recherches récentes</string>
     <string name="settings_content_discovery_recent_searches_description">Enregistrer les recherches récentes et les afficher lorsque la barre de recherche est active.</string>
     <string name="settings_content_discovery_addons_description">Installez, supprimez, mettez à jour et ordonnez vos sources de contenu.</string>
-    <string name="settings_content_discovery_addons_description_appstore">Ajoutez et gérez les addons que vous utilisez avec Nuvio.</string>
     <string name="settings_content_discovery_plugins_description">Installez des dépôts de scrapers JavaScript et testez des fournisseurs en interne.</string>
     <string name="settings_content_discovery_homescreen_description">Ajuster la disposition de l’accueil, la visibilité du contenu et le comportement des affiches.</string>
     <string name="settings_content_discovery_meta_screen_description">Paramètres des écrans de détail et d’épisodes</string>
@@ -1130,8 +1109,6 @@
     <string name="settings_playback_enable_libass_description">Expérimental&#160;: rendu ASS/SSA avancé (styles, positionnement, animations)</string>
     <string name="settings_playback_external_player">Lecteur externe</string>
     <string name="settings_playback_external_player_app">Application de lecteur externe</string>
-    <string name="settings_playback_external_player_description_android">Ouvre les nouvelles lectures avec l’application vidéo par défaut d’Android ou le sélecteur système.</string>
-    <string name="settings_playback_external_player_description_ios">Ouvre les nouvelles lectures avec le lecteur installé sélectionné.</string>
     <string name="settings_playback_external_player_forward_subtitles">Transmettre les sous-titres au lecteur externe</string>
     <string name="settings_playback_external_player_forward_subtitles_description">Récupère les sous-titres d’addons dans votre langue préférée et les transmet au lecteur externe.</string>
     <string name="settings_playback_external_player_send_skip_segments">Envoyer les repères temporels d’intro et d’outro</string>
@@ -1198,7 +1175,6 @@
     <string name="settings_playback_render_scale_description">Une résolution plus basse améliore les performances avec les mises en forme complexes, au prix d’une moindre netteté.</string>
     <string name="settings_playback_render_mode">Mode de rendu ASS</string>
     <string name="settings_playback_render_mode_description">Manière dont les sous-titres ASS/SSA sont affichés sur la vidéo</string>
-    <string name="settings_playback_render_mode_tunneled">La lecture tunnelisée contourne la chaîne d’effets vidéo. La superposition est utilisée automatiquement.</string>
     <string name="settings_playback_render_mode_video_effect">Effet vidéo</string>
     <string name="settings_playback_render_mode_video_effect_description">Incruste les sous-titres directement dans chaque image vidéo. Synchronisation à l’image près sur tous les appareils. Le contenu HDR est converti en SDR par mappage tonal.</string>
     <string name="settings_playback_render_mode_overlay">Superposition</string>
@@ -1208,13 +1184,6 @@
     <string name="settings_playback_secondary_audio_language">Langue audio secondaire</string>
     <string name="settings_playback_secondary_subtitle_language">Seconde langue préférée</string>
     <string name="settings_playback_section_decoder">DÉCODEUR</string>
-    <string name="settings_playback_engine">Moteur de lecture</string>
-    <string name="settings_playback_engine_auto_description">ExoPlayer pour les films et les séries · mpv pour les animés</string>
-    <string name="settings_playback_engine_exoplayer_description">Utiliser ExoPlayer et les décodeurs Android Media3.</string>
-    <string name="settings_playback_engine_libmpv_description">Utiliser libmpv pour la lecture Android.</string>
-    <string name="settings_playback_auto_switch_engine_on_error">Changer automatiquement de moteur en cas d’erreur de lecture</string>
-    <string name="settings_playback_auto_switch_engine_on_error_description">Passer à l’autre moteur de lecture lorsque la lecture échoue, quel que soit le moteur sélectionné.</string>
-    <string name="settings_playback_auto_switch_engine_blocked_by_fallback">Désactivez le repli vers la source correspondante suivante pour l’utiliser.</string>
     <string name="settings_playback_libmpv_video_output">Moteur de rendu libmpv</string>
     <string name="settings_playback_libmpv_video_output_dialog">Moteur de rendu libmpv</string>
     <string name="settings_playback_libmpv_hardware_decoding">Décodage matériel libmpv</string>
@@ -1276,7 +1245,6 @@
     <string name="settings_playback_fallback_next_source_description">Si la source sélectionnée automatiquement échoue ou ne démarre pas à temps, essayer discrètement les sources correspondantes suivantes.</string>
     <string name="settings_playback_fallback_max_sources">Sources à essayer en cas d’échec</string>
     <string name="settings_playback_fallback_startup_timeout">Délai de démarrage d’une source</string>
-    <string name="settings_playback_fallback_next_source_blocked_by_engine_switch">Désactivez le changement automatique de moteur en cas d’erreur de lecture pour l’utiliser.</string>
     <string name="player_error_source_startup_timeout">La source n’a pas démarré dans un délai de %1$d secondes.</string>
     <string name="settings_playback_threshold_minutes">Minutes du seuil</string>
     <string name="settings_playback_threshold_mode">Mode du seuil de l’épisode suivant</string>
@@ -1288,37 +1256,10 @@
     <string name="settings_playback_timeout_instant">Instantané</string>
     <string name="settings_playback_timeout_seconds">%1$s s</string>
     <string name="settings_playback_timeout_unlimited">Illimité</string>
-    <string name="settings_playback_tunneled_playback">Lecture tunnelisée</string>
-    <string name="settings_playback_tunneled_playback_description">Synchronisation audio/vidéo au niveau matériel. Peut améliorer la lecture sur certains appareils Android TV.</string>
-    <string name="settings_playback_exo_native_memory">Mémoire native ExoPlayer</string>
-    <string name="settings_playback_exo_native_memory_description">Conserver les mémoires tampons de lecture dans la mémoire native plutôt que dans le tas Java, afin que les fichiers volumineux puissent être mis en mémoire tampon plus loin sans pression sur la mémoire.</string>
-    <string name="settings_playback_exo_native_memory_unsupported">Cet appareil ne prend pas en charge la mémoire native de lecture.</string>
-    <string name="settings_playback_exo_native_memory_device">Mémoire de l’appareil&#160;: %1$s. Limite de mémoire tampon sûre&#160;: %2$d Mo.</string>
-    <string name="settings_playback_buffer_custom">Mémoires tampons de lecture personnalisées</string>
-    <string name="settings_playback_buffer_custom_description">Remplacer la mémoire tampon du lecteur. Lorsque cette option est désactivée, ExoPlayer utilise sa mémoire tampon normale, ou les valeurs par défaut de la mémoire native si cette option est activée.</string>
-    <string name="settings_playback_buffer_warning">Ces valeurs modifient la quantité de données mises en mémoire tampon avant et pendant la lecture. Une valeur trop petite peut provoquer des blocages, et une valeur trop grande peut consommer davantage de mémoire.</string>
-    <string name="settings_playback_buffer_min">Mémoire tampon minimale</string>
-    <string name="settings_playback_buffer_max">Mémoire tampon maximale</string>
-    <string name="settings_playback_buffer_initial">Mémoire tampon de démarrage</string>
-    <string name="settings_playback_buffer_rebuffer">Mémoire tampon après blocage</string>
-    <string name="settings_playback_buffer_back">Mémoire tampon arrière</string>
-    <string name="settings_playback_buffer_target">Taille de mémoire tampon cible</string>
-    <string name="settings_playback_buffer_seconds">%1$d s</string>
-    <string name="settings_playback_buffer_same_as_min">%1$d s (identique au minimum)</string>
-    <string name="settings_playback_buffer_target_warning">Au-dessus de la limite sûre de %1$d Mo. La lecture peut manquer de mémoire.</string>
-    <string name="settings_playback_vod_cache">Cache disque VOD</string>
-    <string name="settings_playback_vod_cache_description">Enregistrer le flux progressif actuel sur le disque. Le retour en arrière reste instantané au-delà de la mémoire tampon et les courtes coupures réseau n’interrompent pas la lecture. HLS et DASH ne sont pas mis en cache.</string>
-    <string name="settings_playback_vod_cache_auto_size">Taille automatique</string>
-    <string name="settings_playback_vod_cache_auto_size_description">Calculer la taille du cache d’après l’espace disque libre. Désactivez cette option pour choisir une taille.</string>
-    <string name="settings_playback_vod_cache_size">Taille du cache VOD</string>
-    <string name="settings_playback_vod_cache_size_value">%1$d Mo</string>
-    <string name="settings_playback_vod_cache_warning">Les écritures sur le disque se poursuivent pendant la lecture d’un flux mis en cache. Une nouvelle taille s’applique au prochain démarrage de l’application.</string>
-    <string name="settings_playback_exo_chapters">Afficher les chapitres</string>
-    <string name="settings_playback_exo_chapters_description">Lire les chapitres des fichiers MKV pour les repérer sur la barre de progression et les lister dans le lecteur.</string>
+    <string name="settings_playback_chapters">Afficher les chapitres</string>
     <string name="settings_playback_chapter_title">Afficher le titre du chapitre</string>
     <string name="settings_playback_chapter_title_description">Afficher le nom du chapitre en cours au-dessus de la barre de progression.</string>
     <string name="settings_playback_night_mode">Mode nuit</string>
-    <string name="settings_playback_night_mode_description">Rehausse les dialogues et les sons faibles pour vous permettre de garder le volume bas. Fonctionne avec ExoPlayer.</string>
     <string name="settings_playback_night_mode_off">Désactivé</string>
     <string name="settings_playback_night_mode_light">Léger</string>
     <string name="settings_playback_night_mode_light_desc">Rehaussement léger, jusqu’à +6 dB</string>
@@ -2114,46 +2055,10 @@
     <string name="player_action_video_settings">Paramètres vidéo</string>
     <!-- CloudLibrary -->
     <string name="cloud_library_provider_unavailable">La bibliothèque cloud n’est pas disponible pour %1$s.</string>
-    <!-- Player iOS video settings modal -->
-    <string name="player_video_settings_title">Vidéo</string>
-    <string name="player_video_settings_reset_tuning">Réinitialiser le réglage</string>
-    <string name="player_video_settings_output_preset">Préréglage de sortie</string>
-    <string name="player_video_settings_hdr_peak_detection">Détection du pic HDR</string>
-    <string name="player_video_settings_hdr_peak_detection_desc">Estime le pic de luminosité HDR quand les métadonnées sont absentes ou erronées.</string>
-    <string name="player_video_settings_tone_mapping">Mappage tonal</string>
-    <string name="player_video_settings_deband">Deband</string>
-    <string name="player_video_settings_deband_desc">Réduit le banding des couleurs au prix d’une légère baisse de performances.</string>
-    <string name="player_video_settings_interpolation">Interpolation d’images</string>
-    <string name="player_video_settings_interpolation_desc">Lisse le mouvement quand mpv peut utiliser la synchronisation d’affichage proprement.</string>
-    <string name="player_video_settings_brightness">Luminosité</string>
-    <string name="player_video_settings_contrast">Contraste</string>
-    <string name="player_video_settings_saturation">Saturation</string>
-    <string name="player_video_settings_gamma">Gamma</string>
-    <!-- iOS video output presets -->
-    <string name="player_ios_preset_native_edr_label">Native EDR</string>
-    <string name="player_ios_preset_native_edr_desc">Optimal pour les iPhones et iPads compatibles HDR</string>
-    <string name="player_ios_preset_sdr_tone_mapped_label">SDR avec mappage tonal</string>
-    <string name="player_ios_preset_sdr_tone_mapped_desc">Blancs et noirs plus prévisibles sur une sortie de type SDR</string>
-    <string name="player_ios_preset_compatibility_label">Compatibilité</string>
-    <string name="player_ios_preset_compatibility_desc">Au plus près de l’ancien comportement mpv iOS</string>
-    <string name="player_ios_preset_custom_label">Personnalisé</string>
-    <string name="player_ios_preset_custom_desc">Utilisez vos valeurs avancées ci-dessous.</string>
-    <string name="player_ios_hardware_decoder_off">Désactivé</string>
-    <!-- Playback settings iOS video output -->
-    <string name="settings_playback_ios_video_output">SORTIE VIDÉO iOS</string>
-    <string name="settings_playback_ios_hardware_decoder">Décodeur matériel</string>
-    <string name="settings_playback_ios_extended_dynamic_range">Plage dynamique étendue</string>
-    <string name="settings_playback_ios_extended_dynamic_range_desc">Mode de sortie Metal par défaut pour les nouvelles sessions de lecture</string>
-    <string name="settings_playback_ios_display_color_hint">Indication de couleur d’affichage</string>
-    <string name="settings_playback_ios_display_color_hint_desc">Permettre à mpv de cibler par défaut l’espace colorimétrique de l’écran actif.</string>
-    <string name="settings_playback_ios_target_primaries">Primaires cibles</string>
-    <string name="settings_playback_ios_target_transfer">Transfert cible</string>
-    <!-- Playback settings iOS audio output -->
-    <string name="settings_playback_ios_audio_output_section">SORTIE AUDIO iOS</string>
-    <string name="settings_playback_ios_audio_output">Sortie audio</string>
-    <string name="settings_playback_ios_audio_output_auto_desc">Utilise AudioUnit tant que la sortie AVFoundation est temporairement désactivée.</string>
-    <string name="settings_playback_ios_audio_output_avfoundation_desc">Prise en charge expérimentale de l’audio spatial et de la sortie multicanal</string>
-    <string name="settings_playback_ios_audio_output_audiounit_desc">Utilise l’ancienne sortie AudioUnit.</string>
+
+
+
+
     <!-- Debrid Result Management section -->
     <string name="settings_debrid_section_result_management">GESTION DES RÉSULTATS</string>
     <string name="settings_debrid_max_results">Nombre maximal de résultats</string>
@@ -2252,11 +2157,7 @@
     <string name="submit_intro_end_time">FIN (MM:SS)</string>
     <string name="submit_intro_submit">Soumettre</string>
     <string name="submit_intro_capture">Capturer</string>
-    <!-- iOS advanced playback -->
-    <string name="settings_playback_ios_hw_decoder_dialog">Décodeur matériel</string>
-    <string name="settings_playback_ios_audio_output_dialog">Sortie audio</string>
-    <string name="settings_playback_ios_target_primaries_dialog">Primaires cibles</string>
-    <string name="settings_playback_ios_target_transfer_dialog">Transfert cible</string>
+
     <!-- Collection editor -->
     <string name="collections_editor_resolved_trakt_list">Liste Trakt identifiée</string>
     <string name="collections_editor_tmdb_discover">Découverte TMDB</string>
@@ -2429,7 +2330,6 @@
     </plurals>
     <!-- Pass 4 — platform stubs and dynamic title fallbacks -->
     <string name="collections_editor_trakt_list_title_format">Liste Trakt %1$s</string>
-    <string name="external_player_android_system">Lecteur système Android</string>
     <string name="p2p_consent_title">Streaming P2P</string>
     <string name="p2p_consent_body">Ce flux utilise la technologie pair-à-pair (P2P). En activant le P2P, vous reconnaissez et acceptez que&#160;:\n\n• Votre adresse IP sera visible par les autres pairs du réseau\n• Vous êtes seul responsable du contenu auquel vous accédez\n• Vous confirmez avoir le droit légal de diffuser ce contenu dans votre juridiction\n• Nuvio n’héberge, ne distribue ni ne contrôle aucun contenu P2P\n• Nuvio ne peut être tenu responsable des conséquences juridiques liées à votre utilisation du streaming P2P\n\nVous utilisez cette fonctionnalité entièrement à vos propres risques. Le P2P peut être désactivé à tout moment dans les paramètres.</string>
     <string name="p2p_consent_enable">Activer le P2P</string>
@@ -2562,10 +2462,6 @@
     <string name="movie_status_post_production">En post-production</string>
     <string name="cd_switch_player_engine">Changer de moteur de lecture</string>
     <string name="cd_stream_info">Infos du flux</string>
-    <string name="player_engine_switching_manual_message">Passage à %1$s…</string>
-    <string name="player_engine_switching_automatic_message">Échec de la lecture – passage à %1$s…</string>
-    <string name="player_engine_switch_title">Passer à %1$s&#160;?</string>
-    <string name="player_engine_switch_message">La vidéo sera rechargée à l’endroit où vous en êtes.</string>
     <string name="stream_info_section_source">SOURCE</string>
     <string name="stream_info_section_video">VIDÉO</string>
     <string name="stream_info_section_audio">AUDIO</string>
@@ -2607,8 +2503,6 @@
     <string name="settings_playback_page_subtitles_description">Langues, style et rendu</string>
     <string name="settings_playback_page_video">Vidéo</string>
     <string name="settings_playback_page_video_description">Décodage, sortie vidéo et HDR</string>
-    <string name="settings_playback_page_buffer">Mémoire tampon et cache</string>
-    <string name="settings_playback_page_buffer_description">Mémoire, mise en mémoire tampon et cache disque</string>
     <string name="settings_playback_page_p2p">Streaming P2P</string>
     <string name="settings_playback_page_p2p_description">Lecture de torrents, profil et cache</string>
     <string name="settings_appearance_description">Thèmes, icône de l’application et langue</string>
@@ -2656,6 +2550,4 @@
         <item quantity="one">%1$d épisode</item>
         <item quantity="other">%1$d épisodes</item>
     </plurals>
-    <string name="player_android_libmpv_output_gpu_next_desc">Rendu libmpv moderne avec un traitement de meilleure qualité</string>
-    <string name="player_android_libmpv_output_gpu_desc">Rendu de compatibilité pour les appareils rencontrant des problèmes avec GPU next</string>
 </resources>

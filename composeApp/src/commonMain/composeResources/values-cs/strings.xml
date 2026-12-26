@@ -32,11 +32,6 @@
     <string name="addons_badge_unavailable">Nedostupné</string>
     <string name="addons_configure">Konfigurovat doplněk</string>
     <string name="addons_delete">Smazat doplněk</string>
-    <string name="addons_appstore_add_description">Přeneste svou knihovnu do Nuvia pomocí doplňků, které používáte.</string>
-    <string name="addons_appstore_empty_subtitle">Přidejte doplněk a začněte vytvářet svou knihovnu.</string>
-    <string name="addons_appstore_empty_title">Přizpůsobte si Nuvio.</string>
-    <string name="addons_appstore_input_placeholder">URL doplňku</string>
-    <string name="addons_appstore_install_button">Přidat doplněk</string>
     <string name="store_empty_unavailable_title">Zatím tu nic není</string>
     <string name="store_empty_unavailable_message">Vaše současné doplňky tu zatím nemají co zobrazit.</string>
     <string name="addons_empty_subtitle">Přidejte URL manifestu, abyste mohli do Nuvio začít načítat katalogy, metadata, streamy nebo titulky.</string>
@@ -444,9 +439,7 @@
     <string name="compose_settings_root_check_updates_description">Stáhnout nejnovější verzi</string>
     <string name="compose_settings_root_check_updates_title">Zkontrolovat aktualizace</string>
     <string name="compose_settings_root_content_discovery_description">Správa doplňků a zdrojů objevování.</string>
-    <string name="compose_settings_root_content_discovery_description_appstore">Spravujte doplňky a vyberte, co se má v Nuviu zobrazovat.</string>
     <string name="compose_settings_root_downloads_description">Spravujte své stažené filmy a epizody.</string>
-    <string name="compose_settings_root_downloads_description_appstore">Spravujte obsah uložený v tomto zařízení.</string>
     <string name="compose_settings_root_downloads_title">Stažené položky</string>
     <string name="compose_settings_root_general_section">OBECNÉ</string>
     <string name="compose_settings_root_integrations_description">Spravovat dostupné integrace</string>
@@ -485,12 +478,6 @@
     <string name="settings_licenses_attributions_mdblist_body">Nuvio používá MDBList pro hodnocení a data externích poskytovatelů skóre. Nuvio není přidruženo k MDBList.</string>
     <string name="settings_licenses_attributions_introdb_title">IntroDB</string>
     <string name="settings_licenses_attributions_introdb_body">Nuvio používá IntroDB API pro komunitní časové značky intra, rekapitulací, závěrečných titulků a ukázek, které se používají při přeskakování. Nuvio není přidruženo k IntroDB.</string>
-    <string name="settings_licenses_attributions_mpvkit_title">MPVKit</string>
-    <string name="settings_licenses_attributions_mpvkit_body">Používá se pro přehrávání na iOS buildech.</string>
-    <string name="settings_licenses_attributions_mpvkit_license">Samotný zdrojový kód MPVKit je licencován pod LGPL v3.0. Balíčky MPVKit, včetně knihoven libmpv a FFmpeg, jsou rovněž licencovány pod LGPL v3.0.</string>
-    <string name="settings_licenses_attributions_exoplayer_title">AndroidX Media3 ExoPlayer 1.8.0</string>
-    <string name="settings_licenses_attributions_exoplayer_body">Používá se pro přehrávání na Android buildech.</string>
-    <string name="settings_licenses_attributions_exoplayer_license">Licencováno pod Apache License, verze 2.0.</string>
     <string name="compose_trakt_list_picker_loading">Načítání vašich seznamů Trakt…</string>
     <string name="compose_trakt_list_picker_subtitle">Vyberte, kam se má tento titul uložit na Trakt</string>
     <string name="action_donate">Přispět</string>
@@ -550,8 +537,6 @@
     <string name="settings_appearance_app_language_device">Jazyk zařízení</string>
     <string name="settings_appearance_app_language_sheet_title">Vybrat jazyk</string>
     <string name="settings_appearance_continue_watching_description">Nastavení pro sekci Pokračovat ve sledování.</string>
-    <string name="settings_appearance_liquid_glass">Liquid Glass</string>
-    <string name="settings_appearance_liquid_glass_description">Použít nativní lištu panelů pro iPhone na iOS 26 a novějších.</string>
     <string name="settings_appearance_poster_customization_description">Vyladit šířku karty a poloměr rohů.</string>
     <string name="settings_appearance_section_display">ZOBRAZENÍ</string>
     <string name="settings_appearance_section_home">DOMŮ</string>
@@ -640,7 +625,6 @@
     <string name="settings_content_discovery_section_home">DOMŮ</string>
     <string name="settings_content_discovery_section_sources">ZDROJE</string>
     <string name="settings_content_discovery_addons_description">Instalovat, odstraňovat, obnovovat a třídit vaše zdroje obsahu.</string>
-    <string name="settings_content_discovery_addons_description_appstore">Přidávejte a spravujte doplňky, které používáte s Nuviem.</string>
     <string name="settings_content_discovery_plugins_description">Instalovat repozitáře pro JavaScriptové scarpování a testovat poskytovatele interně.</string>
     <string name="settings_content_discovery_homescreen_description">Upravit rozvržení domovské obrazovky, viditelnost obsahu a chování plakátů.</string>
     <string name="settings_content_discovery_meta_screen_description">Nastavení pro obrazovku detailu a epizody.</string>
@@ -850,8 +834,6 @@
     <string name="settings_playback_enable_libass_description">Experimentální: pokročilé vykreslování ASS/SSA (styly, pozicování, animace)</string>
     <string name="settings_playback_external_player">Externí přehrávač</string>
     <string name="settings_playback_external_player_app">Aplikace externího přehrávače</string>
-    <string name="settings_playback_external_player_description_android">Otevřít nové přehrávání pomocí výchozí video aplikace na Androidu nebo systémového výběru.</string>
-    <string name="settings_playback_external_player_description_ios">Otevřít nové přehrávání pomocí vybraného nainstalovaného přehrávače.</string>
     <string name="settings_playback_external_player_forward_subtitles">Přeposlat titulky do externího přehrávače</string>
     <string name="settings_playback_external_player_forward_subtitles_description">Stáhnout titulky z doplňků ve vašem preferovaném jazyce a předat je externímu přehrávači.</string>
     <string name="settings_playback_external_player_send_skip_segments">Odeslat časové značky pro intro a outro</string>
@@ -917,10 +899,6 @@
     <string name="settings_playback_secondary_audio_language">Sekundární jazyk zvuku</string>
     <string name="settings_playback_secondary_subtitle_language">Sekundární preferovaný jazyk</string>
     <string name="settings_playback_section_decoder">DEKODÉR</string>
-    <string name="settings_playback_engine">Modul přehrávání</string>
-    <string name="settings_playback_engine_auto_description">ExoPlayer pro filmy a seriály · MPV pro anime</string>
-    <string name="settings_playback_engine_exoplayer_description">Použije ExoPlayer a dekodéry Android Media3.</string>
-    <string name="settings_playback_engine_libmpv_description">Použije libmpv pro přehrávání v systému Android.</string>
     <string name="settings_playback_libmpv_video_output">Renderer pro libmpv</string>
     <string name="settings_playback_libmpv_video_output_dialog">Renderer pro libmpv</string>
     <string name="settings_playback_libmpv_hardware_decoding">Hardwarové dekódování pro libmpv</string>
@@ -981,8 +959,6 @@
     <string name="settings_playback_timeout_instant">Okamžitě</string>
     <string name="settings_playback_timeout_seconds">%1$ss</string>
     <string name="settings_playback_timeout_unlimited">Bez omezení</string>
-    <string name="settings_playback_tunneled_playback">Tunelované přehrávání</string>
-    <string name="settings_playback_tunneled_playback_description">Hardwarová synchronizace zvuku/videa. Může zlepšit přehrávání na některých zařízeních Android TV.</string>
     <string name="settings_tmdb_enable_enrichment">Povolit obohacení TMDB</string>
     <string name="settings_tmdb_enable_enrichment_description">Použije TMDB jako zdroj metadat pro vylepšení dat z doplňku.</string>
     <string name="settings_tmdb_language_code_label">Kód jazyka</string>
@@ -1606,46 +1582,10 @@
     <string name="player_action_video_settings">Nastavení videa</string>
     <!-- CloudLibrary -->
     <string name="cloud_library_provider_unavailable">Cloudová knihovna není pro %1$s k dispozici.</string>
-    <!-- Player iOS video settings modal -->
-    <string name="player_video_settings_title">Video</string>
-    <string name="player_video_settings_reset_tuning">Resetovat ladění</string>
-    <string name="player_video_settings_output_preset">Předvolba výstupu</string>
-    <string name="player_video_settings_hdr_peak_detection">Detekce maximálního jasu HDR</string>
-    <string name="player_video_settings_hdr_peak_detection_desc">Odhadnout maximální jas HDR, když jsou metadata chybná nebo chybí.</string>
-    <string name="player_video_settings_tone_mapping">Mapování tónů</string>
-    <string name="player_video_settings_deband">Odstranění pásů (Deband)</string>
-    <string name="player_video_settings_deband_desc">Snižuje pruhování barev za cenu malého poklesu výkonu.</string>
-    <string name="player_video_settings_interpolation">Interpolace snímků</string>
-    <string name="player_video_settings_interpolation_desc">Plynulý pohyb, když může mpv čistě použít synchronizaci displeje.</string>
-    <string name="player_video_settings_brightness">Jas</string>
-    <string name="player_video_settings_contrast">Kontrast</string>
-    <string name="player_video_settings_saturation">Sytost</string>
-    <string name="player_video_settings_gamma">Gama</string>
-    <!-- iOS video output presets -->
-    <string name="player_ios_preset_native_edr_label">Nativní EDR</string>
-    <string name="player_ios_preset_native_edr_desc">Nejlepší pro iPhony a iPady s podporou HDR.</string>
-    <string name="player_ios_preset_sdr_tone_mapped_label">SDR mapované tóny</string>
-    <string name="player_ios_preset_sdr_tone_mapped_desc">Předvídatelnější bílé a černé barvy u SDR výstupu.</string>
-    <string name="player_ios_preset_compatibility_label">Kompatibilita</string>
-    <string name="player_ios_preset_compatibility_desc">Nejbližší staršímu chování iOS MPV.</string>
-    <string name="player_ios_preset_custom_label">Vlastní</string>
-    <string name="player_ios_preset_custom_desc">Použije vaše pokročilé hodnoty níže.</string>
-    <string name="player_ios_hardware_decoder_off">Vyp</string>
-    <!-- Playback settings iOS video output -->
-    <string name="settings_playback_ios_video_output">VÝSTUP VIDEA PRO iOS</string>
-    <string name="settings_playback_ios_hardware_decoder">Hardwarový dekodér</string>
-    <string name="settings_playback_ios_extended_dynamic_range">Rozšířený dynamický rozsah</string>
-    <string name="settings_playback_ios_extended_dynamic_range_desc">Výchozí režim výstupu Metal pro nové relace přehrávání.</string>
-    <string name="settings_playback_ios_display_color_hint">Pokyn pro barvy displeje</string>
-    <string name="settings_playback_ios_display_color_hint_desc">Nechte mpv ve výchozím stavu cílit na barevný prostor aktivního displeje.</string>
-    <string name="settings_playback_ios_target_primaries">Cílové základní barvy</string>
-    <string name="settings_playback_ios_target_transfer">Cílový přenos</string>
-    <!-- Playback settings iOS audio output -->
-    <string name="settings_playback_ios_audio_output_section">VÝSTUP ZVUKU PRO iOS</string>
-    <string name="settings_playback_ios_audio_output">Výstup zvuku</string>
-    <string name="settings_playback_ios_audio_output_auto_desc">Použít AudioUnit, dokud je výstup AVFoundation dočasně zakázán.</string>
-    <string name="settings_playback_ios_audio_output_avfoundation_desc">Experimentální podpora pro prostorový zvuk (Spatial Audio) a vícekanálový výstup.</string>
-    <string name="settings_playback_ios_audio_output_audiounit_desc">Použít starší výstup AudioUnit.</string>
+
+
+
+
     <!-- Debrid Result Management section -->
     <string name="settings_debrid_section_result_management">SPRÁVA VÝSLEDKŮ</string>
     <string name="settings_debrid_max_results">Max výsledků</string>
@@ -1744,11 +1684,7 @@
     <string name="submit_intro_end_time">ČAS KONCE (MM:SS)</string>
     <string name="submit_intro_submit">Odeslat</string>
     <string name="submit_intro_capture">Zachytit</string>
-    <!-- iOS advanced playback -->
-    <string name="settings_playback_ios_hw_decoder_dialog">Hardwarový dekodér</string>
-    <string name="settings_playback_ios_audio_output_dialog">Výstup zvuku</string>
-    <string name="settings_playback_ios_target_primaries_dialog">Cílové základní barvy</string>
-    <string name="settings_playback_ios_target_transfer_dialog">Cílový přenos</string>
+
     <!-- Collection editor -->
     <string name="collections_editor_resolved_trakt_list">Rozpoznaný seznam Trakt</string>
     <string name="collections_editor_tmdb_discover">Objevovat na TMDB (Discover)</string>
@@ -1904,7 +1840,6 @@
     <string name="cw_new_season">Nová série</string>
     <!-- Pass 4 — platform stubs and dynamic title fallbacks -->
     <string name="collections_editor_trakt_list_title_format">Seznam Trakt %1$s</string>
-    <string name="external_player_android_system">Systémový přehrávač Android</string>
     <string name="p2p_consent_title">P2P Streamování</string>
     <string name="p2p_consent_body">Tento stream využívá technologii peer-to-peer (P2P). Povolením P2P potvrzujete a souhlasíte s tím, že:\n\n• Vaše IP adresa bude viditelná pro ostatní uživatele v síti (peery)\n• Jste výhradně zodpovědní za obsah, ke kterému přistupujete\n• Potvrzujete, že máte legální právo streamovat tento obsah ve vaší jurisdikci\n• Nuvio nehostuje, nedistribuuje ani nekontroluje žádný P2P obsah\n• Nuvio nenese žádnou odpovědnost za jakékoliv právní důsledky vyplývající z vašeho používání P2P streamování\n\nTuto funkci využíváte výhradně na vlastní nebezpečí. P2P lze kdykoli vypnout v Nastavení.</string>
     <string name="p2p_consent_enable">Povolit P2P</string>
@@ -2007,15 +1942,10 @@
     <string name="compose_settings_root_tracking_description">Připojte služby pro sledování a vyberte, která bude zdrojem pro Knihovnu a Pokračovat ve sledování.</string>
     <string name="settings_advanced_section_diagnostics">DIAGNOSTIKA</string>
     <string name="settings_advanced_sentry_reports">Hlášení pádů Sentry</string>
-    <string name="settings_advanced_sentry_reports_subtitle">Odesílat hlášení o pádech a ANR s bezpečným kontextem. Ve výchozím nastavení zapnuto.</string>
     <string name="sentry_enable_dialog_title">Zapnout hlášení pádů?</string>
-    <string name="sentry_enable_dialog_subtitle">Hlášení pádů pomáhají odhalit chyby specifické pro zařízení, aniž byste je museli znovu vyvolávat pomocí protokolů ADB.</string>
     <string name="sentry_disable_dialog_title">Vypnout hlášení pádů?</string>
-    <string name="sentry_disable_dialog_subtitle">Budoucí pády a aktuální ANR z tohoto zařízení se nebudou hlásit. Oprava chyb specifických pro toto zařízení tak může být výrazně obtížnější.</string>
     <string name="sentry_help_title">Jak to pomáhá</string>
-    <string name="sentry_help_body">Hlášení se seskupují podle verze aplikace, modelu zařízení, verze Androidu a trasování zásobníku, aby bylo možné nejdříve opravit nejčastější skutečné pády.</string>
     <string name="sentry_sent_title">Odesílané údaje</string>
-    <string name="sentry_sent_body">Pády, aktuální ANR, trasování zásobníku, verze aplikace, typ sestavení, varianta, metadata zařízení a OS a bezpečné síťové záznamy s metodou, hostitelem, cestou, stavem, dobou trvání a typem výjimky.</string>
     <string name="sentry_not_sent_title">Neodesílané údaje</string>
     <string name="sentry_not_sent_body">Hesla, přístupové tokeny, obnovovací tokeny, těla požadavků, těla odpovědí, hlavičky, cookies, snímky obrazovky, hierarchie zobrazení, záznam relace, nezpracovaná diagnostika ani hodnoty dotazu nebo fragmentu URL streamu.</string>
     <string name="sentry_keep_enabled">Ponechat zapnuté</string>
@@ -2030,8 +1960,8 @@
     <string name="downloads_open_directory_failed">Složku se staženými soubory se nepodařilo otevřít</string>
     <string name="settings_appearance_app_icon">Ikona aplikace</string>
     <string name="settings_appearance_app_icon_arctic_blue">Arktická modrá</string>
-    <string name="settings_appearance_app_icon_android_confirmation_message">Nová ikona: %1$s. Po potvrzení se Nuvio zavře. Pokračujte klepnutím na OK.</string>
-    <string name="settings_appearance_app_icon_android_confirmation_title">Změnit ikonu aplikace?</string>
+    <string name="settings_appearance_app_icon_confirmation_message">Nová ikona: %1$s. Po potvrzení se Nuvio zavře. Pokračujte klepnutím na OK.</string>
+    <string name="settings_appearance_app_icon_confirmation_title">Změnit ikonu aplikace?</string>
     <string name="settings_appearance_app_icon_change_failed">Ikonu se nepodařilo změnit. Zkuste to znovu.</string>
     <string name="settings_appearance_app_icon_copper">Měděná</string>
     <string name="settings_appearance_app_icon_emerald">Smaragdová</string>
@@ -2282,7 +2212,6 @@
     <string name="movie_status_post_production">Postprodukce</string>
     <string name="cd_switch_player_engine">Přepnout engine přehrávače</string>
     <string name="cd_stream_info">Informace o streamu</string>
-    <string name="player_engine_switching_manual_message">Přepínání na %1$s...</string>
     <string name="stream_info_section_source">ZDROJ</string>
     <string name="stream_info_section_video">VIDEO</string>
     <string name="stream_info_section_audio">ZVUK</string>
@@ -2299,6 +2228,4 @@
     <string name="stream_info_subtitle_source_addon">Doplněk</string>
     <string name="stream_info_subtitle_source_embedded">Vložené</string>
     <string name="stream_info_player_engine">Engine přehrávače</string>
-    <string name="player_android_libmpv_output_gpu_next_desc">Moderní renderer libmpv s kvalitnějším zpracováním.</string>
-    <string name="player_android_libmpv_output_gpu_desc">Kompatibilní renderer pro zařízení s problémy s GPU next.</string>
 </resources>

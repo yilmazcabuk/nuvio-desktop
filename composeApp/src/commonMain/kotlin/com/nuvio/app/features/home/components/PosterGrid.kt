@@ -24,10 +24,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
-import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.core.ui.NuvioDesktopImageScaling
@@ -41,10 +39,6 @@ import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.watching.application.WatchingState
-import com.nuvio.app.isDesktop
-
-internal fun posterGridColumnCountForWidth(screenWidth: Dp): Int =
-    com.nuvio.app.core.ui.posterGridColumnCountForWidth(screenWidth)
 
 @Composable
 internal fun PosterGridRow(
@@ -166,23 +160,14 @@ private fun PosterGridTile(
                             item.poster
                         }
                     }
-                    if (isDesktop) {
-                        NuvioAsyncImage(
-                            model = imageModel,
-                            contentDescription = item.name,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop,
-                            desktopImageScaling = NuvioDesktopImageScaling.Card,
-                            desktopAnimation = rememberAnimatedArtworkAnimation(),
-                        )
-                    } else {
-                        AsyncImage(
-                            model = imageModel,
-                            contentDescription = item.name,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop,
-                        )
-                    }
+                    NuvioAsyncImage(
+                        model = imageModel,
+                        contentDescription = item.name,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                        desktopImageScaling = NuvioDesktopImageScaling.Card,
+                        desktopAnimation = rememberAnimatedArtworkAnimation(),
+                    )
                 }
                 NuvioPosterWatchedOverlay(
                     isWatched = isWatched,

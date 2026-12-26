@@ -1,7 +1,6 @@
 package com.nuvio.app.features.settings
 
 import com.nuvio.app.core.storage.DesktopStorage
-import com.nuvio.app.features.player.desktop.DesktopHostOs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,7 +16,7 @@ internal actual object DesktopTraySettings {
     private val closeToTrayFlow by lazy { closeToTrayState.asStateFlow() }
 
     actual val isSupported: Boolean
-        get() = DesktopHostOs.current == DesktopHostOs.WINDOWS && SystemTray.isSupported()
+        get() = SystemTray.isSupported()
 
     actual val closeToTray: StateFlow<Boolean>
         get() = closeToTrayFlow

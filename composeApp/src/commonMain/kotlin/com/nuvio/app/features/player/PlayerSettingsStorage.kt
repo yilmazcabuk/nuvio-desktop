@@ -15,7 +15,7 @@ import com.nuvio.app.core.sync.encodeSyncStringSet
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 
-internal expect object PlayerSettingsStorage : PlayerSettingsPreferences
+internal object PlayerSettingsStorage : PlayerSettingsPreferences()
 
 private class SettingType<T : Any>(
     val read: PlatformPreferences.(String) -> T?,
@@ -52,17 +52,14 @@ private val optionalText = SettingType<String>(
 
 /** The same field definition drives profile storage and the typed sync payload. */
 internal open class PlayerSettingsPreferences(
-    private val platform: PlayerPreferencePlatform,
     protected val store: PlatformPreferences = PlatformPreferences("nuvio_player_settings"),
 ) {
-    private val desktop = platform == PlayerPreferencePlatform.DESKTOP
     private val syncFields = mutableListOf<Setting<*>>()
 
     private inner class Setting<T : Any>(
         val key: String,
         val type: SettingType<T>,
         val sync: PlayerSettingSync = PlayerSettingSync.REPLACE,
-        val supported: Boolean = true,
     ) {
         init {
             if (sync != PlayerSettingSync.LOCAL) syncFields.add(this)
@@ -70,10 +67,9 @@ internal open class PlayerSettingsPreferences(
 
         val scopedKey: String get() = ProfileScopedKey.of(key)
 
-        fun load(): T? = if (supported) type.read(store, scopedKey) else null
+        fun load(): T? = type.read(store, scopedKey)
 
         fun save(value: T?) {
-            if (!supported) return
             if (value == null) store.remove(scopedKey) else type.write(store, scopedKey, value)
         }
 
@@ -96,11 +92,6 @@ internal open class PlayerSettingsPreferences(
             if (field.sync.restore) field.restore(payload)
         }
     }
-
-    // The pending external launch belongs to the device, even when profiles change.
-    private val pendingExternalPlaybackKey = "pending_external_playback"
-    fun loadPendingExternalPlayback(): String? = store.getString(pendingExternalPlaybackKey)
-    fun savePendingExternalPlayback(value: String?) = store.putString(pendingExternalPlaybackKey, value)
 
     private val playbackBrightness = Setting("playback_brightness", decimal, PlayerSettingSync.LOCAL)
     fun loadPlaybackBrightness(): Float? = playbackBrightness.load()
@@ -143,7 +134,7 @@ internal open class PlayerSettingsPreferences(
     fun saveTouchGesturesEnabled(enabled: Boolean) = touchGesturesEnabled.save(enabled)
 
     private val externalPlayerEnabled =
-        Setting(if (desktop) "desktop_external_player_enabled" else "external_player_enabled", boolean, platform.externalAppSync)
+        Setting("desktop_external_player_enabled", boolean, PlayerPreferencePolicy.externalAppSync)
     fun loadExternalPlayerEnabled(): Boolean? = externalPlayerEnabled.load()
     fun saveExternalPlayerEnabled(enabled: Boolean) = externalPlayerEnabled.save(enabled)
 
@@ -152,12 +143,12 @@ internal open class PlayerSettingsPreferences(
     fun saveExternalPlayerForwardSubtitles(enabled: Boolean) = externalPlayerForwardSubtitles.save(enabled)
 
     private val externalPlayerSendSkipSegments =
-        Setting("external_player_send_skip_segments", boolean, platform.externalSkipSegmentsSync)
+        Setting("external_player_send_skip_segments", boolean, PlayerPreferencePolicy.externalSkipSegmentsSync)
     fun loadExternalPlayerSendSkipSegments(): Boolean? = externalPlayerSendSkipSegments.load()
     fun saveExternalPlayerSendSkipSegments(enabled: Boolean) = externalPlayerSendSkipSegments.save(enabled)
 
     private val externalPlayerId =
-        Setting(if (desktop) "desktop_external_player_id" else "external_player_id", optionalText, platform.externalAppSync)
+        Setting("desktop_external_player_id", optionalText, PlayerPreferencePolicy.externalAppSync)
     fun loadExternalPlayerId(): String? = externalPlayerId.load()
     fun saveExternalPlayerId(playerId: String?) = externalPlayerId.save(playerId)
 
@@ -235,7 +226,7 @@ internal open class PlayerSettingsPreferences(
     fun saveSubtitleShowOnlyPreferredLanguages(enabled: Boolean) = subtitleShowOnlyPreferredLanguages.save(enabled)
 
     private val addonSubtitleStartupMode =
-        Setting("addon_subtitle_startup_mode", text, platform.desktopSubtitleSync)
+        Setting("addon_subtitle_startup_mode", text, PlayerPreferencePolicy.desktopSubtitleSync)
     fun loadAddonSubtitleStartupMode(): String? = addonSubtitleStartupMode.load()
     fun saveAddonSubtitleStartupMode(mode: String) = addonSubtitleStartupMode.save(mode)
 
@@ -246,14 +237,6 @@ internal open class PlayerSettingsPreferences(
     private val streamReuseLastLinkCacheHours = Setting("stream_reuse_last_link_cache_hours", integer)
     fun loadStreamReuseLastLinkCacheHours(): Int? = streamReuseLastLinkCacheHours.load()
     fun saveStreamReuseLastLinkCacheHours(hours: Int) = streamReuseLastLinkCacheHours.save(hours)
-
-    private val androidPlaybackEngine = Setting("android_playback_engine", text)
-    fun loadAndroidPlaybackEngine(): String? = androidPlaybackEngine.load()
-    fun saveAndroidPlaybackEngine(engine: String) = androidPlaybackEngine.save(engine)
-
-    private val autoSwitchPlaybackEngineOnError = Setting("auto_switch_playback_engine_on_error", boolean)
-    fun loadAutoSwitchPlaybackEngineOnError(): Boolean? = autoSwitchPlaybackEngineOnError.load()
-    fun saveAutoSwitchPlaybackEngineOnError(enabled: Boolean) = autoSwitchPlaybackEngineOnError.save(enabled)
 
     private val streamAutoPlayFallbackOnFailure = Setting("stream_auto_play_fallback_on_failure", boolean)
     fun loadStreamAutoPlayFallbackOnFailure(): Boolean? = streamAutoPlayFallbackOnFailure.load()
@@ -270,22 +253,49 @@ internal open class PlayerSettingsPreferences(
     fun saveStreamAutoPlayFallbackStartupTimeoutSeconds(seconds: Int) =
         streamAutoPlayFallbackStartupTimeoutSeconds.save(seconds)
 
-    private val androidLibmpvVideoOutput = Setting("android_libmpv_video_output", text)
-    fun loadAndroidLibmpvVideoOutput(): String? = androidLibmpvVideoOutput.load()
-    fun saveAndroidLibmpvVideoOutput(output: String) = androidLibmpvVideoOutput.save(output)
+    // Preserve other clients' settings when a Windows profile is synced back to the server.
+    init {
+        Setting("android_playback_engine", text)
+        Setting("auto_switch_playback_engine_on_error", boolean)
+        Setting("android_libmpv_video_output", text)
+        Setting("android_libmpv_hardware_decoding_enabled", boolean)
+        Setting("android_libmpv_yuv420p_enabled", boolean)
+        Setting("ios_video_output_preset", text)
+        Setting("ios_tone_mapping_mode", text)
+        Setting("ios_target_primaries", text)
+        Setting("ios_target_transfer", text)
+        Setting("ios_hardware_decoder_mode", text)
+        Setting("ios_audio_output_mode", text)
+        Setting("ios_extended_dynamic_range_enabled", boolean)
+        Setting("ios_target_colorspace_hint_enabled", boolean)
+        Setting("ios_hdr_compute_peak_enabled", boolean)
+        Setting("ios_deband_enabled", boolean)
+        Setting("ios_interpolation_enabled", boolean)
+        Setting("ios_brightness", integer)
+        Setting("ios_contrast", integer)
+        Setting("ios_saturation", integer)
+        Setting("ios_gamma", integer)
+        Setting("exo_native_memory_enabled", boolean, PlayerPreferencePolicy.bufferSync)
+        Setting("night_mode", text)
+        Setting("map_dv7_to_hevc", boolean)
+        Setting("tunneling_enabled", boolean)
+        Setting("vod_cache_enabled", boolean, PlayerPreferencePolicy.bufferSync)
+        Setting("vod_cache_size_mode", text, PlayerPreferencePolicy.bufferSync)
+        Setting("vod_cache_size_mb", integer, PlayerPreferencePolicy.bufferSync)
+        Setting("buffer_engine_enabled", boolean, PlayerPreferencePolicy.bufferSync)
+        Setting("min_buffer_ms", integer, PlayerPreferencePolicy.bufferSync)
+        Setting("max_buffer_ms", integer, PlayerPreferencePolicy.bufferSync)
+        Setting("buffer_for_playback_ms", integer, PlayerPreferencePolicy.bufferSync)
+        Setting("buffer_for_playback_after_rebuffer_ms", integer, PlayerPreferencePolicy.bufferSync)
+        Setting("back_buffer_duration_ms", integer, PlayerPreferencePolicy.bufferSync)
+        Setting("target_buffer_size_mb", integer, PlayerPreferencePolicy.bufferSync)
+        Setting("libass_render_type", text)
+        Setting("libass_render_mode", text, PlayerPreferencePolicy.desktopSubtitleSync)
+    }
 
-    private val androidLibmpvHardwareDecodingEnabled = Setting("android_libmpv_hardware_decoding_enabled", boolean)
-    fun loadAndroidLibmpvHardwareDecodingEnabled(): Boolean? = androidLibmpvHardwareDecodingEnabled.load()
-    fun saveAndroidLibmpvHardwareDecodingEnabled(enabled: Boolean) =
-        androidLibmpvHardwareDecodingEnabled.save(enabled)
-
-    private val androidLibmpvYuv420pEnabled = Setting("android_libmpv_yuv420p_enabled", boolean)
-    fun loadAndroidLibmpvYuv420pEnabled(): Boolean? = androidLibmpvYuv420pEnabled.load()
-    fun saveAndroidLibmpvYuv420pEnabled(enabled: Boolean) = androidLibmpvYuv420pEnabled.save(enabled)
-
-    private val androidExoChaptersEnabled = Setting("android_exo_chapters_enabled", boolean)
-    fun loadAndroidExoChaptersEnabled(): Boolean? = androidExoChaptersEnabled.load()
-    fun saveAndroidExoChaptersEnabled(enabled: Boolean) = androidExoChaptersEnabled.save(enabled)
+    private val chaptersEnabled = Setting("android_exo_chapters_enabled", boolean)
+    fun loadChaptersEnabled(): Boolean? = chaptersEnabled.load()
+    fun saveChaptersEnabled(enabled: Boolean) = chaptersEnabled.save(enabled)
 
     private val chapterTitleEnabled = Setting("chapter_title_enabled", boolean)
     fun loadChapterTitleEnabled(): Boolean? = chapterTitleEnabled.load()
@@ -319,66 +329,9 @@ internal open class PlayerSettingsPreferences(
     fun loadCenterMixLevelDb(): Int? = centerMixLevelDb.load()
     fun saveCenterMixLevelDb(db: Int) = centerMixLevelDb.save(db)
 
-    private val nightMode = Setting("night_mode", text)
-    fun loadNightMode(): String? = nightMode.load()
-    fun saveNightMode(value: String) = nightMode.save(value)
-
     private val decoderPriority = Setting("decoder_priority", integer)
     fun loadDecoderPriority(): Int? = decoderPriority.load()
     fun saveDecoderPriority(priority: Int) = decoderPriority.save(priority)
-
-    private val mapDV7ToHevc = Setting("map_dv7_to_hevc", boolean)
-    fun loadMapDV7ToHevc(): Boolean? = mapDV7ToHevc.load()
-    fun saveMapDV7ToHevc(enabled: Boolean) = mapDV7ToHevc.save(enabled)
-
-    private val tunnelingEnabled = Setting("tunneling_enabled", boolean)
-    fun loadTunnelingEnabled(): Boolean? = tunnelingEnabled.load()
-    fun saveTunnelingEnabled(enabled: Boolean) = tunnelingEnabled.save(enabled)
-
-    private val exoNativeMemoryEnabled = Setting("exo_native_memory_enabled", boolean, platform.bufferSync)
-    fun loadExoNativeMemoryEnabled(): Boolean? = exoNativeMemoryEnabled.load()
-    fun saveExoNativeMemoryEnabled(enabled: Boolean) = exoNativeMemoryEnabled.save(enabled)
-
-    private val vodCacheEnabled = Setting("vod_cache_enabled", boolean, platform.bufferSync)
-    fun loadVodCacheEnabled(): Boolean? = vodCacheEnabled.load()
-    fun saveVodCacheEnabled(enabled: Boolean) = vodCacheEnabled.save(enabled)
-
-    private val vodCacheSizeMode = Setting("vod_cache_size_mode", text, platform.bufferSync)
-    fun loadVodCacheSizeMode(): String? = vodCacheSizeMode.load()
-    fun saveVodCacheSizeMode(mode: String) = vodCacheSizeMode.save(mode)
-
-    private val vodCacheSizeMb = Setting("vod_cache_size_mb", integer, platform.bufferSync)
-    fun loadVodCacheSizeMb(): Int? = vodCacheSizeMb.load()
-    fun saveVodCacheSizeMb(sizeMb: Int) = vodCacheSizeMb.save(platform.vodCacheSizeMb(sizeMb))
-
-    private val bufferEngineEnabled = Setting("buffer_engine_enabled", boolean, platform.bufferSync)
-    fun loadBufferEngineEnabled(): Boolean? = bufferEngineEnabled.load()
-    fun saveBufferEngineEnabled(enabled: Boolean) = bufferEngineEnabled.save(enabled)
-
-    private val minBufferMs = Setting("min_buffer_ms", integer, platform.bufferSync)
-    fun loadMinBufferMs(): Int? = minBufferMs.load()
-    fun saveMinBufferMs(value: Int) = minBufferMs.save(value)
-
-    private val maxBufferMs = Setting("max_buffer_ms", integer, platform.bufferSync)
-    fun loadMaxBufferMs(): Int? = maxBufferMs.load()
-    fun saveMaxBufferMs(value: Int) = maxBufferMs.save(value)
-
-    private val bufferForPlaybackMs = Setting("buffer_for_playback_ms", integer, platform.bufferSync)
-    fun loadBufferForPlaybackMs(): Int? = bufferForPlaybackMs.load()
-    fun saveBufferForPlaybackMs(value: Int) = bufferForPlaybackMs.save(value)
-
-    private val bufferForPlaybackAfterRebufferMs =
-        Setting("buffer_for_playback_after_rebuffer_ms", integer, platform.bufferSync)
-    fun loadBufferForPlaybackAfterRebufferMs(): Int? = bufferForPlaybackAfterRebufferMs.load()
-    fun saveBufferForPlaybackAfterRebufferMs(value: Int) = bufferForPlaybackAfterRebufferMs.save(value)
-
-    private val backBufferDurationMs = Setting("back_buffer_duration_ms", integer, platform.bufferSync)
-    fun loadBackBufferDurationMs(): Int? = backBufferDurationMs.load()
-    fun saveBackBufferDurationMs(value: Int) = backBufferDurationMs.save(value)
-
-    private val targetBufferSizeMb = Setting("target_buffer_size_mb", integer, platform.bufferSync)
-    fun loadTargetBufferSizeMb(): Int? = targetBufferSizeMb.load()
-    fun saveTargetBufferSizeMb(value: Int) = targetBufferSizeMb.save(value)
 
     private val streamAutoPlayMode = Setting("stream_auto_play_mode", text)
     fun loadStreamAutoPlayMode(): String? = streamAutoPlayMode.load()
@@ -433,7 +386,7 @@ internal open class PlayerSettingsPreferences(
     fun saveIntroDbApiKey(apiKey: String) = introDbApiKey.save(apiKey)
 
     private val introSubmitEnabled =
-        Setting("intro_submit_enabled", boolean, platform.introSubmitSync)
+        Setting("intro_submit_enabled", boolean, PlayerPreferencePolicy.introSubmitSync)
     fun loadIntroSubmitEnabled(): Boolean? = introSubmitEnabled.load()
     fun saveIntroSubmitEnabled(enabled: Boolean) = introSubmitEnabled.save(enabled)
 
@@ -481,83 +434,14 @@ internal open class PlayerSettingsPreferences(
     fun loadStillWatchingEpisodeThreshold(): Int? = stillWatchingEpisodeThreshold.load()
     fun saveStillWatchingEpisodeThreshold(threshold: Int) = stillWatchingEpisodeThreshold.save(threshold)
 
-    private val useLibass = Setting("use_libass", boolean, supported = platform.supportsLibassSettings)
+    private val useLibass = Setting("use_libass", boolean)
     fun loadUseLibass(): Boolean? = useLibass.load()
     fun saveUseLibass(enabled: Boolean) = useLibass.save(enabled)
 
-    private val libassRenderType = Setting("libass_render_type", text, supported = platform.supportsLibassSettings)
-    fun loadLibassRenderType(): String? = libassRenderType.load()
-    fun saveLibassRenderType(renderType: String) = libassRenderType.save(renderType)
-
     private val libassRenderScale =
-        Setting("libass_render_scale", text, platform.desktopSubtitleSync, supported = platform.supportsLibassSettings)
+        Setting("libass_render_scale", text, PlayerPreferencePolicy.desktopSubtitleSync)
     fun loadLibassRenderScale(): String? = libassRenderScale.load()
     fun saveLibassRenderScale(scale: String) = libassRenderScale.save(scale)
-
-    private val libassRenderMode =
-        Setting("libass_render_mode", text, platform.desktopSubtitleSync, supported = platform.supportsLibassSettings)
-    fun loadLibassRenderMode(): String? = libassRenderMode.load()
-    fun saveLibassRenderMode(mode: String) = libassRenderMode.save(mode)
-
-    private val iosVideoOutputPreset = Setting("ios_video_output_preset", text)
-    fun loadIosVideoOutputPreset(): String? = iosVideoOutputPreset.load()
-    fun saveIosVideoOutputPreset(preset: String) = iosVideoOutputPreset.save(preset)
-
-    private val iosToneMappingMode = Setting("ios_tone_mapping_mode", text)
-    fun loadIosToneMappingMode(): String? = iosToneMappingMode.load()
-    fun saveIosToneMappingMode(mode: String) = iosToneMappingMode.save(mode)
-
-    private val iosTargetPrimaries = Setting("ios_target_primaries", text)
-    fun loadIosTargetPrimaries(): String? = iosTargetPrimaries.load()
-    fun saveIosTargetPrimaries(primaries: String) = iosTargetPrimaries.save(primaries)
-
-    private val iosTargetTransfer = Setting("ios_target_transfer", text)
-    fun loadIosTargetTransfer(): String? = iosTargetTransfer.load()
-    fun saveIosTargetTransfer(transfer: String) = iosTargetTransfer.save(transfer)
-
-    private val iosHardwareDecoderMode = Setting("ios_hardware_decoder_mode", text)
-    fun loadIosHardwareDecoderMode(): String? = iosHardwareDecoderMode.load()
-    fun saveIosHardwareDecoderMode(mode: String) = iosHardwareDecoderMode.save(mode)
-
-    private val iosAudioOutputMode = Setting("ios_audio_output_mode", text)
-    fun loadIosAudioOutputMode(): String? = iosAudioOutputMode.load()
-    fun saveIosAudioOutputMode(mode: String) = iosAudioOutputMode.save(mode)
-
-    private val iosExtendedDynamicRangeEnabled = Setting("ios_extended_dynamic_range_enabled", boolean)
-    fun loadIosExtendedDynamicRangeEnabled(): Boolean? = iosExtendedDynamicRangeEnabled.load()
-    fun saveIosExtendedDynamicRangeEnabled(enabled: Boolean) = iosExtendedDynamicRangeEnabled.save(enabled)
-
-    private val iosTargetColorspaceHintEnabled = Setting("ios_target_colorspace_hint_enabled", boolean)
-    fun loadIosTargetColorspaceHintEnabled(): Boolean? = iosTargetColorspaceHintEnabled.load()
-    fun saveIosTargetColorspaceHintEnabled(enabled: Boolean) = iosTargetColorspaceHintEnabled.save(enabled)
-
-    private val iosHdrComputePeakEnabled = Setting("ios_hdr_compute_peak_enabled", boolean)
-    fun loadIosHdrComputePeakEnabled(): Boolean? = iosHdrComputePeakEnabled.load()
-    fun saveIosHdrComputePeakEnabled(enabled: Boolean) = iosHdrComputePeakEnabled.save(enabled)
-
-    private val iosDebandEnabled = Setting("ios_deband_enabled", boolean)
-    fun loadIosDebandEnabled(): Boolean? = iosDebandEnabled.load()
-    fun saveIosDebandEnabled(enabled: Boolean) = iosDebandEnabled.save(enabled)
-
-    private val iosInterpolationEnabled = Setting("ios_interpolation_enabled", boolean)
-    fun loadIosInterpolationEnabled(): Boolean? = iosInterpolationEnabled.load()
-    fun saveIosInterpolationEnabled(enabled: Boolean) = iosInterpolationEnabled.save(enabled)
-
-    private val iosBrightness = Setting("ios_brightness", integer)
-    fun loadIosBrightness(): Int? = iosBrightness.load()
-    fun saveIosBrightness(value: Int) = iosBrightness.save(value)
-
-    private val iosContrast = Setting("ios_contrast", integer)
-    fun loadIosContrast(): Int? = iosContrast.load()
-    fun saveIosContrast(value: Int) = iosContrast.save(value)
-
-    private val iosSaturation = Setting("ios_saturation", integer)
-    fun loadIosSaturation(): Int? = iosSaturation.load()
-    fun saveIosSaturation(value: Int) = iosSaturation.save(value)
-
-    private val iosGamma = Setting("ios_gamma", integer)
-    fun loadIosGamma(): Int? = iosGamma.load()
-    fun saveIosGamma(value: Int) = iosGamma.save(value)
 
     private val nvidiaRtxSuperResolutionEnabled = Setting("nvidia_rtx_super_resolution_enabled", boolean)
     fun loadNvidiaRtxSuperResolutionEnabled(): Boolean? = nvidiaRtxSuperResolutionEnabled.load()

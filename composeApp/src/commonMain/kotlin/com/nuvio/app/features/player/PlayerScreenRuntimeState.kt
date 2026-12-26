@@ -3,9 +3,7 @@ package com.nuvio.app.features.player
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.addons.AddonPlayerAction
 import com.nuvio.app.features.addons.AddonPlayerEventTarget
@@ -45,8 +43,7 @@ internal fun shouldRenderPlayerSurface(
     hasCurrentSource: Boolean,
     hasLifecycleController: Boolean,
     releaseInFlight: Boolean,
-    desktop: Boolean,
-): Boolean = hasCurrentSource || (desktop && hasLifecycleController && releaseInFlight)
+): Boolean = hasCurrentSource || (hasLifecycleController && releaseInFlight)
 
 internal class PlayerReleaseSurfaceRetention {
     private var nextAttemptId = 0L
@@ -69,21 +66,6 @@ internal class PlayerReleaseSurfaceRetention {
         return true
     }
 }
-
-/**
- * Audio/subtitle selection captured right before the playback engine changes, together with the
- * engine expected to take over. Re-applied as soon as the new engine exposes its track list.
- */
-internal data class PendingEngineSwitchTrackPreference(
-    val sourceIdentity: String,
-    val capturedController: PlayerEngineController?,
-    val targetEngine: AndroidPlaybackEngine,
-    val preference: PersistedPlayerTrackPreference,
-    val hasAudioSelection: Boolean,
-    val hasSubtitleSelection: Boolean,
-    val audioApplied: Boolean = false,
-    val subtitleApplied: Boolean = false,
-)
 
 internal class PlayerScreenRuntime(
     args: PlayerScreenArgs,
@@ -124,7 +106,6 @@ internal class PlayerScreenRuntime(
     val isSeries: Boolean get() = parentMetaType == "series"
 
     lateinit var scope: CoroutineScope
-    lateinit var hapticFeedback: HapticFeedback
 
     var playerSettingsUiState by mutableStateOf(PlayerSettingsUiState())
     var externalLaunchJob: Job? = null
@@ -142,10 +123,6 @@ internal class PlayerScreenRuntime(
 
     var horizontalSafePadding: Dp = 0.dp
     var metrics: PlayerLayoutMetrics = PlayerLayoutMetrics.fromWidth(0.dp)
-    var sliderEdgePadding: Dp = 0.dp
-    var overlayBottomPadding: Dp = 0.dp
-    var sideGestureSystemEdgeExclusionPx: Float = 0f
-    var horizontalSeekSystemEdgeExclusionPx: Float = 0f
     var resizeModeFitLabel: String = ""
     var resizeModeFillLabel: String = ""
     var resizeModeZoomLabel: String = ""
@@ -156,11 +133,8 @@ internal class PlayerScreenRuntime(
     var genericUnknownLabel: String = ""
     var parentalGuideLabels: ParentalGuideLabels = ParentalGuideLabels("", "", "", "", "", "", "", "")
 
-    var gestureController: PlayerGestureController? = null
-
     var controlsVisible by mutableStateOf(false)
     var controlsActivityTick by mutableStateOf(0)
-    var showRemainingTime by mutableStateOf(false)
     var playerControlsLocked by mutableStateOf(false)
     var activeSourceUrl by mutableStateOf(sourceUrl)
     var activeSourceAudioUrl by mutableStateOf(sourceAudioUrl)
@@ -209,7 +183,6 @@ internal class PlayerScreenRuntime(
     var activeInitialProgressFraction by mutableStateOf(percentOnlyResumeFraction ?: initialProgressFraction)
     var shouldPlay by mutableStateOf(true)
     var resizeMode by mutableStateOf(playerSettingsUiState.resizeMode.supportedOnCurrentPlatform())
-    var layoutSize by mutableStateOf(IntSize.Zero)
     var playbackSnapshot by mutableStateOf(PlayerPlaybackSnapshot())
     var playbackSnapshotKey by mutableStateOf<PlaybackKey?>(null)
     var playerController by mutableStateOf<PlayerEngineController?>(null)
@@ -222,7 +195,6 @@ internal class PlayerScreenRuntime(
     var scrubbingPositionMs by mutableStateOf<Long?>(null)
     var pausedOverlayVisible by mutableStateOf(false)
     var gestureFeedback by mutableStateOf<GestureFeedbackState?>(null)
-    var liveGestureFeedback by mutableStateOf<GestureFeedbackState?>(null)
     var renderedGestureFeedback by mutableStateOf<GestureFeedbackState?>(null)
     var lockedOverlayVisible by mutableStateOf(false)
     var gestureMessageJob by mutableStateOf<Job?>(null)
@@ -230,8 +202,6 @@ internal class PlayerScreenRuntime(
     var seekProgressSyncJob by mutableStateOf<Job?>(null)
     var accumulatedSeekState by mutableStateOf<PlayerAccumulatedSeekState?>(null)
     var initialLoadCompleted by mutableStateOf(false)
-    var speedBoostRestoreSpeed by mutableStateOf<Float?>(null)
-    var isHoldToSpeedGestureActive by mutableStateOf(false)
     var initialSeekApplied by mutableStateOf(
         initialPositionMs <= 0L && ((initialProgressFraction ?: 0f) <= 0f),
     )
@@ -253,7 +223,6 @@ internal class PlayerScreenRuntime(
     /** The source whose chapters [chapters] holds, so a rebuffer does not read them again. */
     var chaptersLoadedForSourceUrl: String? = null
     var showSubmitIntroModal by mutableStateOf(false)
-    var showSwitchEngineConfirm by mutableStateOf(false)
     var submitIntroSegmentType by mutableStateOf("intro")
     var submitIntroStartTimeStr by mutableStateOf("00:00")
     var submitIntroEndTimeStr by mutableStateOf("00:00")
@@ -316,7 +285,6 @@ internal class PlayerScreenRuntime(
 
     var showAudioModal by mutableStateOf(false)
     var showSubtitleModal by mutableStateOf(false)
-    var showVideoSettingsModal by mutableStateOf(false)
     var showStreamInfo by mutableStateOf(false)
     var showPartyPanel by mutableStateOf(false)
     var partyPanelToken by mutableStateOf(0L)
@@ -325,22 +293,13 @@ internal class PlayerScreenRuntime(
     var copyPartyInvite: () -> Unit = {}
     var showPartyChat by mutableStateOf(false)
     var partyChatVisible by mutableStateOf(false)
-    val isPanelOpen: Boolean
-        get() = showAudioModal || showSubtitleModal || showVideoSettingsModal || showStreamInfo ||
-            showPartyPanel || showSourcesPanel || showEpisodesPanel || showSubmitIntroModal
     var partyBehind by mutableStateOf(false)
     var partyBehindMs by mutableStateOf<Long?>(null)
     var partyRateNudge: Float? = null
     var partyPreviousKey: String? = null
-    var partyAppInBackground = false
     var playbackSnapshotMark: TimeMark? = null
     var pendingSeekTarget: Pair<Long, TimeMark>? = null
     var streamMediaInfo by mutableStateOf(PlayerMediaInfo())
-    var playbackEngineOverride by mutableStateOf<AndroidPlaybackEngine?>(null)
-    var engineFailoverTriggered by mutableStateOf(false)
-    var engineFailoverDisarmed by mutableStateOf(false)
-    var engineFailoverSourceIdentity: String? = null
-    var pendingEngineSwitchTrackPreference by mutableStateOf<PendingEngineSwitchTrackPreference?>(null)
     var audioTracks by mutableStateOf<List<AudioTrack>>(emptyList())
     var serverAudioTracks by mutableStateOf<List<AudioTrack>>(emptyList())
     var serverSubtitleTracks by mutableStateOf<List<SubtitleTrack>>(emptyList())
@@ -377,7 +336,6 @@ internal class PlayerScreenRuntime(
 
     var lastSyncedSettingsResizeMode: PlayerResizeMode? = null
     var lastResetPlaybackIdentity: PlaybackKey? = null
-    var lastResetSourcePlaybackIdentity: PlaybackKey? = null
     var lastAddonSubtitleSourceIdentity: PlaybackKey? = null
     var lastResetVideoIdentity: String? = null
 }

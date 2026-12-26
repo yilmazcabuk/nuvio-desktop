@@ -56,7 +56,7 @@ internal fun LaunchAnimation(onFinished: () -> Unit) {
     LaunchedEffect(result.isComplete, lifecycle) {
         if (!result.isComplete) return@LaunchedEffect
         result.value?.let { animation ->
-            val visibleState = if (isDesktop) Lifecycle.State.STARTED else Lifecycle.State.RESUMED
+            val visibleState = Lifecycle.State.STARTED
             lifecycle.currentStateFlow.first { it.isAtLeast(visibleState) }
             withFrameNanos { }
             progress.animateTo(1f, tween(animation.duration.inWholeMilliseconds.toInt(), easing = LinearEasing))

@@ -1,7 +1,6 @@
 package com.nuvio.app.features.settings
 
 import com.nuvio.app.core.storage.DesktopStorage
-import com.nuvio.app.isWindows
 import com.sun.jna.Native
 import com.sun.jna.ptr.IntByReference
 import com.sun.jna.win32.StdCallLibrary
@@ -21,7 +20,7 @@ internal object WindowsMotionPreferences {
         get() = store.getBoolean(ReducedMotionKey) ?: false
         set(value) = store.putBoolean(ReducedMotionKey, value)
 
-    fun systemReduced(): Boolean = isWindows && runCatching {
+    fun systemReduced(): Boolean = runCatching {
         val enabled = IntByReference()
         animationApi.SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, enabled, 0) != 0 && enabled.value == 0
     }.getOrDefault(false)

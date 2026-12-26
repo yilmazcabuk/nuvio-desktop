@@ -60,8 +60,8 @@ import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.action_ok
-import nuvio.composeapp.generated.resources.settings_appearance_app_icon_android_confirmation_message
-import nuvio.composeapp.generated.resources.settings_appearance_app_icon_android_confirmation_title
+import nuvio.composeapp.generated.resources.settings_appearance_app_icon_confirmation_message
+import nuvio.composeapp.generated.resources.settings_appearance_app_icon_confirmation_title
 import nuvio.composeapp.generated.resources.settings_appearance_app_icon_change_failed
 import nuvio.composeapp.generated.resources.settings_appearance_app_icon_sheet_title
 import org.jetbrains.compose.resources.painterResource
@@ -101,9 +101,9 @@ internal fun AppIconPicker(
 
     confirmationIcon?.let { icon ->
         NuvioStatusModal(
-            title = stringResource(Res.string.settings_appearance_app_icon_android_confirmation_title),
+            title = stringResource(Res.string.settings_appearance_app_icon_confirmation_title),
             message = stringResource(
-                Res.string.settings_appearance_app_icon_android_confirmation_message,
+                Res.string.settings_appearance_app_icon_confirmation_message,
                 stringResource(icon.labelResource),
             ),
             isVisible = true,

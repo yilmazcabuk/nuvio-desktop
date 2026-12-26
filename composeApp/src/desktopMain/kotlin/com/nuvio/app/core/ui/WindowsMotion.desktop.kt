@@ -10,14 +10,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.platform.LocalWindowInfo
 import com.nuvio.app.features.settings.WindowsMotionPreferences
-import com.nuvio.app.isWindows
 
 @Composable
 internal fun ProvideWindowsMotion(content: @Composable () -> Unit) {
-    if (!isWindows) {
-        content()
-        return
-    }
     var reduced by remember { mutableStateOf(WindowsMotionPreferences.reduced) }
     // Re-read Windows accessibility settings after returning from the Settings app.
     val systemReduced = remember(LocalWindowInfo.current.isWindowFocused) { WindowsMotionPreferences.systemReduced() }

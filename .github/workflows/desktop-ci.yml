@@ -1,4 +1,4 @@
-name: Desktop CI
+name: Windows CI
 
 on:
   pull_request:
@@ -15,16 +15,17 @@ concurrency:
 
 jobs:
   verify:
-    name: Architecture and desktop tests (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    name: Architecture and desktop tests
+    runs-on: windows-latest
 
     steps:
       - name: Check out source
         uses: actions/checkout@v6
+        with:
+          lfs: true
+
+      - name: Set up Windows native dependencies
+        uses: ./.github/actions/setup-windows-native
 
       - name: Set up Java
         uses: actions/setup-java@v5
@@ -36,5 +37,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Check architecture and run desktop tests
-        shell: bash
-        run: ./gradlew :checkArchitecture :domain:desktopTest :application:desktopTest :composeApp:desktopTest --no-daemon --stacktrace
+        shell: pwsh
+        run: |
+          & .\gradlew.bat `
+            :checkArchitecture :domain:desktopTest :application:desktopTest :composeApp:desktopTest `
+            "-Pnuvio.webview2.dir=$env:WEBVIEW2_ROOT" `
+            --no-daemon --stacktrace

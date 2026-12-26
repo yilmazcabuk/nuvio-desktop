@@ -1,6 +1,5 @@
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.features.player.desktop.DesktopHostOs
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -12,7 +11,7 @@ class WindowsAppIconTest {
     @Test
     fun everyWindowsIconHasTransparentFramesForTaskbarAndExplorerSizes() {
         for (icon in AppIconOption.entries) {
-            val frames = icon.windowIcons(DesktopHostOs.WINDOWS)
+            val frames = icon.windowIcons()
             assertEquals(listOf(16, 20, 24, 28, 32, 40, 48, 64, 96, 128, 256), frames.map { it.width })
             for (frame in frames) {
                 val size = frame.width
@@ -49,15 +48,6 @@ class WindowsAppIconTest {
             assertContentEquals(expected, Files.readAllBytes(file))
         } finally {
             root.toFile().deleteRecursively()
-        }
-    }
-
-    @Test
-    fun otherDesktopsKeepTheirExistingPng() {
-        for (os in listOf(DesktopHostOs.MACOS, DesktopHostOs.LINUX)) {
-            val frame = AppIconOption.ORIGINAL.windowIcons(os).single()
-            assertEquals(256, frame.width)
-            assertEquals(0xff000000.toInt(), frame.getRGB(82, 128))
         }
     }
 }

@@ -22,7 +22,6 @@ import com.nuvio.app.core.ui.DesktopEscapeShortcut
 import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.core.ui.WindowsMotionSettings
-import com.nuvio.app.isWindows
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.settings_advanced_controller_input
 import nuvio.composeapp.generated.resources.settings_appearance_reduce_motion
@@ -40,7 +39,6 @@ class DesktopSettingsSearchTest {
 
     @Test
     fun windowsMotionSettingIsSearchableAndAppliesImmediately() {
-        if (!isWindows) return
         var reduced by mutableStateOf(false)
         lateinit var title: String
         compose.setContent {

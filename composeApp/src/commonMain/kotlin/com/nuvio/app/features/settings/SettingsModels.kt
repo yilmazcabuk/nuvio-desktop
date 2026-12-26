@@ -125,11 +125,6 @@ internal enum class SettingsPage(
         category = SettingsCategory.Watch,
         parentPage = Playback,
     ),
-    PlaybackBuffer(
-        titleRes = Res.string.settings_playback_page_buffer,
-        category = SettingsCategory.Watch,
-        parentPage = Playback,
-    ),
     PlaybackP2p(
         titleRes = Res.string.settings_playback_page_p2p,
         category = SettingsCategory.Watch,
@@ -310,6 +305,5 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.PlaybackAudio -> SolarIcons.VolumeUp
         SettingsPage.PlaybackSubtitles -> SolarIcons.Subtitles
         SettingsPage.PlaybackVideo -> SolarIcons.VideoSettings
-        SettingsPage.PlaybackBuffer -> SolarIcons.NetworkCheck
         SettingsPage.PlaybackP2p -> SolarIcons.Hub
     }

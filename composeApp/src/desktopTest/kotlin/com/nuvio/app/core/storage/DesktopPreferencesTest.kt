@@ -37,7 +37,7 @@ class DesktopPreferencesTest {
 
     @Test
     fun existingDesktopPayloadKeysRemainScopedToTheActiveProfile() = withStore { name, raw ->
-        val storage = object : ProfilePayloadStorage(name, "collections_payload", "collections") {}
+        val storage = object : ProfilePayloadStorage(name, "collections") {}
         val currentKey = ProfileScopedKey.of("collections")
         val otherKey = ProfileScopedKey.of("collections", 99)
         val mobileKey = ProfileScopedKey.of("collections_payload")

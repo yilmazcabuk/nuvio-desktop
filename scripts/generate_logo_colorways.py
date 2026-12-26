@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "asset/Deliverables 2/Logo Only/Logo_1080x1080.png"
 OUTPUT = ROOT / "asset/Logo Colorways - Black"
-FONT_REGULAR = Path("/System/Library/Fonts/SFNS.ttf")
+FONT_REGULAR = "segoeui.ttf"
 BLACK = "#000000"
 
 
@@ -322,7 +322,7 @@ def fit_logo(logo, width, height):
 
 
 def font(size):
-    return ImageFont.truetype(str(FONT_REGULAR), size)
+    return ImageFont.truetype(FONT_REGULAR, size)
 
 
 def family_variants(slug):

@@ -1,7 +1,6 @@
 package com.nuvio.app.core.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Composable
@@ -28,7 +27,6 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.unit.Dp
 import com.nuvio.app.controller.controllerFocusable
-import com.nuvio.app.isDesktop
 
 internal val LocalPosterClickAnchor = staticCompositionLocalOf<((PosterZoomAnchor) -> Unit)?> { null }
 
@@ -226,28 +224,22 @@ internal fun Modifier.posterCardClickable(
             attachHoverable = false,
         )
         .then(posterModifier)
-        .then(
-            if (isDesktop) {
-                Modifier.controllerFocusable(
-                    id = controllerFocusId,
-                    enabled = onClick != null,
-                    cornerRadius = zoomCornerRadius,
-                    focusScale = 1.02f,
-                    selectLabel = "Open",
-                    secondaryActionLabel = if (handleLongClick != null) "Options" else null,
-                    onSecondaryAction = handleLongClick,
-                    // The same title can appear in several shelves; keep one focus node per shelf
-                    // so the ring never lights up in two rows at once.
-                    dedupeByGroup = true,
-                    onSelect = handleClick,
-                )
-            } else {
-                Modifier
-            },
+        .controllerFocusable(
+            id = controllerFocusId,
+            enabled = onClick != null,
+            cornerRadius = zoomCornerRadius,
+            focusScale = 1.02f,
+            selectLabel = "Open",
+            secondaryActionLabel = if (handleLongClick != null) "Options" else null,
+            onSecondaryAction = handleLongClick,
+            // The same title can appear in several shelves; keep one focus node per shelf
+            // so the ring never lights up in two rows at once.
+            dedupeByGroup = true,
+            onSelect = handleClick,
         )
         .combinedClickable(
             interactionSource = interactionSource,
-            indication = if (!isDesktop && onPosterClickAnchor == null) LocalIndication.current else null,
+            indication = null,
             onClick = handleClick,
             onLongClick = handleLongClick,
         )

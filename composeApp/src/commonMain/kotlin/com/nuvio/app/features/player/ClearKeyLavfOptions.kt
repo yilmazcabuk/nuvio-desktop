@@ -4,7 +4,7 @@ package com.nuvio.app.features.player
  * libmpv's `demuxer-lavf-o` value for ClearKey `kid:key,kid:key` pairs (hex): FFmpeg's DASH demuxer
  * reads `cenc_decryption_keys`, MP4 `decryption_keys`, and HLS hands `seg_format_options` to the MP4
  * demuxer of its fMP4 segments. HLS also needs an FFmpeg whose demuxer keeps the full
- * `SAMPLE-AES-CTR` method (an 11-byte buffer cut it to `SAMPLE-AES`); Android keeps HLS on ExoPlayer.
+ * `SAMPLE-AES-CTR` method (an 11-byte buffer cut it to `SAMPLE-AES`).
  *
  * A single pair is also given as the one-key `cenc_decryption_key` / `decryption_key`, the only
  * form older FFmpeg builds (before the per-KID dictionaries, e.g. the desktop runtimes) understand.

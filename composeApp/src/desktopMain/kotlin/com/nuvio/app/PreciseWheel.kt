@@ -1,6 +1,5 @@
 package com.nuvio.app
 
-import com.nuvio.app.features.player.desktop.DesktopHostOs
 import java.awt.Component
 import java.awt.Point
 import java.awt.Toolkit
@@ -9,16 +8,8 @@ import java.awt.event.MouseEvent
 import java.awt.event.MouseWheelEvent
 import javax.swing.SwingUtilities
 import kotlin.math.abs
-import kotlin.math.sqrt
 
-// Compose can't be told to scroll "whatever is under the pointer", so scrolling
-// the app drives itself goes back in as precise wheel events, which Compose on
-// Linux applies as they come instead of animating them.
-
-// The desktop's scale factor, which Chromium measures DIP against. Java on X11
-// only scales by whole numbers, so under fractional scaling AWT works in device
-// pixels and only sun.java2d.uiScale, which Skiko sets from the desktop, holds
-// the real factor.
+// The desktop scale factor in device pixels per DIP.
 internal val Component.displayScale: Double
     get() = System.getProperty("sun.java2d.uiScale")?.toDoubleOrNull() ?: awtScale
 
@@ -42,7 +33,7 @@ internal fun postPreciseWheel(
     // (DesktopScrollable.desktop.kt). That viewport isn't known here, so assume
     // it fills the window, as the app's scrolling screens roughly do.
     val extent = ((if (horizontal) component.width else component.height) * component.awtScale).coerceAtLeast(1.0)
-    val pixelsPerRotation = if (DesktopHostOs.current == DesktopHostOs.WINDOWS) extent / 20 else sqrt(extent)
+    val pixelsPerRotation = extent / 20
     // Post where the pointer is and with the buttons it holds. Anything else
     // disagrees with the real mouse events, and Compose fills that in with
     // made-up moves, presses and releases.

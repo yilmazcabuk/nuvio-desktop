@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
-import com.nuvio.app.isWindows
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.cd_in_library
 import nuvio.composeapp.generated.resources.episodes_cd_watched
@@ -70,7 +69,7 @@ internal fun AnimatedPosterBadge(
     modifier: Modifier,
     content: @Composable () -> Unit,
 ) {
-    if (isWindows && !rememberWindowsMotionEnabled()) {
+    if (!rememberWindowsMotionEnabled()) {
         if (isVisible) Box(modifier) { content() }
         return
     }
@@ -79,8 +78,8 @@ internal fun AnimatedPosterBadge(
     if (!visibleState.currentState && !visibleState.targetState) return
     AnimatedVisibility(
         visibleState = visibleState,
-        enter = if (isWindows) fadeIn(tween(NuvioTokens.Motion.fastMillis)) else fadeIn(),
-        exit = if (isWindows) fadeOut(tween(NuvioTokens.Motion.fastMillis)) else fadeOut(),
+        enter = fadeIn(tween(NuvioTokens.Motion.fastMillis)),
+        exit = fadeOut(tween(NuvioTokens.Motion.fastMillis)),
         modifier = modifier,
     ) {
         content()

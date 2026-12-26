@@ -6,7 +6,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -87,7 +86,6 @@ import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.i18n.localizedEpisodeTitle
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
-import com.nuvio.app.core.ui.ArtworkBackdrop
 import com.nuvio.app.core.ui.LocalOnBackdrop
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
@@ -107,7 +105,6 @@ import com.nuvio.app.core.ui.nuvioDesktopDragScroll
 import com.nuvio.app.core.ui.ScreenActivityEffect
 import com.nuvio.app.core.ui.TrackingListPickerDialog
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
-import com.nuvio.app.core.ui.rememberArtworkBackdrop
 import com.nuvio.app.core.ui.heroStretchOverscroll
 import com.nuvio.app.core.ui.rememberHeroStretchState
 import dev.chrisbanes.haze.hazeSource
@@ -117,8 +114,6 @@ import com.nuvio.app.features.details.components.CommentDetailSheet
 import com.nuvio.app.features.details.components.DetailAdditionalInfoSection
 import com.nuvio.app.features.details.components.DetailCastSection
 import com.nuvio.app.features.details.components.DetailCommentsSection
-import com.nuvio.app.features.details.components.CinematicHeaderBackdrop
-import com.nuvio.app.features.details.components.DetailFloatingHeader
 import com.nuvio.app.features.details.components.DetailHero
 import com.nuvio.app.features.details.components.DetailMetaInfo
 import com.nuvio.app.features.details.components.DetailPosterRailSection
@@ -135,9 +130,6 @@ import com.nuvio.app.features.details.components.formatRating
 import com.nuvio.app.features.details.components.ratingReference
 import com.nuvio.app.features.details.components.rememberRatingState
 import com.nuvio.app.features.details.components.SeasonWatchedActionSheet
-import com.nuvio.app.features.details.components.TabletArtworkBackdropAlignment
-import com.nuvio.app.features.details.components.TabletDetailBackdrop
-import com.nuvio.app.features.details.components.TabletDetailHero
 import com.nuvio.app.features.details.components.TrailerPlayerPopup
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
@@ -184,14 +176,11 @@ import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
 import com.nuvio.app.features.watching.application.WatchingActions
 import com.nuvio.app.features.watching.application.WatchingState
-import com.nuvio.app.isDesktop
 import com.kmpalette.rememberDominantColorState
 import com.kmpalette.extensions.painter.rememberPainterDominantColorState
-import com.nuvio.app.core.ui.platformPhysicalTopInset
 import com.nuvio.app.core.ui.windowsGroupReveal
 import com.nuvio.app.core.ui.windowsMotionColor
 import com.nuvio.app.navigation.DetailEpisodeFocus
-import com.nuvio.app.navigation.LocalUseNativeNavigation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
@@ -1089,30 +1078,6 @@ fun MetaDetailsScreen(
                 val heroTrailerPlayWhenReady = heroTrailerSourceUrl != null &&
                     !isLeavingDetails &&
                     !isHeroCollapsed.value
-                val headerTarget = if (isHeroCollapsed.value) 1f else 0f
-                val headerProgressState = animateFloatAsState(
-                    targetValue = headerTarget,
-                    animationSpec = tween(
-                        durationMillis = if (headerTarget > 0f) 150 else 100,
-                        easing = LinearOutSlowInEasing,
-                    ),
-                    label = "detail_floating_header_progress",
-                )
-                val headerProgressProvider = remember(headerProgressState) {
-                    { headerProgressState.value }
-                }
-                val animatedShowHeroBackButton by remember(headerProgressState) {
-                    derivedStateOf { headerProgressState.value <= 0.05f }
-                }
-                val showHeroBackButton = if (isDesktop) {
-                    !isHeroCollapsed.value
-                } else {
-                    animatedShowHeroBackButton
-                }
-                val headerInteractive by remember(headerProgressState) {
-                    derivedStateOf { headerProgressState.value > 0.05f }
-                }
-
                 val onShuffleClick: (() -> Unit)? = if (showShuffleButton) {
                     {
                         if (shuffleSettings.enabled) saveShuffle(shuffleSettings.copy(enabled = false)) else showShuffle = true
@@ -1124,18 +1089,10 @@ fun MetaDetailsScreen(
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val colorScheme = MaterialTheme.colorScheme
                     val screenMaxWidth = maxWidth
-                    val useTabletLayout = !isDesktop && minOf(maxWidth, maxHeight) >= 600.dp
-                    val isTablet = useTabletLayout || screenMaxWidth >= 720.dp
-                    val isSectionEnabled = { key: MetaScreenSectionKey ->
-                        metaScreenSettingsUiState.items.any { it.key == key && it.enabled }
-                    }
-                    val useDesktopDetailLayout = isDesktop && screenMaxWidth >= 1000.dp
+                    val isTablet = screenMaxWidth >= 720.dp
+                    val useDesktopDetailLayout = screenMaxWidth >= 1000.dp
                     val viewportHeight = maxHeight
-                    val heroSectionKeys = when {
-                        useDesktopDetailLayout -> desktopHeroOwnedMetaSectionKeys
-                        useTabletLayout -> tabletHeroSectionKeys
-                        else -> emptySet()
-                    }
+                    val heroSectionKeys = if (useDesktopDetailLayout) desktopHeroOwnedMetaSectionKeys else emptySet()
                     val sectionSettings = if (heroSectionKeys.isNotEmpty()) {
                         metaScreenSettingsUiState.copy(
                             items = metaScreenSettingsUiState.items.filterNot { it.key in heroSectionKeys },
@@ -1175,33 +1132,18 @@ fun MetaDetailsScreen(
                     } else {
                         null
                     }
-                    val screenTopInset = if (LocalUseNativeNavigation.current) {
-                        platformPhysicalTopInset()
-                    } else {
-                        WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-                    }
+                    val screenTopInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                     val detailHeaderInset = with(density) { (screenTopInset + 56.dp).roundToPx() }
                     val episodeFocusScroll = episodeFocus?.let {
                         rememberEpisodeFocusScroll(listState, it, focusedItemIndex, detailHeaderInset)
                     }
                     val screenHeight = maxHeight
                     val desktopPageHorizontalPadding = desktopPageHorizontalPaddingForWidth(screenMaxWidth.value)
-                    val contentHorizontalPadding = if (isDesktop) {
-                        desktopPageHorizontalPadding
-                    } else if (isTablet) {
-                        32.dp
-                    } else {
-                        18.dp
-                    }
                     val contentMaxWidth = detailTabletContentMaxWidth(screenMaxWidth, isTablet)
                     val backdropUrl = meta.background ?: meta.poster
                     val backgroundMode = metaScreenSettingsUiState.backgroundMode
                     val cinematicBackground = backgroundMode == MetaScreenBackgroundMode.Cinematic &&
                         !backdropUrl.isNullOrBlank()
-                    val desktopCinematic = isDesktop && cinematicBackground
-                    val cinematicBackdrop = if (!isDesktop && cinematicBackground) {
-                        rememberArtworkBackdrop(backdropUrl, enabled = deferredMetaWorkAllowed)
-                    } else null
                     var cinematicColor by remember(backdropUrl) { mutableStateOf<Color?>(null) }
                     val dominantColorEnabled = backgroundMode == MetaScreenBackgroundMode.DominantColor &&
                         deferredMetaWorkAllowed &&
@@ -1209,7 +1151,7 @@ fun MetaDetailsScreen(
                     val adaptiveScrollbarColorEnabled = useDesktopDetailLayout &&
                         deferredMetaWorkAllowed &&
                         !backdropUrl.isNullOrBlank()
-                    val backdropColorExtractionEnabled = !desktopCinematic && (dominantColorEnabled || adaptiveScrollbarColorEnabled)
+                    val backdropColorExtractionEnabled = !cinematicBackground && (dominantColorEnabled || adaptiveScrollbarColorEnabled)
                     var dominantBackdropPainter by remember(meta.id, backdropUrl) {
                         mutableStateOf<Painter?>(null)
                     }
@@ -1250,7 +1192,7 @@ fun MetaDetailsScreen(
                             }
                         }
                     }
-                    val extractedDominantColor = if (desktopCinematic) {
+                    val extractedDominantColor = if (cinematicBackground) {
                         cinematicColor ?: colorScheme.background
                     } else if (dominantBackdropImageBitmap != null) {
                         dominantImageBitmapColorState.color
@@ -1271,50 +1213,15 @@ fun MetaDetailsScreen(
                         label = "detail_dominant_backdrop_color",
                     )
 
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .detailsContentReveal(metaScreenSettingsUiState.posterTransitionEnabled),
-                    ) {
-                        if (useTabletLayout) {
-                            TabletDetailBackdrop(
-                                meta = meta,
-                                cinematic = cinematicBackground,
-                                backdropImage = cinematicBackdrop,
-                                scrollOffsetPx = detailScrollOffsetPx,
-                                heroHeightPx = { heroHeightPx.intValue },
-                                heroTrailerSourceUrl = heroTrailerSourceUrl,
-                                heroTrailerSourceAudioUrl = heroTrailerSourceAudioUrl,
-                                heroTrailerReady = heroTrailerReady,
-                                heroTrailerPlayWhenReady = { heroTrailerPlayWhenReady },
-                                heroTrailerMuted = heroTrailerMuted,
-                                heroGradientColor = dominantBackdropColor.takeIf { dominantColorEnabled },
-                                onBackdropLoaded = { painter, imageBitmap ->
-                                    dominantBackdropPainter = painter
-                                    dominantBackdropImageBitmap = imageBitmap
-                                },
-                                onHeroTrailerReady = {
-                                    if (!heroTrailerFinished) heroTrailerReady = true
-                                },
-                                onHeroTrailerFinished = {
-                                    heroTrailerReady = false
-                                    heroTrailerFinished = true
-                                },
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        if (backgroundMode == MetaScreenBackgroundMode.DominantColor && deferredMetaWorkAllowed) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(dominantBackdropColor),
                             )
-                        } else when (backgroundMode) {
-                            MetaScreenBackgroundMode.Normal -> Unit
-                            MetaScreenBackgroundMode.Cinematic -> if (!isDesktop && cinematicBackground) {
-                                ArtworkBackdrop(image = cinematicBackdrop)
-                            }
-                            MetaScreenBackgroundMode.DominantColor -> if (deferredMetaWorkAllowed) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(dominantBackdropColor),
-                                )
-                            }
                         }
-                        if (useDesktopDetailLayout || desktopCinematic) {
+                        if (useDesktopDetailLayout || cinematicBackground) {
                             DesktopDetailBackdrop(
                                 meta = meta,
                                 modifier = backdropReveal,
@@ -1324,7 +1231,7 @@ fun MetaDetailsScreen(
                                 heroTrailerReady = heroTrailerReady,
                                 heroTrailerPlayWhenReady = heroTrailerPlayWhenReady,
                                 heroTrailerMuted = heroTrailerMuted,
-                                cinematic = desktopCinematic,
+                                cinematic = cinematicBackground,
                                 heroHeightPx = heroHeightPx.intValue,
                                 listState = listState,
                                 stretchPx = stretchPx,
@@ -1345,7 +1252,7 @@ fun MetaDetailsScreen(
                             )
                         }
 
-                        if (useDesktopDetailLayout && !desktopCinematic) {
+                        if (useDesktopDetailLayout && !cinematicBackground) {
                             val scrolledBackgroundColor = if (dominantColorEnabled) {
                                 dominantBackdropColor
                             } else {
@@ -1504,41 +1411,7 @@ fun MetaDetailsScreen(
                                         key = "detail-hero",
                                         contentType = "detail-hero",
                                     ) {
-                                        if (useTabletLayout) {
-                                            TabletDetailHero(
-                                                meta = meta,
-                                                showOverview = isSectionEnabled(MetaScreenSectionKey.OVERVIEW),
-                                                showOverallRatings = metaScreenSettingsUiState.showOverallRatings,
-                                                isMdbListActive = mdbListSettings.isActive,
-                                                horizontalPadding = contentHorizontalPadding,
-                                                heroTrailerSourceUrl = heroTrailerSourceUrl,
-                                                heroTrailerReady = heroTrailerReady,
-                                                heroTrailerMuted = heroTrailerMuted,
-                                                onHeroTrailerMuteToggle = HeroTrailerAudioState::toggleMuted,
-                                                onHeightChanged = { heroHeightPx.intValue = it },
-                                                actions = if (isSectionEnabled(MetaScreenSectionKey.ACTIONS)) {
-                                                    {
-                                                        DetailActions(
-                                                            playLabel = playButtonLabel,
-                                                            playEnabled = isPrimaryPlayEnabled,
-                                                            isSaved = isSaved,
-                                                            isWatched = isWatched,
-                                                            isTablet = true,
-                                                            shuffleEnabled = shuffleSettings.enabled,
-                                                            onPlayClick = onPrimaryPlayClick,
-                                                            onPlayLongClick = if (showManualPlayOption) onPrimaryPlayLongClick else null,
-                                                            onShuffleClick = onShuffleClick,
-                                                            onWatchedClick = toggleWatched,
-                                                            onSaveClick = toggleSaved,
-                                                            onSaveLongClick = openLibraryListPicker,
-                                                        )
-                                                    }
-                                                } else {
-                                                    null
-                                                },
-                                            )
-                                        } else {
-                                            DetailHero(
+                                        DetailHero(
                                             meta = meta,
                                             backdropModifier = backdropReveal,
                                             isTablet = isTablet,
@@ -1552,7 +1425,7 @@ fun MetaDetailsScreen(
                                             heroTrailerReady = heroTrailerReady,
                                             heroTrailerPlayWhenReady = { heroTrailerPlayWhenReady },
                                             heroTrailerMuted = heroTrailerMuted,
-                                            cinematicBackground = desktopCinematic,
+                                            cinematicBackground = cinematicBackground,
                                             heroGradientColor = dominantBackdropColor.takeIf { dominantColorEnabled },
                                             onBackdropLoaded = { painter, imageBitmap ->
                                                 dominantBackdropPainter = painter
@@ -1575,7 +1448,6 @@ fun MetaDetailsScreen(
                                                 heroTrailerFinished = true
                                             },
                                         )
-                                        }
                                     }
 
                                     configuredMetaSectionItems(
@@ -1584,8 +1456,8 @@ fun MetaDetailsScreen(
                                         isMdbListActive = mdbListSettings.enabled && mdbListSettings.hasApiKey,
                                         meta = meta,
                                         isTablet = isTablet,
-                                        contentHorizontalPadding = contentHorizontalPadding,
-                                        contentMaxWidth = if (isTablet && !useTabletLayout) contentMaxWidth else Dp.Unspecified,
+                                        contentHorizontalPadding = desktopPageHorizontalPadding,
+                                        contentMaxWidth = if (isTablet) contentMaxWidth else Dp.Unspecified,
                                         playButtonLabel = playButtonLabel,
                                         isPrimaryPlayEnabled = isPrimaryPlayEnabled,
                                         isSaved = isSaved,
@@ -1686,7 +1558,7 @@ fun MetaDetailsScreen(
                                 .zIndex(2f),
                         )
 
-                        if (!useDesktopDetailLayout && !useTabletLayout && dominantColorEnabled && heroHeightPx.intValue > 0) {
+                        if (!useDesktopDetailLayout && dominantColorEnabled && heroHeightPx.intValue > 0) {
                             val blendColor = dominantBackdropColor.takeIf { dominantColorEnabled }
                                 ?: colorScheme.background
                             Box(
@@ -1710,60 +1582,18 @@ fun MetaDetailsScreen(
                             )
                         }
 
-                        if (!isDesktop && !useDesktopDetailLayout && showHeroBackButton) {
-                            NuvioBackButton(
-                                onClick = onBackFromDetails,
-                                modifier = Modifier.padding(
-                                    start = 12.dp,
-                                    top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp,
-                                ).zIndex(2f),
-                                containerColor = Color.Transparent,
-                                contentColor = MaterialTheme.colorScheme.onBackground,
-                            )
-                        }
-
-                        if (isDesktop) {
-                            NuvioBackButton(
-                                onClick = onBackFromDetails,
-                                modifier = Modifier
-                                    .statusBarsPadding()
-                                    .padding(start = desktopPageHorizontalPadding, top = 32.dp)
-                                    .zIndex(2f),
-                                containerColor = Color.Black.copy(alpha = 0.34f),
-                                showContainerOnDesktop = true,
-                                contentColor = MaterialTheme.colorScheme.onBackground,
-                                buttonSize = 48.dp,
-                                iconSize = 24.dp,
-                            )
-                        }
-
-                        if (!isDesktop) {
-                            DetailFloatingHeader(
-                                meta = meta,
-                                isSaved = isSaved,
-                                progressProvider = headerProgressProvider,
-                                interactive = headerInteractive,
-                                backgroundColor = dominantBackdropColor.takeIf { dominantColorEnabled },
-                                background = if (cinematicBackground) {
-                                    {
-                                        CinematicHeaderBackdrop(
-                                            image = cinematicBackdrop,
-                                            screenHeight = screenHeight,
-                                            alignment = if (useTabletLayout) {
-                                                TabletArtworkBackdropAlignment
-                                            } else {
-                                                Alignment.Center
-                                            },
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
-                                onBack = onBackFromDetails,
-                                onToggleSaved = toggleSaved,
-                                modifier = Modifier.zIndex(2f),
-                            )
-                        }
+                        NuvioBackButton(
+                            onClick = onBackFromDetails,
+                            modifier = Modifier
+                                .statusBarsPadding()
+                                .padding(start = desktopPageHorizontalPadding, top = 32.dp)
+                                .zIndex(2f),
+                            containerColor = Color.Black.copy(alpha = 0.34f),
+                            showContainerOnDesktop = true,
+                            contentColor = MaterialTheme.colorScheme.onBackground,
+                            buttonSize = 48.dp,
+                            iconSize = 24.dp,
+                        )
 
                         selectedEpisodeForActions
                             ?.takeIf { selectedEpisodeZoomAnchor == null }
@@ -2034,26 +1864,18 @@ fun MetaDetailsScreen(
 
         if (displayedMeta == null) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val loadingBackButtonStartPadding = if (isDesktop) {
-                    desktopPageHorizontalPaddingForWidth(maxWidth.value)
-                } else {
-                    12.dp
-                }
-                val loadingBackButtonTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + if (isDesktop) {
-                    32.dp
-                } else {
-                    8.dp
-                }
+                val loadingBackButtonStartPadding = desktopPageHorizontalPaddingForWidth(maxWidth.value)
+                val loadingBackButtonTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 32.dp
                 NuvioBackButton(
                     onClick = onBack,
                     modifier = Modifier.padding(
                         start = loadingBackButtonStartPadding,
                         top = loadingBackButtonTopPadding,
                     ),
-                    containerColor = if (isDesktop) Color.Black.copy(alpha = 0.34f) else Color.Transparent,
-                    showContainerOnDesktop = isDesktop,
+                    containerColor = Color.Black.copy(alpha = 0.34f),
+                    showContainerOnDesktop = true,
                     contentColor = MaterialTheme.colorScheme.onBackground,
-                    buttonSize = if (isDesktop) 48.dp else 40.dp,
+                    buttonSize = 48.dp,
                     iconSize = 24.dp,
                 )
             }
@@ -2487,7 +2309,7 @@ private fun LazyListScope.configuredMetaSectionItems(
             DetailSectionContainer(
                 horizontalPadding = contentHorizontalPadding,
                 contentMaxWidth = contentMaxWidth,
-                bottomPadding = if (isDesktop) 8.dp else 12.dp,
+                bottomPadding = 8.dp,
             ) {
                 DetailSeriesListHeader(
                     meta = meta,
@@ -2859,11 +2681,6 @@ private fun TabbedSectionGroup(
         }
     }
 }
-
-private val tabletHeroSectionKeys = setOf(
-    MetaScreenSectionKey.ACTIONS,
-    MetaScreenSectionKey.OVERVIEW,
-)
 
 private fun detailTabletContentMaxWidth(maxWidth: Dp, isTablet: Boolean): Dp =
     if (!isTablet) {

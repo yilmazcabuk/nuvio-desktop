@@ -1,6 +1,5 @@
 package com.nuvio.app.features.p2p
 
-import com.nuvio.app.features.player.desktop.DesktopHostOs
 import com.nuvio.engine.NuvioEngineRuntime
 import com.nuvio.engine.NuvioStorageMode
 import com.nuvio.engine.NuvioTorrentProfile
@@ -101,10 +100,8 @@ class DesktopEngineTest {
     }
 
     @Test
-    fun libraryNamesMatchPackagedFiles() {
-        assertEquals("libnuvio_engine.dylib", DesktopEngineLibrary.libraryName(DesktopHostOs.MACOS))
-        assertEquals("nuvio_engine.dll", DesktopEngineLibrary.libraryName(DesktopHostOs.WINDOWS))
-        assertEquals("libnuvio_engine.so", DesktopEngineLibrary.libraryName(DesktopHostOs.LINUX))
+    fun resolvesWindowsEngineLibrary() {
+        assertEquals("nuvio_engine.dll", DesktopEngineLibrary.resolve().name)
     }
 
     @Test

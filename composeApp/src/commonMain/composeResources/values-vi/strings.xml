@@ -47,11 +47,6 @@
     <string name="addons_configure">Cấu hình tiện ích</string>
     <string name="addons_delete">Xóa tiện ích</string>
     <string name="addons_delete_confirm_title">Xóa tiện ích?</string>
-    <string name="addons_appstore_add_description">Đưa thư viện của bạn vào Nuvio bằng các tiện ích bạn sử dụng.</string>
-    <string name="addons_appstore_empty_subtitle">Thêm một tiện ích để bắt đầu xây dựng thư viện của bạn.</string>
-    <string name="addons_appstore_empty_title">Tùy chỉnh Nuvio theo cách của bạn</string>
-    <string name="addons_appstore_input_placeholder">URL tiện ích</string>
-    <string name="addons_appstore_install_button">Thêm tiện ích</string>
     <string name="store_empty_unavailable_title">Chưa có gì ở đây</string>
     <string name="store_empty_unavailable_message">Các tiện ích hiện tại của bạn không có gì để hiển thị ở đây.</string>
     <string name="addons_empty_subtitle">Thêm URL tệp kê khai của tiện ích để Nuvio bắt đầu tải danh mục, siêu dữ liệu, luồng phát hoặc phụ đề.</string>
@@ -541,9 +536,7 @@
     <string name="compose_settings_root_check_updates_description">Tải xuống phiên bản mới nhất</string>
     <string name="compose_settings_root_check_updates_title">Kiểm tra cập nhật</string>
     <string name="compose_settings_root_content_discovery_description">Quản lý các tiện ích và nguồn khám phá.</string>
-    <string name="compose_settings_root_content_discovery_description_appstore">Quản lý các tiện ích và chọn những gì xuất hiện trong Nuvio.</string>
     <string name="compose_settings_root_downloads_description">Quản lý các phim điện ảnh và tập phim đã tải xuống của bạn.</string>
-    <string name="compose_settings_root_downloads_description_appstore">Quản lý những gì bạn đã lưu trên thiết bị này.</string>
     <string name="compose_settings_root_downloads_title">Tải xuống</string>
     <string name="compose_settings_root_general_section">CHUNG</string>
     <string name="compose_settings_root_integrations_description">Quản lý tích hợp có sẵn</string>
@@ -563,15 +556,10 @@
     <string name="settings_advanced_remember_last_profile">Nhớ hồ sơ gần nhất</string>
     <string name="settings_advanced_remember_last_profile_description">Mở hồ sơ đã chọn gần nhất khi khởi động. Hồ sơ bị khóa vẫn sẽ yêu cầu mã PIN.</string>
     <string name="settings_advanced_sentry_reports">Báo cáo sự cố Sentry</string>
-    <string name="settings_advanced_sentry_reports_subtitle">Gửi báo cáo sự cố và lỗi ứng dụng không phản hồi kèm thông tin an toàn. Bật theo mặc định.</string>
     <string name="sentry_enable_dialog_title">Bật báo cáo sự cố?</string>
-    <string name="sentry_enable_dialog_subtitle">Báo cáo sự cố giúp xác định các lỗi chỉ xảy ra trên thiết bị mà không yêu cầu bạn tái hiện sự cố bằng nhật ký ADB.</string>
     <string name="sentry_disable_dialog_title">Tắt báo cáo sự cố?</string>
-    <string name="sentry_disable_dialog_subtitle">Các sự cố trong tương lai và các lỗi ứng dụng không phản hồi hiện tại trên thiết bị này sẽ không được báo cáo. Điều này có thể khiến các lỗi chỉ xảy ra trên thiết bị này khó khắc phục hơn nhiều.</string>
     <string name="sentry_help_title">Cách thức hoạt động</string>
-    <string name="sentry_help_body">Báo cáo được nhóm theo phiên bản ứng dụng, dòng máy, phiên bản Android và lỗi hệ thống để chúng tôi có thể sửa chữa các sự cố thường gặp một cách dễ dàng hơn</string>
     <string name="sentry_sent_title">Đã gửi</string>
-    <string name="sentry_sent_body">Sự cố, các lỗi ứng dụng không phản hồi hiện tại, dấu vết ngăn xếp, phiên bản ứng dụng, loại bản dựng, biến thể, siêu dữ liệu về thiết bị và hệ điều hành, cùng các dấu vết mạng an toàn gồm phương thức, máy chủ, đường dẫn, trạng thái, thời lượng và loại ngoại lệ.</string>
     <string name="sentry_not_sent_title">Không gửi</string>
     <string name="sentry_not_sent_body">Mật khẩu, token truy cập, token làm mới, nội dung yêu cầu, nội dung phản hồi, tiêu đề, cookie, ảnh chụp màn hình, cấu trúc phân cấp giao diện, bản phát lại phiên, dữ liệu chẩn đoán thô và các giá trị tham số truy vấn hoặc phân đoạn của URL luồng.</string>
     <string name="sentry_keep_enabled">Tiếp tục bật</string>
@@ -606,12 +594,6 @@
     <string name="settings_licenses_attributions_mdblist_body">Nuvio sử dụng MDBList để cung cấp điểm đánh giá và dữ liệu từ các nhà cung cấp điểm số bên ngoài. Nuvio không liên kết hoặc được xác nhận bởi MDBList.</string>
     <string name="settings_licenses_attributions_introdb_title">IntroDB</string>
     <string name="settings_licenses_attributions_introdb_body">Nuvio sử dụng API IntroDB để cung cấp các mốc thời gian do cộng đồng đóng góp cho phần giới thiệu, tóm tắt, danh đề và xem trước, được dùng bởi các điều khiển bỏ qua. Nuvio không liên kết hoặc được xác nhận bởi IntroDB.</string>
-    <string name="settings_licenses_attributions_mpvkit_title">MPVKit</string>
-    <string name="settings_licenses_attributions_mpvkit_body">Được dùng để phát lại trên các bản dựng iOS</string>
-    <string name="settings_licenses_attributions_mpvkit_license">Mã nguồn của MPVKit được cấp phép theo LGPL v3.0. Các gói MPVKit, bao gồm libmpv và FFmpeg, cũng được cấp phép theo LGPL v3.0.</string>
-    <string name="settings_licenses_attributions_exoplayer_title">AndroidX Media3 ExoPlayer 1.8.0</string>
-    <string name="settings_licenses_attributions_exoplayer_body">Được dùng để phát lại trên các bản dựng Android</string>
-    <string name="settings_licenses_attributions_exoplayer_license">Cấp phép theo Apache License Version 2.0</string>
     <string name="compose_trakt_list_picker_loading">Đang tải danh sách Trakt…</string>
     <string name="compose_trakt_list_picker_subtitle">Chọn danh sách để lưu nội dung này trên Trakt</string>
     <string name="compose_tracking_list_picker_loading">Đang tải danh sách…</string>
@@ -688,8 +670,8 @@
     <string name="settings_appearance_amoled_description">Dùng nền đen tuyệt đối cho màn hình OLED</string>
     <string name="settings_appearance_app_icon">Biểu tượng ứng dụng</string>
     <string name="settings_appearance_app_icon_arctic_blue">Xanh Bắc Cực</string>
-    <string name="settings_appearance_app_icon_android_confirmation_message">Thay đổi sang %1$s sẽ đóng Nuvio. Nhấn OK để tiếp tục.</string>
-    <string name="settings_appearance_app_icon_android_confirmation_title">Đổi biểu tượng ứng dụng?</string>
+    <string name="settings_appearance_app_icon_confirmation_message">Thay đổi sang %1$s sẽ đóng Nuvio. Nhấn OK để tiếp tục.</string>
+    <string name="settings_appearance_app_icon_confirmation_title">Đổi biểu tượng ứng dụng?</string>
     <string name="settings_appearance_app_icon_change_failed">Không thể thay đổi biểu tượng. Vui lòng thử lại.</string>
     <string name="settings_appearance_app_icon_copper">Đồng</string>
     <string name="settings_appearance_app_icon_emerald">Ngọc lục bảo</string>
@@ -717,8 +699,6 @@
     <string name="settings_nav_bar_style_compact">Luôn thu gọn</string>
     <string name="settings_nav_bar_style_classic">Cổ điển</string>
     <string name="settings_appearance_continue_watching_description">Cài đặt cho mục Tiếp tục Xem</string>
-    <string name="settings_appearance_liquid_glass">Kính lỏng</string>
-    <string name="settings_appearance_liquid_glass_description">Dùng thanh thẻ gốc của iPhone trên iOS 26 trở lên</string>
     <string name="settings_appearance_poster_customization_description">Điều chỉnh độ rộng và bo tròn góc của thẻ.</string>
     <string name="settings_appearance_section_display">HIỂN THỊ</string>
     <string name="settings_appearance_section_home">TRANG CHỦ</string>
@@ -884,7 +864,6 @@
     <string name="settings_content_discovery_recent_searches">Các tìm kiếm gần đây</string>
     <string name="settings_content_discovery_recent_searches_description">Lưu các tìm kiếm gần đây và hiển thị khi chọn vào thanh tìm kiếm.</string>
     <string name="settings_content_discovery_addons_description">Cài đặt, xóa, làm mới và sắp xếp các nguồn nội dung của bạn.</string>
-    <string name="settings_content_discovery_addons_description_appstore">Thêm và quản lý các tiện ích bạn dùng với Nuvio.</string>
     <string name="settings_content_discovery_plugins_description">Cài đặt các kho lưu trữ trình thu thập dữ liệu bằng JavaScript và kiểm tra các nhà cung cấp nội bộ</string>
     <string name="settings_content_discovery_homescreen_description">Điều chỉnh bố cục trang chủ, nội dung hiển thị và cách hiển thị poster.</string>
     <string name="settings_content_discovery_meta_screen_description">Cài đặt cho màn hình chi tiết và tập phim.</string>
@@ -1126,8 +1105,6 @@
     <string name="settings_playback_enable_libass_description">Thử nghiệm: kết xuất ASS/SSA nâng cao (kiểu chữ, định vị, hoạt ảnh)</string>
     <string name="settings_playback_external_player">Trình phát bên ngoài</string>
     <string name="settings_playback_external_player_app">Ứng dụng trình phát bên ngoài</string>
-    <string name="settings_playback_external_player_description_android">Mở phát lại mới bằng ứng dụng video mặc định của Android hoặc trình chọn ứng dụng của hệ thống.</string>
-    <string name="settings_playback_external_player_description_ios">Mở phát lại mới bằng trình phát đã cài đặt được chọn.</string>
     <string name="settings_playback_external_player_forward_subtitles">Chuyển phụ đề sang trình phát bên ngoài</string>
     <string name="settings_playback_external_player_forward_subtitles_description">Lấy phụ đề từ tiện ích theo ngôn ngữ ưu tiên và chuyển sang trình phát bên ngoài</string>
     <string name="settings_playback_external_player_send_skip_segments">Gửi mốc thời gian Giới thiệu và Đoạn kết</string>
@@ -1194,7 +1171,6 @@
     <string name="settings_playback_render_scale_description">Độ phân giải thấp hơn giúp tăng hiệu năng khi xử lý hiệu ứng phụ đề phức tạp nhưng làm giảm độ sắc nét</string>
     <string name="settings_playback_render_mode">Chế độ kết xuất ASS</string>
     <string name="settings_playback_render_mode_description">Cách phụ đề ASS/SSA được kết xuất lên video</string>
-    <string name="settings_playback_render_mode_tunneled">Phát lại qua đường hầm sẽ bỏ qua quy trình hiệu ứng video. Lớp phủ sẽ được tự động sử dụng.</string>
     <string name="settings_playback_render_mode_video_effect">Hiệu ứng video</string>
     <string name="settings_playback_render_mode_video_effect_description">Kết xuất phụ đề trực tiếp lên từng khung hình video. Định thời gian chính xác theo từng khung hình trên mọi phần cứng. Nội dung HDR được ánh xạ tông sáng sang SDR</string>
     <string name="settings_playback_render_mode_overlay">Lớp phủ</string>
@@ -1204,13 +1180,6 @@
     <string name="settings_playback_secondary_audio_language">Ngôn ngữ âm thanh phụ</string>
     <string name="settings_playback_secondary_subtitle_language">Ngôn ngữ ưu tiên thứ hai</string>
     <string name="settings_playback_section_decoder">BỘ GIẢI MÃ</string>
-    <string name="settings_playback_engine">Lõi trình phát</string>
-    <string name="settings_playback_engine_auto_description">ExoPlayer cho Phim &amp; Chương trình TV · MPV cho Anime</string>
-    <string name="settings_playback_engine_exoplayer_description">Dùng ExoPlayer với bộ giải mã Android Media3</string>
-    <string name="settings_playback_engine_libmpv_description">Dùng libmpv để phát lại trên Android</string>
-    <string name="settings_playback_auto_switch_engine_on_error">Tự động chuyển lõi trình phát khi phát lại lỗi</string>
-    <string name="settings_playback_auto_switch_engine_on_error_description">Chuyển sang lõi trình phát khác khi phát lại thất bại, bất kể lõi trình phát nào đang được chọn.</string>
-    <string name="settings_playback_auto_switch_engine_blocked_by_fallback">Tắt chuyển sang nguồn phát khớp tiếp theo để dùng tính năng này.</string>
     <string name="settings_playback_libmpv_video_output">Trình kết xuất libmpv</string>
     <string name="settings_playback_libmpv_video_output_dialog">Trình kết xuất libmpv</string>
     <string name="settings_playback_libmpv_hardware_decoding">Giải mã phần cứng libmpv</string>
@@ -1272,7 +1241,6 @@
     <string name="settings_playback_fallback_next_source_description">Nếu nguồn phát tự động chọn bị lỗi hoặc không khởi chạy đúng thời gian, thử các nguồn phát khớp tiếp theo.</string>
     <string name="settings_playback_fallback_max_sources">Nguồn phát sẽ thử khi lỗi</string>
     <string name="settings_playback_fallback_startup_timeout">Thời gian để nguồn phát khởi chạy</string>
-    <string name="settings_playback_fallback_next_source_blocked_by_engine_switch">Tắt tự động chuyển lõi trình phát khi phát lại lỗi để sử dụng tùy chọn này.</string>
     <string name="player_error_source_startup_timeout">Nguồn phát đã không khởi chạy trong vòng %1$d giây.</string>
     <string name="settings_playback_threshold_minutes">Ngưỡng phút</string>
     <string name="settings_playback_threshold_mode">Chế độ Ngưỡng tập tiếp theo</string>
@@ -1284,37 +1252,10 @@
     <string name="settings_playback_timeout_instant">Ngay lập tức</string>
     <string name="settings_playback_timeout_seconds">%1$ss</string>
     <string name="settings_playback_timeout_unlimited">Không giới hạn</string>
-    <string name="settings_playback_tunneled_playback">Phát trực tiếp qua phần cứng</string>
-    <string name="settings_playback_tunneled_playback_description">Đồng bộ âm thanh/video ở cấp phần cứng. Có thể cải thiện việc phát lại trên một số thiết bị Android TV</string>
-    <string name="settings_playback_exo_native_memory">Bộ nhớ gốc ExoPlayer</string>
-    <string name="settings_playback_exo_native_memory_description">Giữ các bộ đệm phát lại trong bộ nhớ gốc thay vì vùng nhớ đống Java, nhờ đó các tệp lớn có thể đệm xa hơn mà không gây áp lực lên bộ nhớ.</string>
-    <string name="settings_playback_exo_native_memory_unsupported">Thiết bị này không hỗ trợ bộ nhớ phát lại gốc.</string>
-    <string name="settings_playback_exo_native_memory_device">Bộ nhớ thiết bị: %1$s. Giới hạn bộ đệm an toàn: %2$d MB.</string>
-    <string name="settings_playback_buffer_custom">Bộ đệm phát lại tùy chỉnh</string>
-    <string name="settings_playback_buffer_custom_description">Ghi đè bộ đệm của trình phát. Khi tắt, ExoPlayer sẽ dùng bộ đệm bình thường, hoặc giá trị mặc định của bộ nhớ gốc nếu tùy chọn đó đang bật.</string>
-    <string name="settings_playback_buffer_warning">Các giá trị này thay đổi lượng dữ liệu được đệm trước và trong khi phát lại. Giá trị quá nhỏ có thể gây gián đoạn, quá lớn có thể dùng nhiều bộ nhớ hơn.</string>
-    <string name="settings_playback_buffer_min">Bộ đệm tối thiểu</string>
-    <string name="settings_playback_buffer_max">Bộ đệm tối đa</string>
-    <string name="settings_playback_buffer_initial">Bộ đệm khi bắt đầu</string>
-    <string name="settings_playback_buffer_rebuffer">Bộ đệm sau gián đoạn</string>
-    <string name="settings_playback_buffer_back">Bộ đệm ngược</string>
-    <string name="settings_playback_buffer_target">Kích thước bộ đệm mục tiêu</string>
-    <string name="settings_playback_buffer_seconds">%1$ds</string>
-    <string name="settings_playback_buffer_same_as_min">%1$ds (giống tối thiểu)</string>
-    <string name="settings_playback_buffer_target_warning">Vượt quá giới hạn an toàn %1$d MB. Phát lại có thể hết bộ nhớ.</string>
-    <string name="settings_playback_vod_cache">Bộ nhớ đệm VOD trên đĩa</string>
-    <string name="settings_playback_vod_cache_description">Lưu luồng phát lũy tiến hiện tại vào đĩa. Tua ngược sẽ nhanh tức thì ngay cả khi vượt quá bộ đệm và các sự cố rớt mạng ngắn vẫn có thể tiếp tục phát. HLS và DASH không được lưu vào bộ nhớ đệm</string>
-    <string name="settings_playback_vod_cache_auto_size">Dung lượng tự động</string>
-    <string name="settings_playback_vod_cache_auto_size_description">Điều chỉnh dung lượng bộ đệm theo dung lượng đĩa trống. Tắt để chọn dung lượng thủ công.</string>
-    <string name="settings_playback_vod_cache_size">Dung lượng bộ nhớ đệm VOD</string>
-    <string name="settings_playback_vod_cache_size_value">%1$d MB</string>
-    <string name="settings_playback_vod_cache_warning">Ghi đĩa vẫn tiếp tục khi phát luồng đã đệm. Dung lượng mới sẽ áp dụng từ lần khởi động ứng dụng tiếp theo.</string>
-    <string name="settings_playback_exo_chapters">Hiển thị chương</string>
-    <string name="settings_playback_exo_chapters_description">Đọc các chương của tệp MKV để đánh dấu trên thanh tiến trình và chuyển đổi qua lại giữa chúng.</string>
+    <string name="settings_playback_chapters">Hiển thị chương</string>
     <string name="settings_playback_chapter_title">Hiển thị tên chương</string>
     <string name="settings_playback_chapter_title_description">Hiển thị tên chương hiện tại phía trên thanh tiến trình.</string>
     <string name="settings_playback_night_mode">Chế độ ban đêm</string>
-    <string name="settings_playback_night_mode_description">Tăng âm lượng lời thoại và các âm thanh nhỏ để bạn có thể giữ mức âm lượng thấp. Hoạt động với ExoPlayer.</string>
     <string name="settings_playback_night_mode_off">Tắt</string>
     <string name="settings_playback_night_mode_light">Nhẹ</string>
     <string name="settings_playback_night_mode_light_desc">Tăng nhẹ, tối đa +6 dB</string>
@@ -2110,46 +2051,10 @@
     <string name="player_action_video_settings">Cài đặt video</string>
     <!-- CloudLibrary -->
     <string name="cloud_library_provider_unavailable">Thư viện đám mây không có sẵn cho %1$s</string>
-    <!-- Player iOS video settings modal -->
-    <string name="player_video_settings_title">Video</string>
-    <string name="player_video_settings_reset_tuning">Đặt lại tinh chỉnh</string>
-    <string name="player_video_settings_output_preset">Mẫu đầu ra</string>
-    <string name="player_video_settings_hdr_peak_detection">Tự động nhận diện HDR</string>
-    <string name="player_video_settings_hdr_peak_detection_desc">Ước tính độ sáng đỉnh HDR khi dữ liệu siêu dữ liệu bị lỗi hoặc thiếu.</string>
-    <string name="player_video_settings_tone_mapping">Ánh xạ tông màu</string>
-    <string name="player_video_settings_deband">Khử loang màu</string>
-    <string name="player_video_settings_deband_desc">Giảm hiện tượng loang màu với một chút ảnh hưởng đến hiệu năng</string>
-    <string name="player_video_settings_interpolation">Nội suy khung hình</string>
-    <string name="player_video_settings_interpolation_desc">Chuyển động mượt mà khi mpv có thể đồng bộ hiển thị một cách ổn định.</string>
-    <string name="player_video_settings_brightness">Độ sáng</string>
-    <string name="player_video_settings_contrast">Độ tương phản</string>
-    <string name="player_video_settings_saturation">Độ bão hòa</string>
-    <string name="player_video_settings_gamma">Gamma</string>
-    <!-- iOS video output presets -->
-    <string name="player_ios_preset_native_edr_label">EDR gốc</string>
-    <string name="player_ios_preset_native_edr_desc">Tốt nhất cho iPhone và iPad có hỗ trợ HDR</string>
-    <string name="player_ios_preset_sdr_tone_mapped_label">Ánh xạ tông màu sang SDR</string>
-    <string name="player_ios_preset_sdr_tone_mapped_desc">Vùng sáng và vùng tối dễ dự đoán hơn trên đầu ra dạng SDR</string>
-    <string name="player_ios_preset_compatibility_label">Tính tương thích</string>
-    <string name="player_ios_preset_compatibility_desc">Gần giống nhất với cách xử lý của trình phát MPV trên iOS phiên bản cũ</string>
-    <string name="player_ios_preset_custom_label">Tuỳ chỉnh</string>
-    <string name="player_ios_preset_custom_desc">Sử dụng các giá trị nâng cao bên dưới</string>
-    <string name="player_ios_hardware_decoder_off">Tắt</string>
-    <!-- Playback settings iOS video output -->
-    <string name="settings_playback_ios_video_output">ĐẦU RA VIDEO TRÊN iOS</string>
-    <string name="settings_playback_ios_hardware_decoder">Bộ giải mã phần cứng</string>
-    <string name="settings_playback_ios_extended_dynamic_range">Dải tương phản động mở rộng</string>
-    <string name="settings_playback_ios_extended_dynamic_range_desc">Chế độ đầu ra Metal mặc định cho các phiên phát lại tiếp theo</string>
-    <string name="settings_playback_ios_display_color_hint">Gợi ý màu sắc hiển thị</string>
-    <string name="settings_playback_ios_display_color_hint_desc">Để mpv tự động hướng tới không gian màu của màn hình đang hoạt động theo mặc định</string>
-    <string name="settings_playback_ios_target_primaries">Không gian màu mục tiêu</string>
-    <string name="settings_playback_ios_target_transfer">Hàm truyền mục tiêu</string>
-    <!-- Playback settings iOS audio output -->
-    <string name="settings_playback_ios_audio_output_section">ĐẦU RA ÂM THANH TRÊN iOS</string>
-    <string name="settings_playback_ios_audio_output">Đầu ra âm thanh</string>
-    <string name="settings_playback_ios_audio_output_auto_desc">Dùng AudioUnit khi đầu ra AVFoundation tạm thời bị tắt.</string>
-    <string name="settings_playback_ios_audio_output_avfoundation_desc">Hỗ trợ thử nghiệm cho Âm thanh Không gian và đầu ra đa kênh.</string>
-    <string name="settings_playback_ios_audio_output_audiounit_desc">Dùng đầu ra AudioUnit cũ</string>
+
+
+
+
     <!-- Debrid Result Management section -->
     <string name="settings_debrid_section_result_management">QUẢN LÝ KẾT QUẢ</string>
     <string name="settings_debrid_max_results">Số kết quả tối đa</string>
@@ -2248,11 +2153,7 @@
     <string name="submit_intro_end_time">THỜI ĐIỂM KẾT THÚC (MM:SS)</string>
     <string name="submit_intro_submit">Gửi</string>
     <string name="submit_intro_capture">Đánh dấu</string>
-    <!-- iOS advanced playback -->
-    <string name="settings_playback_ios_hw_decoder_dialog">Bộ giải mã phần cứng</string>
-    <string name="settings_playback_ios_audio_output_dialog">Đầu ra âm thanh</string>
-    <string name="settings_playback_ios_target_primaries_dialog">Không gian màu mục tiêu</string>
-    <string name="settings_playback_ios_target_transfer_dialog">Hàm truyền mục tiêu</string>
+
     <!-- Collection editor -->
     <string name="collections_editor_resolved_trakt_list">Danh sách Trakt đã xác thực</string>
     <string name="collections_editor_tmdb_discover">Khám phá TMDB</string>
@@ -2423,7 +2324,6 @@
     </plurals>
     <!-- Pass 4 — platform stubs and dynamic title fallbacks -->
     <string name="collections_editor_trakt_list_title_format">Danh sách Trakt %1$s</string>
-    <string name="external_player_android_system">Trình phát mặc định của Android</string>
     <string name="p2p_consent_title">Phát luồng P2P</string>
     <string name="p2p_consent_body">Nguồn phát này sử dụng công nghệ ngang hàng (P2P)\n\nKhi bật P2P, bạn xác nhận và đồng ý rằng:\n\n• Địa chỉ IP của bạn sẽ hiển thị với các peer khác trong mạng.\n• Bạn tự chịu trách nhiệm về nội dung mình truy cập.\n• Bạn xác nhận mình có quyền hợp pháp để phát nội dung này tại khu vực của mình.\n• Nuvio không lưu trữ, phân phối hoặc kiểm soát bất kỳ nội dung P2P nào.\n• Nuvio không chịu trách nhiệm cho bất kỳ hậu quả pháp lý nào phát sinh từ việc sử dụng P2P.\n\nBạn tự chịu mọi rủi ro khi sử dụng tính năng này. Có thể tắt P2P bất cứ lúc nào trong phần Cài đặt</string>
     <string name="p2p_consent_enable">Bật P2P</string>
@@ -2556,10 +2456,6 @@
     <string name="movie_status_post_production">Hậu kỳ</string>
     <string name="cd_switch_player_engine">Chuyển lõi trình phát</string>
     <string name="cd_stream_info">Thông tin luồng</string>
-    <string name="player_engine_switching_manual_message">Đang chuyển sang %1$s...</string>
-    <string name="player_engine_switching_automatic_message">Phát lại thất bại – đang chuyển sang %1$s...</string>
-    <string name="player_engine_switch_title">Chuyển sang %1$s?</string>
-    <string name="player_engine_switch_message">Video sẽ tải lại từ vị trí hiện tại của bạn.</string>
     <string name="stream_info_section_source">NGUỒN</string>
     <string name="stream_info_section_video">VIDEO</string>
     <string name="stream_info_section_audio">ÂM THANH</string>
@@ -2601,8 +2497,6 @@
     <string name="settings_playback_page_subtitles_description">Ngôn ngữ, kiểu và kết xuất</string>
     <string name="settings_playback_page_video">Video</string>
     <string name="settings_playback_page_video_description">Giải mã, đầu ra video và HDR</string>
-    <string name="settings_playback_page_buffer">Bộ đệm và bộ nhớ đệm</string>
-    <string name="settings_playback_page_buffer_description">Bộ nhớ, bộ đệm và bộ nhớ đệm trên đĩa</string>
     <string name="settings_playback_page_p2p">Phát luồng P2P</string>
     <string name="settings_playback_page_p2p_description">Phát lại torrent, cấu hình và bộ nhớ đệm</string>
     <string name="settings_appearance_description">Chủ đề, biểu tượng ứng dụng và ngôn ngữ</string>
@@ -2650,6 +2544,4 @@
         <item quantity="one">%1$d tập</item>
         <item quantity="other">%1$d tập</item>
     </plurals>
-    <string name="player_android_libmpv_output_gpu_next_desc">Trình kết xuất libmpv hiện đại với xử lý chất lượng cao hơn.</string>
-    <string name="player_android_libmpv_output_gpu_desc">Trình kết xuất tương thích cho thiết bị gặp sự cố với GPU next.</string>
 </resources>

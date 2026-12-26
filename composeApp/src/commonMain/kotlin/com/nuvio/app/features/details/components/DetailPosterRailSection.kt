@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.isDesktop
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.nuvioShelfHoverOverdraw
@@ -58,7 +57,7 @@ fun DetailPosterRailSection(
         TmdbSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
 
-    val rowHoverInset = if (isDesktop) DetailRailHoverInset else 0.dp
+    val rowHoverInset = DetailRailHoverInset
     val rowEdgePadding = headerHorizontalPadding + horizontalScrollPadding + rowHoverInset
 
     Column(modifier = modifier.fillMaxWidth()) {

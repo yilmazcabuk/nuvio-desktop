@@ -36,7 +36,6 @@ internal fun StreamInfoOverlay(
     addonLogo: String?,
     streamName: String,
     streamDescription: String?,
-    playbackEngine: AndroidPlaybackEngine?,
     serverPlayback: String?,
     mediaInfo: PlayerMediaInfo,
     audioTrack: AudioTrack?,
@@ -85,10 +84,9 @@ internal fun StreamInfoOverlay(
                 if (!streamDescription.isNullOrBlank()) {
                     StreamInfoSecondaryText(streamDescription, Modifier.padding(top = 2.dp))
                 }
-                if (playbackEngine != null || serverPlayback != null) {
+                if (serverPlayback != null) {
                     Spacer(Modifier.height(6.dp))
                     StreamInfoRow {
-                        StreamInfoItem(stringResource(Res.string.stream_info_player_engine), playbackEngine?.label)
                         StreamInfoItem(stringResource(Res.string.stream_info_server), serverPlayback)
                     }
                 }
@@ -273,7 +271,6 @@ internal fun rememberStreamInfoSections(
     addonLogo: String?,
     streamName: String,
     streamDescription: String?,
-    playbackEngine: AndroidPlaybackEngine?,
     serverPlayback: String?,
     mediaInfo: PlayerMediaInfo,
     audioTrack: AudioTrack?,
@@ -290,7 +287,6 @@ internal fun rememberStreamInfoSections(
         subtitle = streamName.takeIf { it.isNotBlank() && it != addonName },
         description = streamDescription?.takeIf { it.isNotBlank() }?.replace("\n", " · "),
         items = items(
-            stringResource(Res.string.stream_info_player_engine) to playbackEngine?.label,
             stringResource(Res.string.stream_info_server) to serverPlayback,
         ),
     )

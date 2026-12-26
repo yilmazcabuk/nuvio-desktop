@@ -5,8 +5,7 @@ import com.nuvio.app.core.storage.ProfileScopedKey
 
 internal object TraktSettingsStorage : ProfilePayloadStorage(
     name = "nuvio_trakt_settings",
-    mobileKey = "trakt_settings_payload",
-    desktopKey = "trakt_settings",
+    payloadKey = "trakt_settings",
 ) {
     private const val pendingWatchProgressSourceKey = "pending_watch_progress_source"
 

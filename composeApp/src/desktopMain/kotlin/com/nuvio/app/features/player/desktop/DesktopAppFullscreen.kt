@@ -1,6 +1,5 @@
 package com.nuvio.app.features.player.desktop
 
-import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
 import co.touchlab.kermit.Logger
@@ -74,35 +73,9 @@ internal fun isDesktopAppFullscreen(window: Window? = null): Boolean =
 internal val desktopFullscreenChanges: StateFlow<Int>
     get() = DesktopAppFullscreen.changes
 
-internal class DesktopAppFullscreenController(
-    private var restoreWindowPlacement: WindowPlacement = WindowPlacement.Floating,
-) {
+internal class DesktopAppFullscreenController {
     private val log = Logger.withTag("DesktopAppFullscreen")
     private var windowsFullscreenState: WindowsFullscreenState? = null
-
-    fun toggle(window: Window, windowState: WindowState) {
-        when (DesktopHostOs.current) {
-            DesktopHostOs.WINDOWS -> toggleWindowsFullscreen(window, windowState)
-            DesktopHostOs.LINUX -> {
-                val device = window.graphicsConfiguration?.device
-                toggleLinuxFullscreen(windowState, device?.fullScreenWindow === window) { fullscreen ->
-                    device?.fullScreenWindow = if (fullscreen) window else null
-                }
-            }
-            else -> toggleComposeFullscreen(window, windowState)
-        }
-    }
-
-    internal fun toggleLinuxFullscreen(
-        windowState: WindowState,
-        deviceFullscreen: Boolean,
-        setDeviceFullscreen: (Boolean) -> Unit,
-    ) {
-        val enter = !deviceFullscreen && windowState.placement != WindowPlacement.Fullscreen
-        if (enter) restoreWindowPlacement = windowState.placement
-        if (deviceFullscreen != enter) setDeviceFullscreen(enter)
-        windowState.placement = if (enter) WindowPlacement.Fullscreen else restoreWindowPlacement
-    }
 
     fun dispose(window: Window) {
         exitWindowsFullscreen(window)
@@ -115,58 +88,14 @@ internal class DesktopAppFullscreenController(
      */
     fun applyRestoredFullscreenState(window: Window, windowState: WindowState, fullscreen: Boolean) {
         if (!fullscreen) return
-        if (DesktopHostOs.current == DesktopHostOs.WINDOWS) {
-            SwingUtilities.invokeLater {
-                enterWindowsFullscreen(window, windowState)
-            }
-        } else {
-            windowState.placement = WindowPlacement.Fullscreen
+        SwingUtilities.invokeLater {
+            enterWindowsFullscreen(window, windowState)
         }
     }
 
-    fun isFullscreen(window: Window, windowState: WindowState): Boolean =
-        when (DesktopHostOs.current) {
-            DesktopHostOs.WINDOWS -> windowsFullscreenState?.window === window
-            DesktopHostOs.LINUX -> windowState.placement == WindowPlacement.Fullscreen ||
-                window.graphicsConfiguration?.device?.fullScreenWindow === window
-            else -> windowState.placement == WindowPlacement.Fullscreen
-        }
+    fun isFullscreen(window: Window): Boolean = windowsFullscreenState?.window === window
 
-    private fun toggleComposeFullscreen(window: Window, windowState: WindowState) {
-        if (isFullscreen(window, windowState)) {
-            if (DesktopHostOs.current == DesktopHostOs.MACOS) {
-                applyMacosComposeFullscreenExit(
-                    restorePlacement = restoreWindowPlacement,
-                    requestNativeFullscreenExit = { requestNativeComposeFullscreenExit(window) },
-                    clearComposeFullscreen = {
-                        (window as? ComposeWindow)?.placement = WindowPlacement.Floating
-                    },
-                    setStatePlacement = { placement ->
-                        windowState.placement = placement
-                    },
-                )
-            } else {
-                windowState.placement = restoreWindowPlacement
-            }
-        } else {
-            restoreWindowPlacement = windowState.placement
-                .takeUnless { it == WindowPlacement.Fullscreen }
-                ?: WindowPlacement.Floating
-            windowState.placement = WindowPlacement.Fullscreen
-        }
-    }
-
-    private fun requestNativeComposeFullscreenExit(window: Window): Boolean {
-        if (DesktopHostOs.current != DesktopHostOs.MACOS) return false
-        return runCatching {
-            NativePlayerBridge.setMacosWindowFullscreen(
-                windowViewPtr = AwtNativeViewResolver.resolveNativeViewPointer(window),
-                fullscreen = false,
-            )
-        }.isSuccess
-    }
-
-    private fun toggleWindowsFullscreen(window: Window, windowState: WindowState) {
+    fun toggle(window: Window, windowState: WindowState) {
         if (windowsFullscreenState?.window === window) {
             exitWindowsFullscreen(window, windowState)
         } else {
@@ -242,28 +171,6 @@ internal class DesktopAppFullscreenController(
     )
 }
 
-/**
- * ComposeWindow does not clear its fullscreen flag when placement is changed directly from
- * Fullscreen to Maximized on macOS. Let AppKit complete its asynchronous fullscreen exit and let
- * Compose's native window listener restore WindowState; writing Maximized during that transition
- * can alter the frame AppKit is restoring. The Compose fallback is only used if the native macOS
- * request cannot be made.
- */
-internal fun applyMacosComposeFullscreenExit(
-    restorePlacement: WindowPlacement,
-    requestNativeFullscreenExit: () -> Boolean,
-    clearComposeFullscreen: () -> Unit,
-    setStatePlacement: (WindowPlacement) -> Unit,
-) {
-    if (requestNativeFullscreenExit()) return
-
-    val targetPlacement = restorePlacement
-        .takeUnless { it == WindowPlacement.Fullscreen }
-        ?: WindowPlacement.Floating
-    clearComposeFullscreen()
-    setStatePlacement(targetPlacement)
-}
-
 internal fun installDesktopAppFullscreenShortcuts(window: Window): () -> Unit {
     val dispatcher = KeyEventDispatcher { event ->
         if (!event.isDesktopAppFullscreenShortcut()) return@KeyEventDispatcher false
@@ -276,14 +183,5 @@ internal fun installDesktopAppFullscreenShortcuts(window: Window): () -> Unit {
     }
 }
 
-private fun KeyEvent.isDesktopAppFullscreenShortcut(): Boolean {
-    if (id != KeyEvent.KEY_PRESSED) return false
-    if (keyCode == KeyEvent.VK_F11) return true
-    if (keyCode != KeyEvent.VK_F) return false
-    val modifiers = modifiersEx
-    val hasMacFullscreenModifiers =
-        modifiers and KeyEvent.META_DOWN_MASK != 0 &&
-            modifiers and KeyEvent.CTRL_DOWN_MASK != 0 &&
-            modifiers and KeyEvent.ALT_DOWN_MASK == 0
-    return hasMacFullscreenModifiers
-}
+private fun KeyEvent.isDesktopAppFullscreenShortcut(): Boolean =
+    id == KeyEvent.KEY_PRESSED && keyCode == KeyEvent.VK_F11

@@ -310,16 +310,7 @@ internal fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, reduceMot
         append(',')
         appendJsonField("isLoading", isLoading)
         append(',')
-        appendJsonField(
-            "pipLabel",
-            if (DesktopHostOs.current == DesktopHostOs.WINDOWS ||
-                DesktopHostOs.current == DesktopHostOs.MACOS
-            ) {
-                pipLabel
-            } else {
-                ""
-            },
-        )
+        appendJsonField("pipLabel", pipLabel)
         append(',')
         appendJsonField("lockLabel", lockLabel)
         append(',')

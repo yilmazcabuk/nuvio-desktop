@@ -1,6 +1,5 @@
 package com.nuvio.app.features.library
 
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,7 +28,6 @@ import com.nuvio.app.core.ui.windowsItemMotion
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.PosterGridRow
 import com.nuvio.app.features.home.components.PosterGridSkeletonRow
-import com.nuvio.app.isWindows
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.library_filter_all_types
 import nuvio.composeapp.generated.resources.library_filter_genre
@@ -247,11 +245,7 @@ internal fun LazyListScope.libraryVerticalSkeletonItems(columns: Int) {
 
 @Composable
 internal fun LazyItemScope.libraryContentTransitionModifier(): Modifier =
-    if (isWindows) windowsItemMotion() else Modifier.animateItem(
-        fadeInSpec = tween(durationMillis = 160),
-        placementSpec = tween(durationMillis = 180),
-        fadeOutSpec = tween(durationMillis = 90),
-    )
+    windowsItemMotion()
 
 @Composable
 private fun librarySortOptionLabel(option: LibrarySortOption): String =

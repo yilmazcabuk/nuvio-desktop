@@ -1,13 +1,11 @@
 package com.nuvio.app.core.deeplink
 
 import com.nuvio.app.core.tracking.ensureTrackingProvidersRegistered
-import com.nuvio.app.features.player.infusePlaybackCallbacks
 import com.nuvio.app.features.tracking.TrackingProviderRegistry
 import io.ktor.http.Url
 import io.ktor.http.encodeURLParameter
 
 internal val AppDeepLinkRepository = RouteAppUrls(
-    playbackCallback = { infusePlaybackCallbacks.handleUrl(it) },
     trackingCallback = { url ->
         ensureTrackingProvidersRegistered()
         TrackingProviderRegistry.handleAuthCallback(url)

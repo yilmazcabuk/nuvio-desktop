@@ -73,10 +73,6 @@ if [[ "$repository_history" == true && "$offline" == false ]]; then
         echo "Repository history mode requires the GitHub CLI unless --offline is used." >&2
         exit 1
     fi
-    if ! command -v jq >/dev/null 2>&1; then
-        echo "Repository history mode requires jq unless --offline is used." >&2
-        exit 1
-    fi
 fi
 
 is_excluded_hash() {
@@ -137,33 +133,34 @@ resolve_username() {
 
 resolve_pull_request() {
     local commit="$1"
-    local response
+    local response base_repo pull_request
 
     response="$(
         gh api \
             -H 'Accept: application/vnd.github+json' \
-            "repos/${repository}/commits/${commit}/pulls"
-    )" || {
-        echo "Could not resolve pull requests for ${commit} in ${repository}." >&2
-        return 1
-    }
-
-    printf '%s' "$response" \
-        | jq -r --arg repository "$repository" '
-            map(select(.base.repo.full_name == $repository and .merged_at != null))
-            | sort_by(.merged_at)
-            | last
-            | if . == null then
-                empty
-              else
-                [
+            "repos/${repository}/commits/${commit}/pulls" \
+            --jq '
+                map(select(.merged_at != null))
+                | sort_by(.merged_at) | reverse[]
+                | [
+                    .base.repo.full_name,
                     (.number | tostring),
                     (.title | gsub("[\t\r\n]+"; " ")),
                     (.user.login // "unknown")
                 ]
                 | @tsv
-              end
-        '
+            '
+    )" || {
+        echo "Could not resolve pull requests for ${commit} in ${repository}." >&2
+        return 1
+    }
+
+    while IFS=$'\t' read -r base_repo pull_request; do
+        if [[ "$base_repo" == "$repository" ]]; then
+            printf '%s' "${pull_request%$'\r'}"
+            break
+        fi
+    done <<< "$response"
 }
 
 seen_subjects=$'\n'

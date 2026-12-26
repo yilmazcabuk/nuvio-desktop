@@ -1,19 +1,5 @@
 package com.nuvio.app.features.player
 
-import com.sun.jna.Platform
-import java.net.StandardProtocolFamily
-import java.net.UnixDomainSocketAddress
-import java.nio.channels.ServerSocketChannel
-import java.nio.file.Files
-import java.nio.file.Path
-import java.nio.file.attribute.PosixFilePermissions
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import org.junit.Assume.assumeFalse
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -63,7 +49,7 @@ class MpvPlaybackMonitorTest {
     }
 
     @Test
-    fun acceptsIinaEncodedUrlsButKeepsEscapedDelimitersDistinct() {
+    fun acceptsEncodedUrlsButKeepsEscapedDelimitersDistinct() {
         val clip = request.copy(sourceUrl = " https://example.test/ق.mp4?token=h%2Bz%3D ", durationMs = 12000)
         val session = MpvEvents(clip, samples::add)
         assertFalse(session.property("path", "\"https://example.test/%D9%82.mp4?token=h%2Bz%3D\""))
@@ -83,50 +69,18 @@ class MpvPlaybackMonitorTest {
 
     @Test
     fun usesDistinctEndpointsBeforeTheMediaArgument() {
-        val paths = listOf(false, true).map { iina ->
+        val paths = List(2) {
             val builder = ProcessBuilder(listOf("player", "--", request.sourceUrl))
-            MpvPlaybackMonitor(request, iina).use { monitor ->
+            MpvPlaybackMonitor(request).use { monitor ->
                 monitor.configure(builder)
                 val option = builder.command()[1]
-                val prefix = if (iina) "--mpv-" else "--"
-                assertTrue(option.startsWith("${prefix}input-ipc-server="))
+                assertTrue(option.startsWith("--input-ipc-server="))
                 assertEquals(request.sourceUrl, builder.command().last())
                 option.substringAfter('=')
             }
         }
         assertEquals(2, paths.distinct().size)
-        if (Platform.isWindows()) {
-            assertTrue(paths.all { it.startsWith("\\\\.\\pipe\\") })
-        } else {
-            assertTrue(paths.none { Files.exists(Path.of(it).parent) })
-        }
-    }
-
-    @Test
-    fun cancellationReleasesAStalledUnixSocket() = runBlocking {
-        assumeFalse(Platform.isWindows())
-        val builder = ProcessBuilder("iina-cli", request.sourceUrl)
-        val process = ProcessBuilder("/usr/bin/true").start()
-        MpvPlaybackMonitor(request, iina = true).use { monitor ->
-            monitor.configure(builder)
-            val path = Path.of(builder.command()[1].substringAfter('='))
-            assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(path.parent)))
-            ServerSocketChannel.open(StandardProtocolFamily.UNIX).use { server ->
-                server.bind(UnixDomainSocketAddress.of(path))
-                server.configureBlocking(false)
-                val observer = launch(Dispatchers.IO) { monitor.observe(process, samples::add) }
-                withTimeout(3000) {
-                    var peer = server.accept()
-                    while (peer == null) {
-                        delay(10)
-                        peer = server.accept()
-                    }
-                    peer.use { observer.cancelAndJoin() }
-                }
-                assertFalse(Files.exists(path.parent))
-            }
-        }
-        assertTrue(samples.isEmpty())
+        assertTrue(paths.all { it.startsWith("\\\\.\\pipe\\") })
     }
 
     private fun started() {

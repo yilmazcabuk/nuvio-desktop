@@ -1,30 +1,6 @@
 package com.nuvio.app.features.player
 
-import androidx.compose.animation.AnimatedVisibility
 import com.nuvio.app.features.party.OwnSeek
-import com.nuvio.app.features.party.PartyMember
-import com.nuvio.app.features.party.AvatarStack
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeContent
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
@@ -33,27 +9,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.party.ActiveParty
 import com.nuvio.app.features.party.PartyAction
-import com.nuvio.app.core.sync.AppForegroundMonitor
-import com.nuvio.app.core.sync.AppVisibility
-import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.party.PartyChat
 import com.nuvio.app.features.party.PartyEvent
 import com.nuvio.app.features.party.PartyMedia
 import com.nuvio.app.features.party.PartyMemberStatus
 import com.nuvio.app.features.party.PartyNotice
-import com.nuvio.app.features.party.PartyPanel
 import com.nuvio.app.features.party.PartyPlayback
 import com.nuvio.app.features.party.PartyRepository
 import com.nuvio.app.features.party.PartySource
@@ -67,10 +29,8 @@ import com.nuvio.app.features.party.shouldPauseOnExit
 import com.nuvio.app.features.party.toPartyStream
 import com.nuvio.app.features.party.PartySync
 import com.nuvio.app.features.party.message
-import com.nuvio.app.features.party.UnreadBadge
 import com.nuvio.app.features.party.messageRes
 import com.nuvio.app.features.party.partyMediaKey
-import com.nuvio.app.isDesktop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -106,18 +66,13 @@ internal fun PlayerScreenRuntime.partyBlocksControl(): Boolean {
 }
 
 internal fun PlayerScreenRuntime.showPartyMessage(message: String) {
-    if (isDesktop) {
-        partyMessage = message
-        partyMessageToken += 1L
-    } else {
-        showGestureMessage(message)
-    }
+    partyMessage = message
+    partyMessageToken += 1L
 }
 
 internal fun PlayerScreenRuntime.openPartyPanel() {
     if (PartyChat.unread.value > 0) showPartyChat = true
     showPartyPanel = true
-    if (!isDesktop) controlsVisible = false
     partyPanelToken += 1L
     controlsActivityTick += 1
 }
@@ -234,7 +189,7 @@ internal fun PlayerScreenRuntime.startParty() {
     scope.launch {
         val error = PartyRepository.create(currentPartyMedia()) ?: return@launch
         val message = getString(error.messageRes)
-        if (isDesktop) showPartyMessage(message) else NuvioToastController.show(message)
+        showPartyMessage(message)
     }
 }
 
@@ -316,15 +271,8 @@ internal fun PlayerScreenRuntime.BindPartyEffects() {
 
     LaunchedEffect(Unit) {
         PartyRepository.events.collect { event ->
-            if (isDesktop) showPartyMessage(event.message())
+            showPartyMessage(event.message())
             if (event is PartyEvent.MediaChanged) handlePartyMediaChange(event.media)
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        if (isDesktop) return@LaunchedEffect
-        AppForegroundMonitor.events().collect { visibility ->
-            partyAppInBackground = visibility == AppVisibility.Background
         }
     }
 
@@ -355,7 +303,7 @@ private class PartyPlaybackAdapter(private val runtime: PlayerScreenRuntime) : P
     override val partyKey get() = runtime.partyKey
     override val hasController get() = runtime.playerController != null
     override val hasError get() = runtime.errorMessage != null
-    override val partyAppInBackground get() = runtime.partyAppInBackground
+    override val partyAppInBackground = false
     override val keepsPlaybackInBackground
         get() = (runtime.playerController as? PlayerSystemControlSource)?.keepsPlaybackInBackground == true
     override val initialLoadCompleted get() = runtime.initialLoadCompleted
@@ -385,58 +333,6 @@ private fun PlayerScreenRuntime.clearPartyNudge(playback: PartyPlayback? = Party
     if (partyRateNudge == null) return
     partyRateNudge = null
     playerController?.setPlaybackSpeed(playback?.rate ?: 1f)
-}
-
-@Composable
-internal fun BoxScope.RenderParty(
-    runtime: PlayerScreenRuntime,
-    panelWidth: Dp,
-    modal: Boolean,
-    panelVisible: Boolean,
-) {
-    val partyState by PartyRepository.state.collectAsStateWithLifecycle()
-    val playback by PartyRepository.playback.collectAsStateWithLifecycle()
-    val unread by PartyChat.unread.collectAsStateWithLifecycle()
-    val notice = rememberPartyNotice()
-    val party = partyState.party
-    runtime.run {
-        if (party != null) {
-            PartyStatusPill(
-                visible = (controlsVisible || partyPillPinned(party, playback, notice)) && !playerControlsLocked && !showPartyPanel,
-                members = party.members,
-                unread = unread,
-                message = partyPillMessage(party, playback, notice),
-                onClick = { openPartyPanel() },
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Top))
-                    .padding(top = metrics.verticalPadding / 4 + 8.dp),
-            )
-        }
-        PartyPanel(
-            visible = panelVisible,
-            width = panelWidth,
-            modal = modal,
-            state = partyState,
-            showChat = showPartyChat,
-            onShowChatChange = { showPartyChat = it },
-            playerMedia = currentPartyMedia(),
-            isSupported = PartyRepository.available.collectAsStateWithLifecycle().value,
-            canStart = PartyRepository.canUse,
-            onStart = { startParty() },
-            onSwitchParty = { switchPartyMedia() },
-            onWatchWithParty = { watchWithParty() },
-            onLeave = { leaveParty() },
-            onEnd = { endParty() },
-            onRemove = { member -> PartyRepository.removeMember(member.id) },
-            onHostOnlyChange = { enabled -> PartyRepository.setHostOnly(enabled) },
-            canShareStream = currentPartyStream() != null,
-            onSharingChange = { enabled -> PartyRepository.setSharing(enabled) },
-            behindMs = if (partyBehind) partyBehindMs ?: 0L else null,
-            onCatchUp = { catchUpWithParty() },
-            onDismiss = { showPartyPanel = false },
-        )
-    }
 }
 
 @Composable
@@ -482,60 +378,6 @@ private fun ActiveParty.waitingNames(playback: PartyPlayback?): List<String> {
     return PartySync.waitingMemberIds(this, emptySet())
         .filter { it != memberId }
         .mapNotNull { id -> member(id)?.displayName }
-}
-
-@Composable
-private fun PartyStatusPill(
-    visible: Boolean,
-    members: List<PartyMember>,
-    unread: Int,
-    message: String?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(),
-        exit = fadeOut(),
-        modifier = modifier,
-    ) {
-        Row(
-            modifier = Modifier
-                .clip(CircleShape)
-                .clickable(onClick = onClick)
-                .animateContentSize()
-                .padding(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AvatarStack(
-                members = members,
-                size = 28.dp,
-                ringColor = Color.Black.copy(alpha = 0.5f),
-            )
-            UnreadBadge(count = unread, icon = true)
-            AnimatedContent(
-                targetState = message,
-                transitionSpec = {
-                    (fadeIn(tween(200)) + slideInVertically(tween(240)) { it / 2 }) togetherWith
-                        (fadeOut(tween(120)) + slideOutVertically(tween(160)) { -it / 2 })
-                },
-            ) { text ->
-                if (text != null) {
-                    Text(
-                        text = text,
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            shadow = Shadow(color = Color.Black.copy(alpha = 0.8f), blurRadius = 12f),
-                        ),
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-    }
 }
 
 private val NOTICE_DURATION = 3_000.milliseconds

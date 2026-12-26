@@ -6,12 +6,12 @@ import kotlin.test.assertNull
 
 class RouteAppUrlsTest {
     @Test
-    fun playbackHasPriorityAndConsumingAnOlderLinkCannotEraseANewerLink() {
+    fun blankUrlsAreIgnoredAndConsumingAnOlderLinkCannotEraseANewerLink() {
         val tracked = mutableListOf<String>()
-        val router = RouteAppUrls({ it == "playback" }, { tracked += it }) {
+        val router = RouteAppUrls({ tracked += it }) {
             if (it == "downloads") AppDeepLink.Downloads else AppDeepLink.Party("ABC123")
         }
-        router.handleUrl(" playback ")
+        router.handleUrl("  ")
         assertNull(router.pendingDeepLink.value)
         router.handleUrl("downloads")
         router.handleUrl("party")

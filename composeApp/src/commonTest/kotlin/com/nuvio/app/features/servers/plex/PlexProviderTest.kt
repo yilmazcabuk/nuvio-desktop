@@ -242,7 +242,7 @@ class PlexProviderTest {
     }
 
     @Test
-    fun aFormatExoPlayerCannotPlayGoesStraightToPlexsConversion() = runTest {
+    fun unsupportedFormatsUsePlexConversion() = runTest {
         val (plex, http) = provider { request ->
             when (request.url.encodedPath) {
                 "/video/:/transcode/universal/decision" ->
@@ -258,7 +258,7 @@ class PlexProviderTest {
     }
 
     @Test
-    fun aFormatExoPlayerCanPlayIsPlayedDirectly() = runTest {
+    fun supportedFormatsPlayDirectly() = runTest {
         val (plex, _) = provider { request ->
             if (request.url.encodedPath.startsWith("/library/parts/")) {
                 206 to "x"

@@ -47,11 +47,6 @@
     <string name="addons_configure">Konfiguriraj dodatak</string>
     <string name="addons_delete">Izbriši dodatak</string>
     <string name="addons_delete_confirm_title">Izbrisati dodatak?</string>
-    <string name="addons_appstore_add_description">Povežite svoju medijateku u Nuvio pomoću dodataka koje koristite.</string>
-    <string name="addons_appstore_empty_subtitle">Dodajte dodatak kako biste započeli s izgradnjom svoje medijateke.</string>
-    <string name="addons_appstore_empty_title">Prilagodite Nuvio sebi.</string>
-    <string name="addons_appstore_input_placeholder">URL dodatka</string>
-    <string name="addons_appstore_install_button">Dodaj dodatak</string>
     <string name="store_empty_unavailable_title">Ovdje još nema ničega</string>
     <string name="store_empty_unavailable_message">Vaši trenutni dodaci nemaju ništa za prikazati ovdje.</string>
     <string name="addons_empty_subtitle">Dodajte URL manifesta kako biste započeli učitavanje kataloga, metapodataka, streamova ili titlova u Nuvio.</string>
@@ -528,9 +523,7 @@
     <string name="compose_settings_root_check_updates_description">Preuzmite najnovije izdanje</string>
     <string name="compose_settings_root_check_updates_title">Provjeri ažuriranja</string>
     <string name="compose_settings_root_content_discovery_description">Upravljajte dodacima i izvorima za otkrivanje.</string>
-    <string name="compose_settings_root_content_discovery_description_appstore">Upravljajte dodacima i odaberite što se prikazuje u Nuviju.</string>
     <string name="compose_settings_root_downloads_description">Upravljajte preuzetim filmovima i epizodama.</string>
-    <string name="compose_settings_root_downloads_description_appstore">Upravljajte onime što ste spremili na ovaj uređaj.</string>
     <string name="compose_settings_root_downloads_title">Preuzimanja</string>
     <string name="compose_settings_root_general_section">OPĆENITO</string>
     <string name="compose_settings_root_integrations_description">Upravljajte dostupnim integracijama</string>
@@ -550,15 +543,10 @@
     <string name="settings_advanced_remember_last_profile">Zapamti zadnji profil</string>
     <string name="settings_advanced_remember_last_profile_description">Zapamti zadnji odabrani profil pri pokretanju</string>
     <string name="settings_advanced_sentry_reports">Sentry izvješća o rušenju</string>
-    <string name="settings_advanced_sentry_reports_subtitle">Šalji izvješća o rušenjima i ANR-ovima uz siguran kontekst. Uključeno prema zadanim postavkama.</string>
     <string name="sentry_enable_dialog_title">Uključiti izvješća o rušenju?</string>
-    <string name="sentry_enable_dialog_subtitle">Izvješća o rušenju pomažu u prepoznavanju kvarova specifičnih za uređaj bez potrebe za reprodukcijom problema putem ADB zapisnika.</string>
     <string name="sentry_disable_dialog_title">Isključiti izvješća o rušenju?</string>
-    <string name="sentry_disable_dialog_subtitle">Buduća rušenja i trenutni ANR-ovi s ovog uređaja neće se prijavljivati. To može znatno otežati ispravljanje pogrešaka specifičnih za uređaj.</string>
     <string name="sentry_help_title">Kako to pomaže</string>
-    <string name="sentry_help_body">Izvješća se grupiraju prema verziji aplikacije, modelu uređaja, verziji Androida i tragu stoga kako bi se najčešća stvarna rušenja mogla prva popraviti.</string>
     <string name="sentry_sent_title">Šalje se</string>
-    <string name="sentry_sent_body">Rušenja, trenutni ANR-ovi, tragovi stoga, verzija aplikacije, vrsta međuverzije, varijanta, metapodaci uređaja i OS-a, te sigurni mrežni tragovi s metodom, poslužiteljem, putanjom, statusom, trajanjem i vrstom iznimke.</string>
     <string name="sentry_not_sent_title">Ne šalje se</string>
     <string name="sentry_not_sent_body">Lozinke, pristupni tokeni, tokeni za osvježavanje, tijela zahtjeva, tijela odgovora, zaglavlja, kolačići, snimke zaslona, hijerarhija prikaza, snimka sesije, sirova dijagnostika i vrijednosti upita ili fragmenata URL-a streama.</string>
     <string name="sentry_keep_enabled">Ostavi uključeno</string>
@@ -593,12 +581,6 @@
     <string name="settings_licenses_attributions_mdblist_body">Nuvio koristi MDBList za ocjene, povijest gledanja i praćenje reprodukcije. Nuvio nije povezan s MDBListom niti ga MDBList podržava.</string>
     <string name="settings_licenses_attributions_introdb_title">IntroDB</string>
     <string name="settings_licenses_attributions_introdb_body">Nuvio koristi IntroDB API za vremenske oznake uvoda, rekapitulacija, odjavnih špica i najava koje pruža zajednica, a koje se koriste za kontrole preskakanja. Nuvio nije povezan s IntroDB-om niti ga IntroDB podržava.</string>
-    <string name="settings_licenses_attributions_mpvkit_title">MPVKit</string>
-    <string name="settings_licenses_attributions_mpvkit_body">Koristi se za reprodukciju na iOS verzijama.</string>
-    <string name="settings_licenses_attributions_mpvkit_license">Sam izvorni kôd MPVKit licenciran je pod LGPL v3.0. Paketi MPVKit, uključujući biblioteke libmpv i FFmpeg, također su licencirani pod LGPL v3.0.</string>
-    <string name="settings_licenses_attributions_exoplayer_title">AndroidX Media3 ExoPlayer 1.8.0</string>
-    <string name="settings_licenses_attributions_exoplayer_body">Koristi se za reprodukciju na Android verzijama.</string>
-    <string name="settings_licenses_attributions_exoplayer_license">Licencirano pod licencom Apache License, verzija 2.0.</string>
     <string name="compose_trakt_list_picker_loading">Učitavanje vaših Trakt popisa…</string>
     <string name="compose_trakt_list_picker_subtitle">Odaberite gdje želite spremiti ovaj naslov na Traktu</string>
     <string name="compose_tracking_list_picker_loading">Učitavanje popisa…</string>
@@ -661,8 +643,8 @@
     <string name="settings_appearance_amoled_description">Koristi potpuno crne pozadine za OLED zaslone.</string>
     <string name="settings_appearance_app_icon">Ikona aplikacije</string>
     <string name="settings_appearance_app_icon_arctic_blue">Arktičko plava</string>
-    <string name="settings_appearance_app_icon_android_confirmation_message">Promjena na %1$s zatvorit će Nuvio. Dodirnite U redu za nastavak.</string>
-    <string name="settings_appearance_app_icon_android_confirmation_title">Promijeniti ikonu aplikacije?</string>
+    <string name="settings_appearance_app_icon_confirmation_message">Promjena na %1$s zatvorit će Nuvio. Dodirnite U redu za nastavak.</string>
+    <string name="settings_appearance_app_icon_confirmation_title">Promijeniti ikonu aplikacije?</string>
     <string name="settings_appearance_app_icon_change_failed">Ikona se nije mogla promijeniti. Pokušajte ponovno.</string>
     <string name="settings_appearance_app_icon_copper">Bakrena</string>
     <string name="settings_appearance_app_icon_emerald">Smaragdna</string>
@@ -689,8 +671,6 @@
     <string name="settings_nav_bar_style_compact">Uvijek kompaktno</string>
     <string name="settings_nav_bar_style_classic">Klasično</string>
     <string name="settings_appearance_continue_watching_description">Postavke za odjeljak Nastavi gledati.</string>
-    <string name="settings_appearance_liquid_glass">Tekuće staklo</string>
-    <string name="settings_appearance_liquid_glass_description">Koristi izvornu iPhone traku s karticama na sustavu iOS 26 i novijima.</string>
     <string name="settings_appearance_poster_customization_description">Prilagodite širinu kartice i zaobljenost kuteva.</string>
     <string name="settings_appearance_section_display">ZASLON</string>
     <string name="settings_appearance_section_home">POČETNA</string>
@@ -836,7 +816,6 @@
     <string name="settings_content_discovery_recent_searches">Nedavna pretraživanja</string>
     <string name="settings_content_discovery_recent_searches_description">Spremaj nedavna pretraživanja i prikaži ih kada je traka za pretraživanje u fokusu.</string>
     <string name="settings_content_discovery_addons_description">Instalirajte, uklonite, osvježite i sortirajte svoje izvore sadržaja.</string>
-    <string name="settings_content_discovery_addons_description_appstore">Dodajte i upravljajte dodacima koje koristite s aplikacijom Nuvio.</string>
     <string name="settings_content_discovery_plugins_description">Instalirajte repozitorije JavaScript strugača i interno testirajte pružatelje.</string>
     <string name="settings_content_discovery_homescreen_description">Prilagodite izgled početnog zaslona, vidljivost sadržaja i ponašanje plakata</string>
     <string name="settings_content_discovery_meta_screen_description">Postavke za zaslone s pojedinostima i epizodama.</string>
@@ -1081,8 +1060,6 @@
     <string name="settings_playback_enable_libass_description">Eksperimentalno: napredno renderiranje ASS/SSA (stilovi, pozicioniranje, animacije)</string>
     <string name="settings_playback_external_player">Vanjski reproduktor</string>
     <string name="settings_playback_external_player_app">Aplikacija vanjskog reproduktora</string>
-    <string name="settings_playback_external_player_description_android">Otvori novu reprodukciju pomoću zadane video aplikacije za Android ili birača sustava.</string>
-    <string name="settings_playback_external_player_description_ios">Otvori novu reprodukciju s odabranim instaliranim reproduktorom.</string>
     <string name="settings_playback_external_player_forward_subtitles">Proslijedi titlove vanjskom reproduktoru</string>
     <string name="settings_playback_external_player_forward_subtitles_description">Dohvati titlove dodataka na vašem željenom jeziku i proslijedi ih vanjskom reproduktoru.</string>
     <string name="settings_playback_external_player_send_skip_segments">Pošalji vremenske oznake za uvod i odjavu</string>
@@ -1152,10 +1129,6 @@
     <string name="settings_playback_secondary_audio_language">Sekundarni jezik zvuka</string>
     <string name="settings_playback_secondary_subtitle_language">Sekundarni željeni jezik</string>
     <string name="settings_playback_section_decoder">DEKODER</string>
-    <string name="settings_playback_engine">Pogon reprodukcije</string>
-    <string name="settings_playback_engine_auto_description">ExoPlayer za filmove i serije · MPV za anime</string>
-    <string name="settings_playback_engine_exoplayer_description">Koristi ExoPlayer i Android Media3 dekodere.</string>
-    <string name="settings_playback_engine_libmpv_description">Koristi libmpv za reprodukciju na Androidu.</string>
     <string name="settings_playback_libmpv_video_output">libmpv renderer</string>
     <string name="settings_playback_libmpv_video_output_dialog">libmpv renderiranje</string>
     <string name="settings_playback_libmpv_hardware_decoding">libmpv hardversko dekodiranje</string>
@@ -1222,31 +1195,6 @@
     <string name="settings_playback_timeout_instant">Trenutačno</string>
     <string name="settings_playback_timeout_seconds">%1$ss</string>
     <string name="settings_playback_timeout_unlimited">Neograničeno</string>
-    <string name="settings_playback_tunneled_playback">Tunelirana reprodukcija</string>
-    <string name="settings_playback_tunneled_playback_description">Hardverska sinkronizacija zvuka i slike. Može poboljšati reprodukciju na nekim Android TV uređajima</string>
-    <string name="settings_playback_exo_native_memory">Izvorna memorija ExoPlayera</string>
-    <string name="settings_playback_exo_native_memory_description">Čuvaj podmemorije reprodukcije u izvornoj memoriji umjesto u Java hrpi, kako bi velike datoteke mogle dalje učitavati bez pritiska na memoriju.</string>
-    <string name="settings_playback_exo_native_memory_unsupported">Ovaj uređaj ne podržava izvornu memoriju za reprodukciju.</string>
-    <string name="settings_playback_exo_native_memory_device">Memorija uređaja: %1$s. Sigurna granica podmemorije: %2$d MB.</string>
-    <string name="settings_playback_buffer_custom">Prilagođene podmemorije reprodukcije</string>
-    <string name="settings_playback_buffer_custom_description">Zamijeni podmemoriju reproduktora. Kada je isključeno, ExoPlayer koristi uobičajenu podmemoriju ili zadane vrijednosti izvorne memorije ako je ta opcija uključena.</string>
-    <string name="settings_playback_buffer_warning">Ove vrijednosti određuju koliko se podataka učitava prije i tijekom reprodukcije. Premala vrijednost može uzrokovati zastoj, a prevelika troši više memorije.</string>
-    <string name="settings_playback_buffer_min">Minimalna podmemorija</string>
-    <string name="settings_playback_buffer_max">Maksimalna podmemorija</string>
-    <string name="settings_playback_buffer_initial">Početna podmemorija</string>
-    <string name="settings_playback_buffer_rebuffer">Podmemorija nakon zastoja</string>
-    <string name="settings_playback_buffer_back">Podmemorija unatrag</string>
-    <string name="settings_playback_buffer_target">Ciljana veličina podmemorije</string>
-    <string name="settings_playback_buffer_seconds">%1$d s</string>
-    <string name="settings_playback_buffer_same_as_min">%1$d s (isto kao min)</string>
-    <string name="settings_playback_buffer_target_warning">Iznad sigurne granice od %1$d MB. Reprodukcija može ostati bez memorije.</string>
-    <string name="settings_playback_vod_cache">VOD predmemorija na disku</string>
-    <string name="settings_playback_vod_cache_description">Sprema trenutačni progresivni stream na disk. Premotavanje unatrag ostaje trenutačno i izvan podmemorije u radnoj memoriji, a kratki prekidi mreže ne prekidaju reprodukciju. HLS i DASH se ne predmemoriraju.</string>
-    <string name="settings_playback_vod_cache_auto_size">Automatska veličina</string>
-    <string name="settings_playback_vod_cache_auto_size_description">Veličina predmemorije određuje se prema slobodnom prostoru na disku. Isključite za odabir veličine.</string>
-    <string name="settings_playback_vod_cache_size">Veličina VOD predmemorije</string>
-    <string name="settings_playback_vod_cache_size_value">%1$d MB</string>
-    <string name="settings_playback_vod_cache_warning">Pisanje na disk traje dok se reproducira predmemorirani stream. Nova veličina primjenjuje se pri sljedećem pokretanju aplikacije.</string>
     <string name="settings_tmdb_api_key_label">API ključ</string>
     <string name="settings_tmdb_api_key_override_description">Koristite vlastiti TMDB API ključ ili ostavite prazno za zadani.</string>
     <string name="settings_tmdb_personal_api_key">Osobni API ključ</string>
@@ -2020,46 +1968,10 @@
     <string name="player_action_video_settings">Video postavke</string>
     <!-- Medijateka u oblaku -->
     <string name="cloud_library_provider_unavailable">Medijateka u oblaku nije dostupna za %1$s.</string>
-    <!-- Modalni prozor za iOS video postavke -->
-    <string name="player_video_settings_title">Video</string>
-    <string name="player_video_settings_reset_tuning">Poništi prilagodbe</string>
-    <string name="player_video_settings_output_preset">Predložak izlaza</string>
-    <string name="player_video_settings_hdr_peak_detection">Detekcija vršnog HDR-a</string>
-    <string name="player_video_settings_hdr_peak_detection_desc">Procijeni vršnu HDR svjetlinu kada su metapodaci netočni ili nedostaju.</string>
-    <string name="player_video_settings_tone_mapping">Mapiranje tonova</string>
-    <string name="player_video_settings_deband">Uklanjanje pruga (Deband)</string>
-    <string name="player_video_settings_deband_desc">Smanji pojavu linija boja uz manji utjecaj na performanse.</string>
-    <string name="player_video_settings_interpolation">Interpolacija kadrova</string>
-    <string name="player_video_settings_interpolation_desc">Glatko kretanje kada mpv može čisto koristiti sinkronizaciju zaslona.</string>
-    <string name="player_video_settings_brightness">Svjetlina</string>
-    <string name="player_video_settings_contrast">Kontrast</string>
-    <string name="player_video_settings_saturation">Zasićenost</string>
-    <string name="player_video_settings_gamma">Gama</string>
-    <!-- iOS predlošci video izlaza -->
-    <string name="player_ios_preset_native_edr_label">Izvorni EDR</string>
-    <string name="player_ios_preset_native_edr_desc">Najbolje za iPhone i iPad uređaje s podrškom za HDR.</string>
-    <string name="player_ios_preset_sdr_tone_mapped_label">SDR mapiran tonovima</string>
-    <string name="player_ios_preset_sdr_tone_mapped_desc">Predvidljiviji bijeli i crni tonovi na SDR zaslonima.</string>
-    <string name="player_ios_preset_compatibility_label">Kompatibilnost</string>
-    <string name="player_ios_preset_compatibility_desc">Najbliže starijem ponašanju iOS MPV-a.</string>
-    <string name="player_ios_preset_custom_label">Prilagođeno</string>
-    <string name="player_ios_preset_custom_desc">Koristite svoje napredne vrijednosti u nastavku.</string>
-    <string name="player_ios_hardware_decoder_off">Isključeno</string>
-    <!-- Postavke reprodukcije za iOS video izlaz -->
-    <string name="settings_playback_ios_video_output">iOS VIDEO IZLAZ</string>
-    <string name="settings_playback_ios_hardware_decoder">Hardverski dekoder</string>
-    <string name="settings_playback_ios_extended_dynamic_range">Prošireni dinamički raspon</string>
-    <string name="settings_playback_ios_extended_dynamic_range_desc">Zadani Metal način izlaza za nove sesije reprodukcije.</string>
-    <string name="settings_playback_ios_display_color_hint">Savjet o prostoru boja zaslona</string>
-    <string name="settings_playback_ios_display_color_hint_desc">Dopusti mpv-u da prema zadanim postavkama cilja aktivni prostor boja zaslona.</string>
-    <string name="settings_playback_ios_target_primaries">Ciljne primarne boje</string>
-    <string name="settings_playback_ios_target_transfer">Ciljni prijenos</string>
-    <!-- Postavke reprodukcije za iOS audio izlaz -->
-    <string name="settings_playback_ios_audio_output_section">iOS AUDIO IZLAZ</string>
-    <string name="settings_playback_ios_audio_output">Audio izlaz</string>
-    <string name="settings_playback_ios_audio_output_auto_desc">Koristi AudioUnit dok je AVFoundation izlaz privremeno onemogućen.</string>
-    <string name="settings_playback_ios_audio_output_avfoundation_desc">Eksperimentalna podrška za prostorni zvuk i višekanalni izlaz.</string>
-    <string name="settings_playback_ios_audio_output_audiounit_desc">Koristi standardni AudioUnit izlaz.</string>
+
+
+
+
     <!-- Debrid upravljanje rezultatima -->
     <string name="settings_debrid_section_result_management">UPRAVLJANJE REZULTATIMA</string>
     <string name="settings_debrid_max_results">Maksimalan broj rezultata</string>
@@ -2158,11 +2070,7 @@
     <string name="submit_intro_end_time">ZAVRŠNO VRIJEME (MM:SS)</string>
     <string name="submit_intro_submit">Pošalji</string>
     <string name="submit_intro_capture">Snimi</string>
-    <!-- iOS napredna reprodukcija -->
-    <string name="settings_playback_ios_hw_decoder_dialog">Hardverski dekoder</string>
-    <string name="settings_playback_ios_audio_output_dialog">Audio izlaz</string>
-    <string name="settings_playback_ios_target_primaries_dialog">Ciljne primarne boje</string>
-    <string name="settings_playback_ios_target_transfer_dialog">Ciljni prijenos</string>
+
     <!-- Uređivač zbirki -->
     <string name="collections_editor_resolved_trakt_list">Razriješeni Trakt popis</string>
     <string name="collections_editor_tmdb_discover">TMDB otkrivanje</string>
@@ -2327,7 +2235,6 @@
     <string name="cw_new_season">Nova sezona</string>
     <!-- 4. prolaz — platformski predlošci i dinamičke zamjene naslova -->
     <string name="collections_editor_trakt_list_title_format">Trakt popis %1$s</string>
-    <string name="external_player_android_system">Android sistemski reproduktor</string>
     <string name="p2p_consent_title">P2P streaming</string>
     <string name="p2p_consent_body">Ovaj stream koristi peer-to-peer (P2P) tehnologiju. Omogućavanjem P2P-a potvrđujete i prihvaćate da:\n\n• Vaša IP adresa bit će vidljiva drugim korisnicima u mreži\n• Isključivo ste sami odgovorni za sadržaj kojem pristupate\n• Potvrđujete da imate zakonsko pravo reproducirati ovaj sadržaj u svojoj jurisdikciji\n• Nuvio ne ugošćuje, ne distribuira niti kontrolira bilo kakav P2P sadržaj\n• Nuvio ne snosi odgovornost za pravne posljedice koje proizlaze iz vašeg korištenja P2P reprodukcije\n\nOvu značajku koristite isključivo na vlastitu odgovornost. P2P možete onemogućiti u bilo kojem trenutku u Postavkama.</string>
     <string name="p2p_consent_enable">Omogući P2P</string>
@@ -2459,9 +2366,6 @@
     <string name="movie_status_post_production">Postprodukcija</string>
     <string name="cd_switch_player_engine">Promijeni pogon reprodukcije</string>
     <string name="cd_stream_info">Informacije o streamu</string>
-    <string name="player_engine_switching_manual_message">Prebacivanje na %1$s…</string>
-    <string name="player_engine_switch_title">Prebaciti na %1$s?</string>
-    <string name="player_engine_switch_message">Video će se ponovno učitati s trenutačne pozicije.</string>
     <string name="stream_info_section_source">IZVOR</string>
     <string name="stream_info_section_video">VIDEO</string>
     <string name="stream_info_section_audio">ZVUK</string>
@@ -2479,6 +2383,4 @@
     <string name="stream_info_subtitle_source_embedded">Ugrađeno</string>
     <string name="stream_info_player_engine">Pogon reprodukcije</string>
     <string name="stream_info_server">Poslužitelj</string>
-    <string name="player_android_libmpv_output_gpu_next_desc">Moderan libmpv renderer s kvalitetnijom obradom.</string>
-    <string name="player_android_libmpv_output_gpu_desc">Kompatibilnostni renderer za uređaje s problemima s GPU next.</string>
 </resources>

@@ -4,7 +4,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 
-/** The desktop runs the engine as a child process, as Android does; see [DesktopUsenetEngineBinary]. */
 internal actual val platformUsenetOperations: UsenetOperations = object : JvmUsenetPlatform() {
     private val sourceStorage by lazy { DesktopUsenetSourceStorage() }
     private val engineStorage by lazy { DesktopUsenetEngineSettingsStorage() }
@@ -14,7 +13,6 @@ internal actual val platformUsenetOperations: UsenetOperations = object : JvmUse
     override fun createHost(): UsenetEngineHost = DesktopUsenetEngineHost()
     override val unavailableReason = "Usenet is not available on this computer"
 
-    // Nothing to wait for on the desktop: its storage needs no app context, unlike Android's.
     override val ready: Boolean get() = isSupported
 
     init {

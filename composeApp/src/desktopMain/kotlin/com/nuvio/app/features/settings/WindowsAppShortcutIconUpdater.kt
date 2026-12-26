@@ -1,6 +1,5 @@
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.features.player.desktop.DesktopHostOs
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
@@ -11,7 +10,6 @@ import kotlinx.coroutines.withContext
 
 internal object WindowsAppShortcutIconUpdater {
     suspend fun refreshCachedIcon(icon: AppIconOption) {
-        if (DesktopHostOs.current != DesktopHostOs.WINDOWS) return
         val local = System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() } ?: return
         withContext(Dispatchers.IO) {
             runCatching { replaceLegacyIcon(icon, Path.of(local, "Nuvio")) }
@@ -44,7 +42,6 @@ internal object WindowsAppShortcutIconUpdater {
     }
 
     private fun update(icon: AppIconOption) {
-        if (DesktopHostOs.current != DesktopHostOs.WINDOWS) return
         runCatching {
             val resource = "${icon.desktopIconPath}.ico"
             val localAppData = knownFolder("LocalApplicationData") ?: return@runCatching

@@ -91,8 +91,6 @@
     <string name="settings_playback_enable_libass_description">சோதனை அம்சம்: மேம்பட்ட ASS/SSA காட்சியமைப்பு (பாணிகள், நிலைநிறுத்தம், அனிமேஷன்கள்)</string>
     <string name="settings_playback_external_player">வெளிப்புற பிளேயர்</string>
     <string name="settings_playback_external_player_app">வெளிப்புற பிளேயர் பயன்பாடு</string>
-    <string name="settings_playback_external_player_description_android">Android-இன் இயல்புநிலை வீடியோ பயன்பாடு அல்லது கணினித் தேர்வி மூலம் புதிய பிளேபேக்கைத் திறக்கவும்.</string>
-    <string name="settings_playback_external_player_description_ios">தேர்ந்தெடுத்த நிறுவப்பட்ட பிளேயரில் புதிய பிளேபேக்கைத் திறக்கவும்.</string>
     <string name="settings_playback_external_player_forward_subtitles">வசன வரிகளை வெளிப்புற பிளேயருக்கு அனுப்பு</string>
     <string name="settings_playback_external_player_forward_subtitles_description">விருப்பமான மொழியில் துணைநிரல் வசன வரிகளைப் பெற்று வெளிப்புற பிளேயருக்கு அனுப்பவும்.</string>
     <string name="settings_playback_external_player_send_skip_segments">Intro மற்றும் Outro நேரக் குறியீடுகளை அனுப்பு</string>

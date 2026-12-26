@@ -3,7 +3,7 @@ package com.nuvio.app.features.player
 import com.nuvio.app.core.storage.PlatformPreferences
 import com.nuvio.app.core.storage.ProfileScopedKey
 
-internal expect object PlayerTrackPreferenceStorage : PlayerTrackPreferences
+internal object PlayerTrackPreferenceStorage : PlayerTrackPreferences()
 
 private const val subtitleTypeKey = "subtitle_type"
 private const val subtitleLanguageKey = "subtitle_language"
@@ -30,7 +30,6 @@ private const val secondaryAddonSubtitleItemIdKey = "secondary_addon_subtitle_it
 private const val secondaryAddonSubtitleAddonNameKey = "secondary_addon_subtitle_addon_name"
 
 internal open class PlayerTrackPreferences(
-    private val platform: PlayerPreferencePlatform,
     protected val store: PlatformPreferences = PlatformPreferences("nuvio_player_track_preferences"),
 ) {
     fun load(contentId: String): PersistedPlayerTrackPreference? {
@@ -58,7 +57,7 @@ internal open class PlayerTrackPreferences(
             secondaryAddonSubtitleItemId = loadString(secondaryAddonSubtitleItemIdKey, id),
             secondaryAddonSubtitleAddonName = loadString(secondaryAddonSubtitleAddonNameKey, id),
         )
-        return platform.selectedTracks(preference)
+        return PlayerPreferencePolicy.selectedTracks(preference)
     }
 
     fun save(contentId: String, preference: PersistedPlayerTrackPreference) {
@@ -121,8 +120,7 @@ internal open class PlayerTrackPreferences(
     fun saveAudioDelayMs(audioOutputKey: String, delayMs: Int) {
         val id = audioOutputKey.normalizedStorageId() ?: return
         val key = scopedKey(audioDelayMsKey, id)
-        val value = platform.audioDelayPreference(delayMs)
-        if (value == null) store.remove(key) else store.putInt(key, value)
+        store.putInt(key, boundedAudioDelayMs(delayMs))
     }
 
     private fun loadString(field: String, contentId: String): String? =

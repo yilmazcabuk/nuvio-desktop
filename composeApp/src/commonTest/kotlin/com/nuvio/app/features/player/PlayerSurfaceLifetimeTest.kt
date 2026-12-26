@@ -35,7 +35,6 @@ class PlayerSurfaceLifetimeTest {
                 hasCurrentSource = false,
                 hasLifecycleController = true,
                 releaseInFlight = false,
-                desktop = true,
             ),
         )
     }
@@ -47,7 +46,6 @@ class PlayerSurfaceLifetimeTest {
                 hasCurrentSource = false,
                 hasLifecycleController = true,
                 releaseInFlight = true,
-                desktop = true,
             ),
         )
     }
@@ -59,19 +57,6 @@ class PlayerSurfaceLifetimeTest {
                 hasCurrentSource = false,
                 hasLifecycleController = false,
                 releaseInFlight = true,
-                desktop = true,
-            ),
-        )
-    }
-
-    @Test
-    fun nonDesktopReleaseDoesNotRetainSurface() {
-        assertFalse(
-            shouldRenderPlayerSurface(
-                hasCurrentSource = false,
-                hasLifecycleController = true,
-                releaseInFlight = true,
-                desktop = false,
             ),
         )
     }
@@ -83,7 +68,6 @@ class PlayerSurfaceLifetimeTest {
                 hasCurrentSource = true,
                 hasLifecycleController = false,
                 releaseInFlight = false,
-                desktop = false,
             ),
         )
     }

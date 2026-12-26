@@ -21,7 +21,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.isWindows
 
 internal data class WindowsMotionSettings(
     val reduced: Boolean = false,
@@ -34,11 +33,11 @@ internal data class WindowsMotionSettings(
 internal val LocalWindowsMotion = compositionLocalOf { WindowsMotionSettings() }
 
 @Composable
-internal fun rememberWindowsMotionEnabled(): Boolean = isWindows && LocalWindowsMotion.current.enabled
+internal fun rememberWindowsMotionEnabled(): Boolean = LocalWindowsMotion.current.enabled
 
 @Composable
 internal fun allowRepeatingMotion(): Boolean =
-    !isWindows || (LocalWindowsMotion.current.enabled && LocalScreenActive.current)
+    LocalWindowsMotion.current.enabled && LocalScreenActive.current
 
 @Composable
 internal fun windowsMotionColor(target: Color): Color {

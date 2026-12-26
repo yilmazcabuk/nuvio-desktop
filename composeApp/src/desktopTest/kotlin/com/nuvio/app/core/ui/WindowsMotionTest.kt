@@ -13,7 +13,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.jelly.JellyFrame
 import com.nuvio.app.core.ui.jelly.JellyMotion
-import com.nuvio.app.isWindows
 import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -50,7 +49,7 @@ class WindowsMotionTest {
         val rest = left()
         compose.runOnIdle { group++ }
         compose.mainClock.advanceTimeBy(48)
-        if (isWindows) assertTrue(left() > rest) else assertEquals(rest, left())
+        assertTrue(left() > rest)
         compose.mainClock.advanceTimeBy(240)
         assertEquals(rest, left())
         compose.runOnIdle { count++ }

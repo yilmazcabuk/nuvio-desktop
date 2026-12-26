@@ -1,7 +1,6 @@
 package com.nuvio.app.features.simkl
 
 import co.touchlab.kermit.Logger
-import com.nuvio.app.isDesktop
 import com.nuvio.app.features.tracking.TrackingAuthProvider
 import com.nuvio.app.features.tracking.TrackingCapability
 import com.nuvio.app.features.tracking.TrackingProviderDescriptor
@@ -20,7 +19,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -104,65 +102,27 @@ object SimklAuthRepository : TrackingAuthProvider {
             return null
         }
 
-        if (isDesktop) {
-            return startPinAuthorization()
-        }
-
-        val material = generateSimklPkceMaterial()
-        SimklAuthStorage.saveCodeVerifier(material.verifier)
-        storedState = storedState.copy(
-            pendingAuthorizationState = material.state,
-            pendingAuthorizationStartedAtEpochMs = SimklPlatformClock.nowEpochMs(),
-        )
-        persistMetadata()
-        publish(error = null)
-        return authorizationUrl(material)
+        return startPinAuthorization()
     }
 
     fun pendingAuthorizationUrl(): String? {
         ensureLoaded()
-        if (isDesktop) {
-            val verificationUrl = storedState.pendingPinVerificationUrl
-                ?.takeIf { storedState.hasPendingPinAuthorization }
-            if (verificationUrl == null) return null
-            if (isSimklPinAuthorizationExpired(
-                    expiresAtEpochMs = storedState.pendingPinExpiresAtEpochMs,
-                    nowEpochMs = SimklPlatformClock.nowEpochMs(),
-                )
-            ) {
-                pinPollingJob?.cancel()
-                clearPendingAuthorization()
-                persistMetadata()
-                publish(error = SimklAuthError.AUTHORIZATION_EXPIRED)
-                return null
-            }
-            startPinPollingIfNeeded()
-            return verificationUrl
-        }
-        val state = storedState.pendingAuthorizationState?.takeIf(String::isNotBlank) ?: return null
-        val verifier = SimklAuthStorage.loadCodeVerifier()?.takeIf(String::isNotBlank) ?: run {
-            clearPendingAuthorization()
-            persistMetadata()
-            publish(error = SimklAuthError.AUTHORIZATION_EXPIRED)
-            return null
-        }
-        if (isSimklAuthorizationExpired(
-                startedAtEpochMs = storedState.pendingAuthorizationStartedAtEpochMs,
+        val verificationUrl = storedState.pendingPinVerificationUrl
+            ?.takeIf { storedState.hasPendingPinAuthorization }
+        if (verificationUrl == null) return null
+        if (isSimklPinAuthorizationExpired(
+                expiresAtEpochMs = storedState.pendingPinExpiresAtEpochMs,
                 nowEpochMs = SimklPlatformClock.nowEpochMs(),
             )
         ) {
+            pinPollingJob?.cancel()
             clearPendingAuthorization()
             persistMetadata()
             publish(error = SimklAuthError.AUTHORIZATION_EXPIRED)
             return null
         }
-        return authorizationUrl(
-            SimklPkceMaterial(
-                verifier = verifier,
-                challenge = SimklPkceCrypto.sha256(verifier.encodeToByteArray()).base64UrlWithoutPadding(),
-                state = state,
-            ),
-        )
+        startPinPollingIfNeeded()
+        return verificationUrl
     }
 
     fun onCancelAuthorization() {
@@ -176,20 +136,7 @@ object SimklAuthRepository : TrackingAuthProvider {
 
     override fun handleAuthCallback(url: String): Boolean {
         ensureLoaded()
-        if (isDesktop) return false
-        return when (val callback = parseSimklAuthCallback(url, SimklConfig.REDIRECT_URI)) {
-            SimklAuthCallback.NotSimkl -> false
-            SimklAuthCallback.Invalid -> {
-                clearPendingAuthorization()
-                persistMetadata()
-                publish(error = SimklAuthError.INVALID_CALLBACK)
-                true
-            }
-            is SimklAuthCallback.AuthorizationCode -> {
-                scope.launch { completeAuthorization(callback) }
-                true
-            }
-        }
+        return false
     }
 
     fun onDisconnectRequested() {
@@ -310,7 +257,7 @@ object SimklAuthRepository : TrackingAuthProvider {
     }
 
     private fun startPinPollingIfNeeded() {
-        if (!isDesktop || !storedState.hasPendingPinAuthorization) return
+        if (!storedState.hasPendingPinAuthorization) return
         if (isSimklPinAuthorizationExpired(
                 expiresAtEpochMs = storedState.pendingPinExpiresAtEpochMs,
                 nowEpochMs = SimklPlatformClock.nowEpochMs(),
@@ -395,7 +342,7 @@ object SimklAuthRepository : TrackingAuthProvider {
     private fun isCurrentPinAuthorization(
         userCode: String,
         generation: Long,
-    ): Boolean = isDesktop &&
+    ): Boolean =
         profileGeneration == generation &&
         storedState.pendingPinUserCode == userCode &&
         storedState.hasPendingPinAuthorization &&
@@ -406,80 +353,6 @@ object SimklAuthRepository : TrackingAuthProvider {
         persistMetadata()
         publish(isLoading = false, error = SimklAuthError.AUTHORIZATION_EXPIRED)
     }
-
-    private suspend fun completeAuthorization(callback: SimklAuthCallback.AuthorizationCode) =
-        authorizationMutex.withLock {
-            publish(isLoading = true, error = null)
-            val expectedState = storedState.pendingAuthorizationState
-            val verifier = SimklAuthStorage.loadCodeVerifier()
-            val isExpired = isSimklAuthorizationExpired(
-                startedAtEpochMs = storedState.pendingAuthorizationStartedAtEpochMs,
-                nowEpochMs = SimklPlatformClock.nowEpochMs(),
-            )
-            if (expectedState.isNullOrBlank() || verifier.isNullOrBlank() || isExpired) {
-                clearPendingAuthorization()
-                persistMetadata()
-                publish(isLoading = false, error = SimklAuthError.AUTHORIZATION_EXPIRED)
-                return@withLock
-            }
-            if (!constantTimeEquals(callback.state, expectedState)) {
-                clearPendingAuthorization()
-                persistMetadata()
-                publish(isLoading = false, error = SimklAuthError.INVALID_CALLBACK_STATE)
-                return@withLock
-            }
-
-            val request = SimklTokenRequest(
-                code = callback.code,
-                clientId = SimklConfig.CLIENT_ID,
-                codeVerifier = verifier,
-                redirectUri = SimklConfig.REDIRECT_URI,
-            )
-            val response = try {
-                SimklApi.client.execute(
-                    SimklApiRequest(
-                        method = SimklHttpMethod.POST,
-                        path = "/oauth/token",
-                        body = json.encodeToString(request),
-                        requiresAuthentication = false,
-                        retryPolicy = SimklRetryPolicy.NEVER,
-                    ),
-                )
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                log.w { "Simkl token exchange failed: ${error.message}" }
-                clearPendingAuthorization()
-                persistMetadata()
-                publish(isLoading = false, error = SimklAuthError.TOKEN_EXCHANGE_FAILED)
-                return@withLock
-            }
-            val token = runCatching { json.decodeFromString<SimklTokenResponse>(response.body) }
-                .getOrNull()
-                ?.takeIf { it.accessToken.isNotBlank() }
-            if (token == null) {
-                clearPendingAuthorization()
-                persistMetadata()
-                publish(isLoading = false, error = SimklAuthError.INVALID_TOKEN_RESPONSE)
-                return@withLock
-            }
-
-            accessToken = token.accessToken
-            SimklAuthStorage.saveAccessToken(token.accessToken)
-            clearPendingAuthorization()
-            storedState = storedState.copy(
-                tokenExpiresAtEpochMs = token.expiresIn
-                    ?.takeIf { seconds -> seconds > 0L }
-                    ?.let { seconds -> SimklPlatformClock.nowEpochMs() + seconds * 1_000L },
-            )
-            persistMetadata()
-            publish(isLoading = false, error = null)
-            fetchAndStoreUserSettings()
-            SimklSyncRepository.refreshAsync(
-                intent = TrackingRefreshIntent.INVALIDATED,
-                origin = SimklRefreshOrigin.AUTHORIZATION,
-            )
-        }
 
     private suspend fun fetchAndStoreUserSettings(activityWatermark: String? = null): Boolean {
         val response = try {
@@ -531,23 +404,12 @@ object SimklAuthRepository : TrackingAuthProvider {
             storedState = SimklStoredAuthState()
             persistMetadata()
         }
-        val hasWrongPlatformAuthorization = if (isDesktop) {
-            !storedState.pendingAuthorizationState.isNullOrBlank()
-        } else {
-            storedState.hasPendingPinAuthorization
-        }
-        val hasExpiredAuthorization = when {
-            storedState.hasPendingPinAuthorization -> isSimklPinAuthorizationExpired(
-                expiresAtEpochMs = storedState.pendingPinExpiresAtEpochMs,
-                nowEpochMs = SimklPlatformClock.nowEpochMs(),
-            )
-            !storedState.pendingAuthorizationState.isNullOrBlank() -> isSimklAuthorizationExpired(
-                startedAtEpochMs = storedState.pendingAuthorizationStartedAtEpochMs,
-                nowEpochMs = SimklPlatformClock.nowEpochMs(),
-            )
-            else -> false
-        }
-        if (hasWrongPlatformAuthorization || hasExpiredAuthorization) {
+        val hasLegacyAuthorization = !storedState.pendingAuthorizationState.isNullOrBlank()
+        val hasExpiredPin = storedState.hasPendingPinAuthorization && isSimklPinAuthorizationExpired(
+            expiresAtEpochMs = storedState.pendingPinExpiresAtEpochMs,
+            nowEpochMs = SimklPlatformClock.nowEpochMs(),
+        )
+        if (hasLegacyAuthorization || hasExpiredPin) {
             clearPendingAuthorization()
             persistMetadata()
         }
@@ -601,7 +463,7 @@ object SimklAuthRepository : TrackingAuthProvider {
             accountId = storedState.accountId,
             tokenExpiresAtEpochMs = storedState.tokenExpiresAtEpochMs,
             pendingAuthorizationStartedAtEpochMs = storedState.pendingAuthorizationStartedAtEpochMs,
-            usesPinFlow = isDesktop,
+            usesPinFlow = true,
             pendingPinUserCode = storedState.pendingPinUserCode,
             pendingPinVerificationUrl = storedState.pendingPinVerificationUrl,
             pendingPinExpiresAtEpochMs = storedState.pendingPinExpiresAtEpochMs,
@@ -609,34 +471,8 @@ object SimklAuthRepository : TrackingAuthProvider {
         )
     }
 
-    private fun authorizationUrl(material: SimklPkceMaterial): String =
-        buildSimklAuthorizationUrl(
-            clientId = SimklConfig.CLIENT_ID,
-            redirectUri = SimklConfig.REDIRECT_URI,
-            appName = SimklConfig.APP_NAME,
-            appVersion = simklAppVersion,
-            material = material,
-        )
-
     private const val TOKEN_EXPIRY_SKEW_MS = 60_000L
 }
-
-@Serializable
-private data class SimklTokenRequest(
-    val code: String,
-    @SerialName("client_id") val clientId: String,
-    @SerialName("code_verifier") val codeVerifier: String,
-    @SerialName("redirect_uri") val redirectUri: String,
-    @SerialName("grant_type") val grantType: String = "authorization_code",
-)
-
-@Serializable
-private data class SimklTokenResponse(
-    @SerialName("access_token") val accessToken: String,
-    @SerialName("token_type") val tokenType: String? = null,
-    val scope: String? = null,
-    @SerialName("expires_in") val expiresIn: Long? = null,
-)
 
 @Serializable
 private data class SimklUserSettingsResponse(

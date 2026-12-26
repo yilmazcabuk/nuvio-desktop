@@ -2,7 +2,6 @@ package com.nuvio.app.features.audiosync
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.storage.DesktopStorage
-import com.nuvio.app.features.player.desktop.DesktopHostOs
 import com.nuvio.app.features.player.desktop.NativePlayerBridge
 import com.sun.jna.Library
 import com.sun.jna.Native
@@ -55,12 +54,7 @@ internal object LibmpvSpotReader : AudioSyncSpotReader {
     private fun candidates(): List<String> {
         NativePlayerBridge.ensureLoaded()
         val directory = NativePlayerBridge.nativeLibraryDirectory
-        return when (DesktopHostOs.current) {
-            DesktopHostOs.WINDOWS -> listOfNotNull(directory?.resolve("libmpv-2.dll")?.absolutePath, "libmpv-2.dll")
-            DesktopHostOs.MACOS -> listOfNotNull(directory?.resolve("libmpv.2.dylib")?.absolutePath, "libmpv.2.dylib")
-            DesktopHostOs.LINUX -> listOf("libmpv.so.2", "libmpv.so")
-            DesktopHostOs.UNKNOWN -> emptyList()
-        }
+        return listOfNotNull(directory?.resolve("libmpv-2.dll")?.absolutePath, "libmpv-2.dll")
     }
 
     override fun isUnmetered(): Boolean = true

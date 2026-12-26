@@ -3,8 +3,6 @@ package com.nuvio.app.features.player
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
-import com.nuvio.app.core.ui.LocalFold
-import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.party.PartyRepository
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.shuffle.EpisodeShuffleRepository
@@ -49,7 +47,6 @@ import com.nuvio.app.features.streams.hasLikelyExpiringPlaybackCredentials
 import com.nuvio.app.features.tracking.TrackingScrobbleAction
 import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
-import com.nuvio.app.isDesktop
 import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
 import com.nuvio.app.features.watching.application.WatchingState
 import kotlinx.coroutines.CancellationException
@@ -89,7 +86,7 @@ private fun rememberNetworkCondition(): NetworkCondition {
 @Composable
 internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     val networkCondition = rememberNetworkCondition()
-    val currentFeedback = liveGestureFeedback ?: gestureFeedback
+    val currentFeedback = gestureFeedback
     LaunchedEffect(currentFeedback) {
         if (currentFeedback != null) {
             renderedGestureFeedback = currentFeedback
@@ -131,7 +128,6 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         cancelNextEpisodeAutoPlay()
         isScrubbingTimeline = false
         scrubbingPositionMs = null
-        liveGestureFeedback = null
         renderedGestureFeedback = null
         lockedOverlayVisible = false
         credentialRefreshJob?.cancel()
@@ -148,7 +144,6 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         accumulatedSeekResetJob?.cancel()
         accumulatedSeekResetJob = null
         accumulatedSeekState = null
-        speedBoostRestoreSpeed = null
         preferredAudioSelectionApplied = false
         appliedAudioPreferences = null
         preferredSubtitleSelectionApplied = false
@@ -264,7 +259,6 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
 
     BindAudioDelayEffects()
     BindAudioAmplificationEffects()
-    BindNightModeEffects()
 
     LaunchedEffect(selectedAddonSubtitleId, useCustomSubtitles, activeSourceUrl) {
         subtitleAutoSyncState = SubtitleAutoSyncUiState()
@@ -413,24 +407,6 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         }
     }
 
-    // A pending carry-over is re-applied as soon as the new engine exposes its tracks; poll
-    // briefly, then give up.
-    LaunchedEffect(playerController, pendingEngineSwitchTrackPreference != null) {
-        if (playerController == null) return@LaunchedEffect
-        if (pendingEngineSwitchTrackPreference == null) return@LaunchedEffect
-
-        repeat(30) {
-            refreshTracks()
-            if (pendingEngineSwitchTrackPreference == null) return@LaunchedEffect
-            delay(300)
-        }
-
-        val pending = pendingEngineSwitchTrackPreference ?: return@LaunchedEffect
-        if (playerController?.playbackEngine == pending.targetEngine) {
-            // The new engine never exposed a matching track: drop the carry-over.
-            clearPendingEngineSwitchTrackPreference()
-        }    }
-
     LaunchedEffect(
         playerController,
         playerControllerSourceUrl,
@@ -463,7 +439,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
             initialSeekApplied = true
             return@LaunchedEffect
         }
-        if (isDesktop && activeInitialPositionMs > 0L) {
+        if (activeInitialPositionMs > 0L) {
             initialSeekApplied = true
             return@LaunchedEffect
         }
@@ -520,8 +496,6 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
 
 @Composable
 private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
-    val folded = LocalFold.current != null
-
     // The engine publishes a playback snapshot every 250ms. Reading the raw snapshot here
     // would restart these effects four times per second, so the state flags and the position
     // are read through a derived state that only changes when the values really change.
@@ -536,31 +510,6 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
                 positionSeconds = snapshot.positionMs / 1000L,
             )
         }
-    }
-
-    LaunchedEffect(
-        folded,
-        controlsVisible,
-        controlsActivityTick,
-        isScrubbingTimeline,
-        snapshotSignals.isPlaying,
-        snapshotSignals.isLoading,
-        showParentalGuide,
-        errorMessage,
-    ) {
-        if (
-            isDesktop ||
-            !controlsVisible ||
-            isScrubbingTimeline ||
-            !playbackSnapshot.isPlaying ||
-            playbackSnapshot.isLoading ||
-            showParentalGuide ||
-            errorMessage != null
-        ) {
-            return@LaunchedEffect
-        }
-        delay(if (folded) 5000 else 3500)
-        controlsVisible = false
     }
 
     LaunchedEffect(playerControlsLocked, lockedOverlayVisible) {
@@ -853,12 +802,8 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
                 publishPartyPlayback(positionMs = seekPositionMs)
                 skipIntervalDismissed = true
                 notification?.let {
-                    if (isDesktop) {
-                        playerNotificationMessage = it
-                        playerNotificationToken += 1L
-                    } else {
-                        NuvioToastController.show(it, AUTO_SKIP_NOTIFICATION_DURATION_MS)
-                    }
+                    playerNotificationMessage = it
+                    playerNotificationToken += 1L
                 }
             }
         }

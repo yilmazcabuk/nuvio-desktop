@@ -36,7 +36,7 @@ object SupabaseProvider {
     private fun createClient(): SupabaseClient {
         val configuration = ServerConfigurationRepository.active.value
         check(!configuration.isNuvioApi) { "Supabase is unavailable on a native Nuvio API server" }
-        val userAgent = "NuvioMobile/${AppVersionConfig.VERSION_NAME.ifBlank { "dev" }}"
+        val userAgent = "NuvioDesktop/${AppVersionConfig.VERSION_NAME.ifBlank { "dev" }}"
         lateinit var client: SupabaseClient
         client = createSupabaseClient(
             supabaseUrl = configuration.backendUrl,

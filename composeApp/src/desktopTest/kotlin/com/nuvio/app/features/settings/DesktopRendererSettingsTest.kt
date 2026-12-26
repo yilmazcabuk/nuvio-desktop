@@ -9,7 +9,6 @@ class DesktopRendererSettingsTest {
     fun `stored OpenGL preference applies on Windows x64`() {
         assertTrue(
             shouldApplyStoredOpenGlRenderer(
-                osName = "Windows 11",
                 osArchitecture = "amd64",
                 environmentRenderer = null,
                 systemPropertyRenderer = null,
@@ -22,7 +21,6 @@ class DesktopRendererSettingsTest {
     fun `renderer overrides take precedence over stored preference`() {
         assertFalse(
             shouldApplyStoredOpenGlRenderer(
-                osName = "Windows 11",
                 osArchitecture = "amd64",
                 environmentRenderer = "DIRECT3D",
                 systemPropertyRenderer = null,
@@ -31,7 +29,6 @@ class DesktopRendererSettingsTest {
         )
         assertFalse(
             shouldApplyStoredOpenGlRenderer(
-                osName = "Windows 11",
                 osArchitecture = "amd64",
                 environmentRenderer = null,
                 systemPropertyRenderer = "SOFTWARE",
@@ -42,13 +39,7 @@ class DesktopRendererSettingsTest {
 
     @Test
     fun `OpenGL setting is unavailable on Windows ARM64`() {
-        assertFalse(supportsWindowsOpenGlRenderer("Windows 11", "aarch64"))
-        assertFalse(supportsWindowsOpenGlRenderer("Windows 11", "arm64"))
-    }
-
-    @Test
-    fun `OpenGL setting is unavailable outside Windows`() {
-        assertFalse(supportsWindowsOpenGlRenderer("Mac OS X", "aarch64"))
-        assertFalse(supportsWindowsOpenGlRenderer("Linux", "amd64"))
+        assertFalse(supportsWindowsOpenGlRenderer("aarch64"))
+        assertFalse(supportsWindowsOpenGlRenderer("arm64"))
     }
 }

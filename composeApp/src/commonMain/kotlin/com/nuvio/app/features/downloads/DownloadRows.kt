@@ -40,7 +40,6 @@ import com.nuvio.app.core.ui.nuvioTypeScale
 import com.nuvio.app.core.ui.rememberWindowsMotionEnabled
 import com.nuvio.app.core.ui.themePalette
 import com.nuvio.app.features.p2p.P2pDownloadStreamStats
-import com.nuvio.app.isWindows
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_resume
 import nuvio.composeapp.generated.resources.action_retry
@@ -72,7 +71,7 @@ internal fun ActiveDownloadRow(
     modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.nuvio
-    val progress = if (isWindows && !rememberWindowsMotionEnabled()) {
+    val progress = if (!rememberWindowsMotionEnabled()) {
         item.progressFraction
     } else {
         animateFloatAsState(targetValue = item.progressFraction, label = "downloadProgress").value

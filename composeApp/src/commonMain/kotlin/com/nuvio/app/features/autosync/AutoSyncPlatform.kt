@@ -2,20 +2,15 @@ package com.nuvio.app.features.autosync
 
 import kotlin.time.TimeSource
 
-/*
- * The few platform services AutoSync needs. Everything else in the AutoSync engine is shared,
- * so Android, iOS and desktop run the same analysis.
- */
-
 private val autoSyncClockOrigin = TimeSource.Monotonic.markNow()
 
-/** Monotonic milliseconds, the shared stand-in for Android's SystemClock.elapsedRealtime(). */
+/** Monotonic milliseconds. */
 internal fun autoSyncElapsedRealtimeMs(): Long = autoSyncClockOrigin.elapsedNow().inWholeMilliseconds
 
 /** Monotonic nanoseconds, the shared stand-in for System.nanoTime(). */
 internal fun autoSyncNanoTime(): Long = autoSyncClockOrigin.elapsedNow().inWholeNanoseconds
 
-/** Which HTTP client a request uses; Android keeps a dedicated client for container indexes. */
+/** Select the HTTP client for each request type. */
 internal enum class AutoSyncHttpClientKind {
     /** Range requests into the video container: short timeouts, follows redirects. */
     CONTAINER_INDEX,

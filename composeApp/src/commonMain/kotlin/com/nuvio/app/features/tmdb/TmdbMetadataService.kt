@@ -1,6 +1,5 @@
 package com.nuvio.app.features.tmdb
 
-import com.nuvio.app.isDesktop
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.httpGetText
@@ -735,7 +734,7 @@ internal fun TmdbDiscoverResult.toCandidate() = TmdbTitleCandidate(
     originalName = originalName,
     poster = buildImageUrl(posterPath, "w500"),
     backdrop = buildImageUrl(backdropPath, "w780"),
-    banner = buildImageUrl(backdropPath, if (isDesktop) "w1280" else "w780"),
+    banner = buildImageUrl(backdropPath, "w1280"),
     overview = overview,
     releaseDate = releaseDate,
     firstAirDate = firstAirDate,

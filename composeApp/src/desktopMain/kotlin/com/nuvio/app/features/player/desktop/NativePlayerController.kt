@@ -32,7 +32,6 @@ import java.awt.event.WindowEvent
 import java.util.concurrent.CountDownLatch
 import javax.swing.SwingUtilities
 import kotlin.concurrent.Volatile
-import kotlin.math.roundToInt
 
 internal typealias NativePlayerCreate = (
     Long,
@@ -92,9 +91,6 @@ internal class NativePlayerController(
         log = log,
         formatLogKey = { it.toPlaybackLogKey() },
     )
-    private var currentNowPlayingTitle: String = ""
-    private var currentNowPlayingSubtitle: String = ""
-    private var currentArtworkUrl: String = ""
 
     @Volatile
     private var handle: Long = 0L
@@ -454,9 +450,6 @@ internal class NativePlayerController(
                         applyRememberedVolume()
                         updateControls(controlsState)
                         setResizeMode(rememberedResizeMode)
-                        if (currentNowPlayingTitle.isNotEmpty() || currentArtworkUrl.isNotEmpty()) {
-                            setNowPlayingMetadata(currentNowPlayingTitle, currentNowPlayingSubtitle, currentArtworkUrl)
-                        }
                         subtitleCoordinator.applyPendingSubtitleSettings()
                         signalStateChanged()
                     }
@@ -606,33 +599,8 @@ internal class NativePlayerController(
         }
     }
 
-    fun setNowPlayingMetadata(title: String?, subtitle: String?, artworkUrl: String?) {
-        if (DesktopHostOs.current != DesktopHostOs.MACOS) return
-        currentNowPlayingTitle = title.orEmpty()
-        currentNowPlayingSubtitle = subtitle.orEmpty()
-        currentArtworkUrl = artworkUrl.orEmpty()
-        handle.takeIf { it != 0L }?.let { current ->
-            NativePlayerBridge.setNowPlayingMetadata(
-                current,
-                currentNowPlayingTitle,
-                currentNowPlayingSubtitle,
-                currentArtworkUrl,
-            )
-        }
-    }
-
     fun isPausedForMediaControls(): Boolean = readState(true) { current ->
         NativePlayerBridge.isPaused(current) || NativePlayerBridge.isEnded(current)
-    }
-
-    fun dispatchMediaPlayback(play: Boolean?) {
-        SwingUtilities.invokeLater {
-            if (handle == 0L || releaseRequested) return@invokeLater
-            val paused = runCatching { NativePlayerBridge.isPaused(handle) }.getOrDefault(true)
-            if (play == null || play == paused) {
-                handlePlayerEvent("keyboardToggle", 0.0)
-            }
-        }
     }
 
     @Synchronized
@@ -1194,7 +1162,7 @@ internal class NativePlayerController(
         }
 
     override suspend fun getChapters(): List<PlayerChapter> {
-        if (!PlayerSettingsRepository.uiState.value.androidExoChaptersEnabled) return emptyList()
+        if (!PlayerSettingsRepository.uiState.value.chaptersEnabled) return emptyList()
         val current = handle.takeIf { it != 0L } ?: return emptyList()
         return mpvChapters(
             count = NativePlayerBridge.stringProperty(current, "chapter-list/count").toIntOrNull() ?: 0,

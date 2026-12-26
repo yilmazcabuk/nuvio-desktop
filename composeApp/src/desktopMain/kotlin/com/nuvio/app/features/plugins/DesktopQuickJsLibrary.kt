@@ -8,26 +8,14 @@ private const val QuickJsLibraryNameProperty = "com.dokar.quickjs.library.name"
 
 internal fun configureDesktopQuickJsLibrary() {
     if (!System.getProperty(QuickJsLibraryPathProperty).isNullOrBlank()) return
-    val osName = System.getProperty("os.name").orEmpty().lowercase(Locale.ROOT)
-    val osPrefix = when {
-        osName.contains("linux") -> "linux"
-        osName.contains("mac") || osName.contains("osx") -> "macos"
-        osName.contains("windows") -> "windows"
-        else -> return
-    }
     val osArch = System.getProperty("os.arch").orEmpty().lowercase(Locale.ROOT)
     val archSuffix = when (osArch) {
         "aarch64", "arm64" -> "aarch64"
         "amd64", "x86_64", "x64" -> "x64"
         else -> return
     }
-    val extension = when (osPrefix) {
-        "linux" -> "so"
-        "macos" -> "dylib"
-        else -> "dll"
-    }
-    val libraryName = "libquickjs.$extension"
-    val resourceFolder = "${osPrefix}_$archSuffix"
+    val libraryName = "libquickjs.dll"
+    val resourceFolder = "windows_$archSuffix"
     val resource = "jni/$resourceFolder/$libraryName"
     val bytes = requireNotNull(
         DesktopQuickJsLibrary::class.java.classLoader?.getResourceAsStream(resource)?.use { it.readBytes() },

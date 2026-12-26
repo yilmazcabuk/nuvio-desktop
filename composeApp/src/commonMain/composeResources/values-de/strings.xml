@@ -27,11 +27,6 @@
     <string name="addons_badge_unavailable">Nicht verfügbar</string>
     <string name="addons_configure">Addon konfigurieren</string>
     <string name="addons_delete">Addon löschen</string>
-    <string name="addons_appstore_add_description">Bring deine Mediathek mit den Addons, die du nutzt, zu Nuvio.</string>
-    <string name="addons_appstore_empty_subtitle">Füge ein Addon hinzu, um deine Mediathek aufzubauen.</string>
-    <string name="addons_appstore_empty_title">Richte Nuvio für dich ein.</string>
-    <string name="addons_appstore_input_placeholder">Addon-URL</string>
-    <string name="addons_appstore_install_button">Addon hinzufügen</string>
     <string name="store_empty_unavailable_title">Hier gibt es noch nichts</string>
     <string name="store_empty_unavailable_message">Deine aktuellen Addons zeigen hier noch nichts an.</string>
     <string name="addons_empty_subtitle">Füge eine Manifest-URL hinzu, um Kataloge, Metadaten, Streams oder Untertitel in Nuvio zu laden.</string>
@@ -389,9 +384,7 @@
     <string name="compose_settings_root_check_updates_description">Suche nach neuen Versionen der App.</string>
     <string name="compose_settings_root_check_updates_title">Nach Updates suchen</string>
     <string name="compose_settings_root_content_discovery_description">Verwalte Addons und Entdeckungsquellen.</string>
-    <string name="compose_settings_root_content_discovery_description_appstore">Verwalte Addons und wähle aus, was in Nuvio angezeigt wird.</string>
     <string name="compose_settings_root_downloads_description">Verwalte deine heruntergeladenen Filme und Episoden.</string>
-    <string name="compose_settings_root_downloads_description_appstore">Verwalte, was du auf diesem Gerät gespeichert hast.</string>
     <string name="compose_settings_root_downloads_title">Downloads</string>
     <string name="compose_settings_root_general_section">ALLGEMEIN</string>
     <string name="compose_settings_root_integrations_description">TMDB- und MDBList-Dienste verbinden.</string>
@@ -527,7 +520,6 @@
     <string name="settings_content_discovery_section_home">START</string>
     <string name="settings_content_discovery_section_sources">QUELLEN</string>
     <string name="settings_content_discovery_addons_description">Installiere, entferne, aktualisiere und sortiere deine Inhaltsquellen.</string>
-    <string name="settings_content_discovery_addons_description_appstore">Füge die Addons hinzu, die du mit Nuvio nutzt, und verwalte sie.</string>
     <string name="settings_content_discovery_plugins_description">Installiere JavaScript-Scraper-Repositories und teste Anbieter intern.</string>
     <string name="settings_content_discovery_homescreen_description">Lege fest, welche Kataloge auf der Startseite und in welcher Reihenfolge erscheinen.</string>
     <string name="settings_content_discovery_meta_screen_description">Detail-Abschnitte deaktivieren und alles unterhalb des Hero neu anordnen.</string>
@@ -739,8 +731,6 @@
     <string name="settings_playback_timeout_instant">Sofort</string>
     <string name="settings_playback_timeout_seconds">%1$ss</string>
     <string name="settings_playback_timeout_unlimited">Unbegrenzt</string>
-    <string name="settings_playback_tunneled_playback">Tunneled-Wiedergabe</string>
-    <string name="settings_playback_tunneled_playback_description">Tunneled-Wiedergabe für niedrigere Latenz bei Audio-/Video-Synchronisation aktivieren.</string>
     <string name="settings_tmdb_enable_enrichment">TMDB-Anreicherung aktivieren</string>
     <string name="settings_tmdb_enable_enrichment_description">TMDB als Metadatenquelle zur Verbesserung der Add-on-Daten verwenden</string>
     <string name="settings_tmdb_language_code_label">Sprachcode</string>
@@ -811,14 +801,6 @@
     <string name="player_skip_intro">Intro überspringen</string>
     <string name="player_skip_outro">Outro überspringen</string>
     <string name="player_skip_recap">Rückblick überspringen</string>
-    <string name="player_ios_preset_native_edr_label">Natives EDR</string>
-    <string name="player_ios_preset_native_edr_desc">Am besten für HDR-fähige iPhones und iPads.</string>
-    <string name="player_ios_preset_sdr_tone_mapped_label">SDR-Tonemapping</string>
-    <string name="player_ios_preset_sdr_tone_mapped_desc">Vorhersehbarere Weiß- und Schwarztöne bei SDR-Ausgabe.</string>
-    <string name="player_ios_preset_compatibility_label">Kompatibilität</string>
-    <string name="player_ios_preset_compatibility_desc">Am nächsten am bisherigen MPV-Verhalten unter iOS.</string>
-    <string name="player_ios_preset_custom_label">Benutzerdefiniert</string>
-    <string name="player_ios_preset_custom_desc">Verwende die erweiterten Werte unten.</string>
     <string name="compose_player_no_subtitles_found">Keine Untertitel gefunden</string>
     <string name="lang_afrikaans">Afrikaans</string>
     <string name="lang_albanian">Albanisch</string>
@@ -1260,7 +1242,6 @@
     <string name="movie_status_post_production">Postproduktion</string>
     <string name="cd_switch_player_engine">Player-Engine wechseln</string>
     <string name="cd_stream_info">Stream Informationen</string>
-    <string name="player_engine_switching_manual_message">Wechsle zu %1$s...</string>
     <string name="stream_info_section_source">QUELLE</string>
     <string name="stream_info_section_video">VIDEO</string>
     <string name="stream_info_section_audio">AUDIO</string>
@@ -1277,6 +1258,4 @@
     <string name="stream_info_subtitle_source_addon">Addon</string>
     <string name="stream_info_subtitle_source_embedded">Eingebettet</string>
     <string name="stream_info_player_engine">Player Engine</string>
-    <string name="player_android_libmpv_output_gpu_next_desc">Moderner libmpv-Renderer mit hochwertigerer Verarbeitung.</string>
-    <string name="player_android_libmpv_output_gpu_desc">Kompatibilitäts-Renderer für Geräte mit Problemen bei GPU next.</string>
 </resources>

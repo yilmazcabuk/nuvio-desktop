@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.formatPlaybackSpeedLabel
-import com.nuvio.app.isDesktop
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import com.nuvio.app.features.player.PlayerSettingsUiState
@@ -34,16 +33,6 @@ internal fun PlaybackInterfaceSettings(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
-                if (!isDesktop) {
-                    SettingsSwitchRow(
-                        title = stringResource(Res.string.settings_playback_legacy_layout),
-                        description = stringResource(Res.string.settings_playback_legacy_layout_description),
-                        checked = settings.useLegacyPlayerLayout,
-                        isTablet = isTablet,
-                        onCheckedChange = PlayerSettingsRepository::setUseLegacyPlayerLayout,
-                    )
-                    SettingsGroupDivider(isTablet = isTablet)
-                }
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_playback_show_loading_overlay),
                     description = stringResource(Res.string.settings_playback_show_loading_overlay_description),
@@ -75,17 +64,6 @@ internal fun PlaybackInterfaceSettings(
                     isTablet = isTablet,
                     onCheckedChange = PlayerSettingsRepository::setShowParentalGuide,
                 )
-                if (!isDesktop) {
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsSwitchRow(
-                        title = stringResource(Res.string.settings_playback_touch_gestures),
-                        description = stringResource(Res.string.settings_playback_touch_gestures_description),
-                        checked = settings.touchGesturesEnabled,
-                        enabled = !settings.externalPlayerEnabled,
-                        isTablet = isTablet,
-                        onCheckedChange = PlayerSettingsRepository::setTouchGesturesEnabled,
-                    )
-                }
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_playback_hold_to_speed),
@@ -106,21 +84,19 @@ internal fun PlaybackInterfaceSettings(
                 }
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
-                    title = stringResource(Res.string.settings_playback_exo_chapters),
-                    description = stringResource(
-                        if (isDesktop) Res.string.settings_playback_chapters_description else Res.string.settings_playback_exo_chapters_description,
-                    ),
-                    checked = settings.androidExoChaptersEnabled,
+                    title = stringResource(Res.string.settings_playback_chapters),
+                    description = stringResource(Res.string.settings_playback_chapters_description),
+                    checked = settings.chaptersEnabled,
                     enabled = !settings.externalPlayerEnabled,
                     isTablet = isTablet,
-                    onCheckedChange = PlayerSettingsRepository::setAndroidExoChaptersEnabled,
+                    onCheckedChange = PlayerSettingsRepository::setChaptersEnabled,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_playback_chapter_title),
                     description = stringResource(Res.string.settings_playback_chapter_title_description),
                     checked = settings.chapterTitleEnabled,
-                    enabled = !settings.externalPlayerEnabled && settings.androidExoChaptersEnabled,
+                    enabled = !settings.externalPlayerEnabled && settings.chaptersEnabled,
                     isTablet = isTablet,
                     onCheckedChange = PlayerSettingsRepository::setChapterTitleEnabled,
                 )
