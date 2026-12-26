@@ -165,7 +165,7 @@ private fun PosterGridTile(
                         contentDescription = item.name,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop,
-                        desktopImageScaling = NuvioDesktopImageScaling.Card,
+                        desktopImageScaling = NuvioDesktopImageScaling.Card(),
                         desktopAnimation = rememberAnimatedArtworkAnimation(),
                     )
                 }

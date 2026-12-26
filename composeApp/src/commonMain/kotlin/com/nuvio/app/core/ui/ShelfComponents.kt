@@ -690,7 +690,7 @@ fun NuvioPosterCard(
                     contentDescription = title,
                     modifier = Modifier.matchParentSize(),
                     contentScale = ContentScale.Crop,
-                    desktopImageScaling = NuvioDesktopImageScaling.Card,
+                    desktopImageScaling = shape.desktopPosterScaling(effectiveBasePosterWidthDp, LocalDensity.current.density),
                     desktopAnimation = posterCardStyle.animatedArtworkMode.toDesktopAnimation(),
                 )
             } else {
@@ -729,6 +729,9 @@ fun NuvioPosterCard(
                     if (!bottomLeftLogoUrl.isNullOrBlank()) {
                         NuvioAsyncImage(
                             model = bottomLeftLogoUrl,
+                            desktopImageScaling = NuvioDesktopImageScaling.Card(
+                                desktopArtworkBucket(catalogLogoOverlaySize.width.value, LocalDensity.current.density),
+                            ),
                             contentDescription = stringResource(Res.string.poster_logo_content_description, title),
                             modifier = Modifier
                                 .width(catalogLogoOverlaySize.width)
@@ -900,6 +903,14 @@ internal fun Modifier.nuvioShelfHoverOverdraw(inset: Dp): Modifier {
             placeable.placeRelative(-insetPx, -insetPx)
         }
     }
+}
+
+internal fun NuvioPosterShape.desktopPosterScaling(
+    basePosterWidthDp: Int,
+    density: Float,
+): NuvioDesktopImageScaling.Card {
+    val width = cardWidth(basePosterWidthDp).value
+    return NuvioDesktopImageScaling.Card(desktopArtworkBucket(maxOf(width, width / aspectRatio), density))
 }
 
 private val NuvioPosterShape.aspectRatio: Float

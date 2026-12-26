@@ -88,11 +88,11 @@ import com.nuvio.app.features.watching.domain.WatchingContentRef
 import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.home.components.HomeCollectionRowSection
-import com.nuvio.app.features.home.components.prefetchDesktopPosterItems
+import com.nuvio.app.features.home.components.DesktopPosterPrefetch
+import com.nuvio.app.features.home.components.posterPrefetchIndices
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -796,11 +796,6 @@ fun HomeScreen(
         val homeSectionPadding = homeSectionHorizontalPaddingForWidth(maxWidth.value)
         val posterCardStyle = rememberPosterCardStyleUiState()
         if (sectionsMap.isNotEmpty()) {
-            val platformContext = coil3.compose.LocalPlatformContext.current
-            val isLandscapeMode = posterCardStyle.catalogLandscapeModeEnabled
-            val alwaysShowLandscapeClearlogo = posterCardStyle.alwaysShowLandscapeClearlogo
-            val animatedPrefetch = allowMotion &&
-                posterCardStyle.animatedArtworkMode != com.nuvio.app.core.ui.AnimatedArtworkMode.Off
             val orderedHomeRows = remember(keyedEnabledHomeItems, sectionsMap, collectionsMap) {
                 keyedEnabledHomeItems.mapNotNull { keyedItem ->
                     val settingsItem = keyedItem.value
@@ -817,39 +812,25 @@ fun HomeScreen(
             val homeRowIndexByKey = remember(orderedHomeRows) {
                 orderedHomeRows.withIndex().associate { (index, pair) -> pair.first to index }
             }
-            LaunchedEffect(
-                homeListState,
-                orderedHomeRows,
-                isLandscapeMode,
-                alwaysShowLandscapeClearlogo,
-                animatedPrefetch,
-            ) {
-                snapshotFlow {
-                    homeListState.layoutInfo.visibleItemsInfo
-                        .lastOrNull { it.key in homeRowIndexByKey }
-                        ?.key
-                }
-                    .distinctUntilChanged()
-                    .collectLatest { lastVisibleRowKey ->
-                        if (orderedHomeRows.isEmpty()) return@collectLatest
-                        delay(80L)
-                        val lastRowIndex = lastVisibleRowKey?.let { homeRowIndexByKey[it] } ?: -1
-                        val startRow = (lastRowIndex + 1).coerceAtLeast(0)
-                        val endRow = (startRow + 2).coerceAtMost(orderedHomeRows.size)
-                        for (rowIndex in startRow until endRow) {
-                            val section = orderedHomeRows[rowIndex].second ?: continue
-                            prefetchDesktopPosterItems(
-                                platformContext = platformContext,
-                                items = section.items,
-                                startIndex = 0,
-                                endIndexExclusive = minOf(8, section.items.size),
-                                isLandscapeMode = isLandscapeMode,
-                                alwaysShowLandscapeClearlogo = alwaysShowLandscapeClearlogo,
-                                animated = animatedPrefetch,
-                            )
-                        }
-                    }
-            }
+            DesktopPosterPrefetch(
+                homeListState, orderedHomeRows,
+                settleMillis = 80L,
+                indices = {
+                    val visible = homeListState.layoutInfo.visibleItemsInfo
+                    val first = visible.firstOrNull { it.key in homeRowIndexByKey }?.key
+                    val last = visible.lastOrNull { it.key in homeRowIndexByKey }?.key
+                    posterPrefetchIndices(
+                        first = first?.let { homeRowIndexByKey[it] } ?: 0,
+                        last = last?.let { homeRowIndexByKey[it] } ?: -1,
+                        itemCount = orderedHomeRows.size,
+                        backwards = homeListState.lastScrolledBackward,
+                        count = 2,
+                    )
+                },
+                items = { range ->
+                    range.flatMap { index -> orderedHomeRows[index].second?.items?.take(8).orEmpty() }
+                },
+            )
         }
         val homeCatalogPreviewLimit = homeCatalogPreviewLimitForWidth(
             maxWidthDp = maxWidth.value,

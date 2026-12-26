@@ -5,30 +5,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
-import coil3.PlatformContext
-import coil3.SingletonImageLoader
-import coil3.compose.LocalPlatformContext
-import coil3.request.ImageRequest
-import com.nuvio.app.core.poster.CustomPosterFallbackInterceptor
-import com.nuvio.app.core.ui.AnimatedArtworkMode
-import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.NuvioViewAllPillSize
-import com.nuvio.app.core.ui.applyDesktopCardPrefetchOptions
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.watching.application.WatchingState
-import kotlinx.atomicfu.locks.SynchronizedObject
-import kotlinx.atomicfu.locks.synchronized
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
 
 @Composable
 fun HomeCatalogRowSection(
@@ -86,30 +72,21 @@ private fun HomeCatalogRowSectionContent(
     val posterCardStyle = rememberPosterCardStyleUiState()
     val rowState = rememberLazyListState()
     if (entries.isNotEmpty()) {
-        val platformContext = LocalPlatformContext.current
-        val isLandscapeMode = posterCardStyle.catalogLandscapeModeEnabled
-        val alwaysShowLandscapeClearlogo = posterCardStyle.alwaysShowLandscapeClearlogo
-        val animatedPrefetch = LocalWindowsMotion.current.enabled && posterCardStyle.animatedArtworkMode != AnimatedArtworkMode.Off
-        LaunchedEffect(rowState, section.key, entries, isLandscapeMode, alwaysShowLandscapeClearlogo, animatedPrefetch) {
-            // Give fast vertical flings a brief settle window before enqueuing off-screen row decodes.
-            delay(DesktopRowPrefetchSettleDelayMs)
-            snapshotFlow {
-                rowState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
-            }
-                .distinctUntilChanged()
-                .collect { lastVisible ->
-                    if (lastVisible == null) return@collect
-                    prefetchDesktopPosterItems(
-                        platformContext = platformContext,
-                        items = entries,
-                        startIndex = lastVisible + 1,
-                        endIndexExclusive = lastVisible + DesktopRowPrefetchAheadCount + 1,
-                        isLandscapeMode = isLandscapeMode,
-                        alwaysShowLandscapeClearlogo = alwaysShowLandscapeClearlogo,
-                        animated = animatedPrefetch,
-                    )
-                }
-        }
+        DesktopPosterPrefetch(
+            rowState, section.key, entries,
+            settleMillis = 60L,
+            indices = {
+                val visible = rowState.layoutInfo.visibleItemsInfo
+                if (visible.isEmpty()) IntRange.EMPTY else posterPrefetchIndices(
+                    first = visible.first().index,
+                    last = visible.last().index,
+                    itemCount = entries.size,
+                    backwards = rowState.lastScrolledBackward,
+                    count = 6,
+                )
+            },
+            items = { range -> range.map { entries[it] } },
+        )
     }
 
     NuvioShelfSection(
@@ -138,70 +115,4 @@ private fun HomeCatalogRowSectionContent(
             onLongClick = itemOnLongClick,
         )
     }
-}
-
-private const val DesktopRowPrefetchAheadCount = 6
-private const val DesktopRowPrefetchSettleDelayMs = 60L
-private const val DesktopPrefetchedKeyCapacity = 200
-
-// Bounded LRU smaller than the ~370-poster memory cache so evicted posters can be re-prefetched
-// cleanly when scrolling back through large catalogs.
-private val DesktopPrefetchedKeysLock = SynchronizedObject()
-private val DesktopPrefetchedKeys = LinkedHashSet<String>(DesktopPrefetchedKeyCapacity)
-
-internal fun prefetchDesktopPosterItems(
-    platformContext: PlatformContext,
-    items: List<MetaPreview>,
-    startIndex: Int,
-    endIndexExclusive: Int,
-    isLandscapeMode: Boolean,
-    alwaysShowLandscapeClearlogo: Boolean,
-    animated: Boolean,
-) {
-    if (items.isEmpty()) return
-    val start = startIndex.coerceIn(0, items.size)
-    val end = endIndexExclusive.coerceIn(start, items.size)
-    if (start >= end) return
-
-    val imageLoader = SingletonImageLoader.get(platformContext)
-    for (index in start until end) {
-        val item = items[index]
-        val effectiveLandscapePoster = if (alwaysShowLandscapeClearlogo) null else item.landscapePoster
-        val imageUrl = if (isLandscapeMode) {
-            effectiveLandscapePoster ?: item.banner ?: item.poster
-        } else {
-            item.poster
-        } ?: continue
-        val cacheTrackingKey = if (animated) "$imageUrl#anim" else imageUrl
-        if (!recordDesktopPrefetchedKey(cacheTrackingKey)) continue
-        val fallbackUrl = if (isLandscapeMode && !effectiveLandscapePoster.isNullOrBlank()) {
-            item.banner ?: item.rawPosterUrl
-        } else {
-            item.rawPosterUrl
-        }
-        val hasFallback = !fallbackUrl.isNullOrBlank() && fallbackUrl != imageUrl
-        val request = ImageRequest.Builder(platformContext)
-            .data(imageUrl)
-            .applyDesktopCardPrefetchOptions(animated = animated)
-            .apply {
-                if (hasFallback) {
-                    memoryCacheKeyExtra(CustomPosterFallbackInterceptor.FALLBACK_URL_KEY, fallbackUrl!!)
-                }
-            }
-            .build()
-        imageLoader.enqueue(request)
-    }
-}
-
-private fun recordDesktopPrefetchedKey(key: String): Boolean = synchronized(DesktopPrefetchedKeysLock) {
-    if (DesktopPrefetchedKeys.remove(key)) {
-        DesktopPrefetchedKeys.add(key)
-        return@synchronized false
-    }
-    DesktopPrefetchedKeys.add(key)
-    if (DesktopPrefetchedKeys.size > DesktopPrefetchedKeyCapacity) {
-        val oldest = DesktopPrefetchedKeys.iterator().next()
-        DesktopPrefetchedKeys.remove(oldest)
-    }
-    return@synchronized true
 }

@@ -73,6 +73,8 @@ import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.build.TrailerPlaybackMode
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.ui.NuvioAsyncImage
+import com.nuvio.app.core.ui.NuvioDesktopImageScaling
+import com.nuvio.app.core.ui.desktopArtworkBucket
 import com.nuvio.app.core.ui.NuvioPosterWatchedOverlay
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.PosterZoomOverlayCoordinator
@@ -482,6 +484,9 @@ private fun HomePosterPreviewCard(
             if (logoUrl != null) {
                 NuvioAsyncImage(
                     model = logoUrl,
+                    desktopImageScaling = NuvioDesktopImageScaling.Card(
+                        desktopArtworkBucket(180f, LocalDensity.current.density),
+                    ),
                     contentDescription = stringResource(Res.string.poster_logo_content_description, item.name),
                     modifier = Modifier
                         .align(Alignment.BottomStart)

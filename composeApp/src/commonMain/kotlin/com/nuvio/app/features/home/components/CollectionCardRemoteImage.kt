@@ -39,6 +39,6 @@ internal fun CollectionCardPoster(
         contentDescription = contentDescription,
         modifier = modifier,
         contentScale = contentScale,
-        desktopImageScaling = NuvioDesktopImageScaling.Card,
+        desktopImageScaling = NuvioDesktopImageScaling.Card(),
     )
 }

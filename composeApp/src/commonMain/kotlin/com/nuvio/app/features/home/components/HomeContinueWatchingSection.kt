@@ -1083,7 +1083,7 @@ private fun ContinueWatchingPosterCard(
                         .fillMaxSize()
                         .then(if (shouldBlurArtwork) Modifier.blur(18.dp) else Modifier),
                     contentScale = if (item.isCloudLibraryItem()) ContentScale.Fit else ContentScale.Crop,
-                    desktopImageScaling = NuvioDesktopImageScaling.Card,
+                    desktopImageScaling = NuvioDesktopImageScaling.Card(),
                     desktopAnimation = rememberAnimatedArtworkAnimation(),
                 )
             }
@@ -1198,7 +1198,7 @@ private fun ArtworkPanel(
                     .fillMaxSize()
                     .then(if (blurred) Modifier.blur(18.dp) else Modifier),
                 contentScale = contentScale,
-                desktopImageScaling = NuvioDesktopImageScaling.Card,
+                desktopImageScaling = NuvioDesktopImageScaling.Card(),
                 desktopAnimation = rememberAnimatedArtworkAnimation(),
             )
         }

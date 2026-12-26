@@ -1,6 +1,5 @@
 package com.nuvio.app.features.catalog
 
-import com.nuvio.app.core.ui.LocalWindowsMotion
 import com.nuvio.app.core.ui.nuvioDesktopDragScroll
 import androidx.compose.foundation.gestures.Orientation
 import com.nuvio.app.controller.RegisterControllerVerticalScroll
@@ -27,7 +26,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.nuvio.app.core.ui.AnimatedArtworkMode
 import com.nuvio.app.core.ui.NuvioBackButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -57,7 +55,6 @@ import com.nuvio.app.core.ui.PosterLandscapeAspectRatio
 import com.nuvio.app.core.ui.catalogPosterBaseWidthDp
 import com.nuvio.app.core.ui.desktopPageHorizontalPaddingForWidth
 import com.nuvio.app.core.ui.landscapePosterWidth
-import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.features.library.LocalLibraryMembershipLookup
 import com.nuvio.app.core.ui.posterGridColumnCountForViewport
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
@@ -69,12 +66,11 @@ import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.home.components.HomePosterCard
-import com.nuvio.app.features.home.components.prefetchDesktopPosterItems
+import com.nuvio.app.features.home.components.DesktopPosterPrefetch
+import com.nuvio.app.features.home.components.posterPrefetchIndices
 import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watching.application.WatchingState
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -196,54 +192,22 @@ fun CatalogScreen(
                 }
         }
         if (uiState.items.isNotEmpty()) {
-            val platformContext = coil3.compose.LocalPlatformContext.current
-            val isLandscapeMode = posterCardStyle.catalogLandscapeModeEnabled
-            val alwaysShowLandscapeClearlogo = posterCardStyle.alwaysShowLandscapeClearlogo
-            val animatedPrefetch = LocalWindowsMotion.current.enabled && posterCardStyle.animatedArtworkMode != AnimatedArtworkMode.Off
-            val prefetchAheadCount = (effectiveColumns * 3).coerceAtLeast(18)
-            val prefetchBehindCount = effectiveColumns.coerceAtLeast(6)
-            LaunchedEffect(
-                gridState,
-                uiState.items,
-                prefetchAheadCount,
-                prefetchBehindCount,
-                isLandscapeMode,
-                alwaysShowLandscapeClearlogo,
-                animatedPrefetch,
-            ) {
-                snapshotFlow {
+            val entries = uiState.items
+            DesktopPosterPrefetch(
+                gridState, entries, effectiveColumns,
+                settleMillis = 40L,
+                indices = {
                     val visible = gridState.layoutInfo.visibleItemsInfo
-                    val first = visible.firstOrNull()?.index ?: return@snapshotFlow null
-                    val last = visible.lastOrNull()?.index ?: return@snapshotFlow null
-                    first to last
-                }
-                    .distinctUntilChanged()
-                    .collectLatest { range ->
-                        if (range == null) return@collectLatest
-                        delay(40L)
-                        val (firstVisible, lastVisible) = range
-                        prefetchDesktopPosterItems(
-                            platformContext = platformContext,
-                            items = uiState.items,
-                            startIndex = lastVisible + 1,
-                            endIndexExclusive = lastVisible + prefetchAheadCount + 1,
-                            isLandscapeMode = isLandscapeMode,
-                            alwaysShowLandscapeClearlogo = alwaysShowLandscapeClearlogo,
-                            animated = animatedPrefetch,
-                        )
-                        if (firstVisible > 0) {
-                            prefetchDesktopPosterItems(
-                                platformContext = platformContext,
-                                items = uiState.items,
-                                startIndex = firstVisible - prefetchBehindCount,
-                                endIndexExclusive = firstVisible,
-                                isLandscapeMode = isLandscapeMode,
-                                alwaysShowLandscapeClearlogo = alwaysShowLandscapeClearlogo,
-                                animated = animatedPrefetch,
-                            )
-                        }
-                    }
-            }
+                    if (visible.isEmpty()) IntRange.EMPTY else posterPrefetchIndices(
+                        first = visible.first().index.coerceAtMost(entries.size),
+                        last = visible.last().index,
+                        itemCount = entries.size,
+                        backwards = gridState.lastScrolledBackward,
+                        count = (effectiveColumns * 2).coerceAtMost(24),
+                    )
+                },
+                items = { range -> range.map { entries[it] } },
+            )
         }
         val keyedItems = remember(uiState.items) {
             uiState.items.withDuplicateSafeLazyKeys { item -> item.stableKey() }

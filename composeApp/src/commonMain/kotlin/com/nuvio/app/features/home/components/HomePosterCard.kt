@@ -26,16 +26,8 @@ fun HomePosterCard(
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     val isLandscapeMode = useLandscapeBackdropMode || posterCardStyle.catalogLandscapeModeEnabled
-    val effectiveLandscapePoster = if (posterCardStyle.alwaysShowLandscapeClearlogo) null else item.landscapePoster
-    val imageUrl = if (isLandscapeMode) {
-        effectiveLandscapePoster ?: item.banner ?: item.poster
-    } else item.poster
-    val fallbackImageUrl = if (isLandscapeMode && !effectiveLandscapePoster.isNullOrBlank()) {
-        // Landscape custom poster -> fall back to original backdrop, then portrait
-        item.banner ?: item.rawPosterUrl
-    } else {
-        item.rawPosterUrl
-    }
+    val artwork = item.shelfArtwork(isLandscapeMode, posterCardStyle.alwaysShowLandscapeClearlogo)
+    val showOverlay = showLandscapeOverlay && artwork.showOverlay
     val detailLine = if (isLandscapeMode || posterCardStyle.hideLabelsEnabled) {
         null
     } else {
@@ -59,15 +51,15 @@ fun HomePosterCard(
     ) { hoverModifier ->
         NuvioPosterCard(
             title = item.name,
-            imageUrl = imageUrl,
+            imageUrl = artwork.url,
             modifier = modifier.then(hoverModifier),
-            fallbackImageUrl = fallbackImageUrl,
+            fallbackImageUrl = artwork.fallback,
             basePosterWidthDp = desktopCatalogShelfPosterBaseWidthDp(posterCardStyle.widthDp),
-            shape = if (isLandscapeMode) NuvioPosterShape.Landscape else item.posterShape.toNuvioPosterShape(),
+            shape = artwork.shape,
             detailLine = detailLine,
             showTitleBelow = !posterCardStyle.hideLabelsEnabled,
-            bottomLeftLogoUrl = if (isLandscapeMode && showLandscapeOverlay && effectiveLandscapePoster.isNullOrBlank()) item.logo else null,
-            bottomLeftText = if (isLandscapeMode && showLandscapeOverlay && effectiveLandscapePoster.isNullOrBlank() && item.logo.isNullOrBlank() && !posterCardStyle.hideLabelsEnabled) item.name else null,
+            bottomLeftLogoUrl = if (showOverlay) item.logo else null,
+            bottomLeftText = if (showOverlay && item.logo.isNullOrBlank() && !posterCardStyle.hideLabelsEnabled) item.name else null,
             isWatched = isWatched,
             isInLibrary = isInLibrary ?: LocalLibraryMembershipLookup.current.contains(item.id, item.type),
             onClick = onClick,
@@ -75,6 +67,24 @@ fun HomePosterCard(
             hoverInteractionSource = sharedHoverSource,
         )
     }
+}
+
+internal data class ShelfArtwork(
+    val url: String?,
+    val fallback: String?,
+    val shape: NuvioPosterShape,
+    val showOverlay: Boolean,
+)
+
+internal fun MetaPreview.shelfArtwork(landscape: Boolean, alwaysShowLogo: Boolean): ShelfArtwork {
+    if (!landscape) return ShelfArtwork(poster, rawPosterUrl, posterShape.toNuvioPosterShape(), false)
+    val custom = if (alwaysShowLogo) null else landscapePoster
+    return ShelfArtwork(
+        url = custom ?: banner ?: poster,
+        fallback = if (custom.isNullOrBlank()) rawPosterUrl else banner ?: rawPosterUrl,
+        shape = NuvioPosterShape.Landscape,
+        showOverlay = custom.isNullOrBlank(),
+    )
 }
 
 private fun PosterShape.toNuvioPosterShape(): NuvioPosterShape =

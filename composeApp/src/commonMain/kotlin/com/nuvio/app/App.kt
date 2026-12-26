@@ -29,6 +29,8 @@ import com.nuvio.app.core.ui.nuvioTrackFocusPresence
 import com.nuvio.app.core.ui.PlatformKeyboardNavigationHost
 import com.nuvio.app.core.ui.addPlatformDecoders
 import com.nuvio.app.core.ui.configurePlatformImageLoader
+import com.nuvio.app.features.home.components.LocalPosterPrefetchQueue
+import com.nuvio.app.features.home.components.rememberPosterPrefetchQueue
 import com.nuvio.app.core.ui.desktopUiScaleForWindow
 import com.nuvio.app.core.ui.rememberFocusBringIntoViewSpec
 import com.nuvio.app.features.servers.plex.PlexArtworkInterceptor
@@ -99,6 +101,7 @@ internal fun AppEnvironment(content: @Composable () -> Unit) {
         ) {
             CompositionLocalProvider(
                 LocalPosterCardStyleUiState provides posterCardStyleUiState,
+                LocalPosterPrefetchQueue provides rememberPosterPrefetchQueue(),
                 LocalCardDepthStyleUiState provides cardDepthStyleUiState,
                 LocalIsControllerNavigationActive provides isControllerNavigationActive,
                 LocalBringIntoViewSpec provides rememberFocusBringIntoViewSpec(),

@@ -31,12 +31,12 @@ internal interface AnimatedArtwork {
     fun painter(playing: () -> Boolean): Painter
 }
 
-internal const val DesktopCardDecodeSizePx = 640
-
-internal enum class NuvioDesktopImageScaling {
-    Auto,
-    Card,
-    Disabled,
+internal sealed interface NuvioDesktopImageScaling {
+    data object Auto : NuvioDesktopImageScaling
+    // Known shelf sizes use the same physical-pixel bucket as prefetch. For fluid grids,
+    // Coil resolves the actual layout constraints after measurement.
+    data class Card(val longEdgePx: Int? = null) : NuvioDesktopImageScaling
+    data object Disabled : NuvioDesktopImageScaling
 }
 
 /** Desktop only: how animated GIF / WebP artwork plays. Other platforms already animate. */
