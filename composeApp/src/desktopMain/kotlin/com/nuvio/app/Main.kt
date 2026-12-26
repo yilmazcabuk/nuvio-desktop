@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import com.nuvio.app.core.window.DesktopSingleInstance
 import com.nuvio.app.core.window.DesktopSystemTrayIcon
@@ -27,7 +28,8 @@ import com.nuvio.app.features.player.PlayerCommand
 import com.nuvio.app.features.player.PlayerControllerBridge
 import com.nuvio.app.features.updater.AppUpdaterPlatform
 import javax.swing.SwingUtilities
-import kotlin.concurrent.thread
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.window.Window
@@ -46,7 +48,6 @@ import com.nuvio.app.core.ui.ProvideWindowsMotion
 import com.nuvio.app.core.ui.platformTouchScroll
 import com.nuvio.app.features.discordrpc.DiscordPresenceManager
 import com.nuvio.app.features.p2p.P2pStreamingEngine
-import com.nuvio.app.features.plugins.configureDesktopQuickJsLibrary
 import com.nuvio.app.features.player.PlatformPlayerSurface
 import com.nuvio.app.features.player.desktop.DesktopAppFullscreenController
 import com.nuvio.app.features.player.desktop.DesktopWindowGeometry
@@ -97,15 +98,6 @@ fun main(args: Array<String>) {
     applyDesktopRendererPreference()
     SentryInitializer.start()
     DesktopJnaBootstrap.configure()
-    thread(name = "nuvio-core-rust-probe", isDaemon = true) {
-        val rustCoreVersion = runCatching { NuvioCoreRustBridge.version() }.getOrNull()
-        if (rustCoreVersion != null) {
-            log.i { "Loaded nuvio-core Rust library v$rustCoreVersion" }
-        } else {
-            log.w { "nuvio-core Rust library unavailable; using Kotlin core fallback" }
-        }
-    }
-    configureDesktopQuickJsLibrary()
     installDesktopOpenUriHandler()
     handleDesktopLaunchArgs(args)
     preloadNativePlayerBridgeAsync()
@@ -114,7 +106,6 @@ fun main(args: Array<String>) {
     ProfileRepository.loadCachedProfiles()
     AppIconRepository.ensureLoaded()
     installAutoSyncPreferences()
-    DiscordPresenceManager.start()
 
     application {
         val appIconState by AppIconRepository.state.collectAsState()
@@ -181,6 +172,17 @@ fun main(args: Array<String>) {
                 window.rootPane.background = NuvioDesktopNativeBackground
                 window.contentPane.background = NuvioDesktopNativeBackground
                 (window.contentPane as? JComponent)?.isOpaque = true
+            }
+            LaunchedEffect(Unit) {
+                // Neither presence nor version logging is needed to construct the first window.
+                withFrameNanos { }
+                DiscordPresenceManager.start()
+                val version = withContext(Dispatchers.IO) { runCatching { NuvioCoreRustBridge.version() }.getOrNull() }
+                if (version != null) {
+                    log.i { "Loaded nuvio-core Rust library v$version" }
+                } else {
+                    log.w { "nuvio-core Rust library unavailable; using Kotlin core fallback" }
+                }
             }
             LaunchedEffect(window, appIconState.selected) {
                 val images = appIconState.selected.windowIcons()

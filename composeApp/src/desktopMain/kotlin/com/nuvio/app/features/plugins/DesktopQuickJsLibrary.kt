@@ -6,6 +6,7 @@ import java.util.Locale
 private const val QuickJsLibraryPathProperty = "com.dokar.quickjs.library.path"
 private const val QuickJsLibraryNameProperty = "com.dokar.quickjs.library.name"
 
+@Synchronized
 internal fun configureDesktopQuickJsLibrary() {
     if (!System.getProperty(QuickJsLibraryPathProperty).isNullOrBlank()) return
     val osArch = System.getProperty("os.arch").orEmpty().lowercase(Locale.ROOT)
@@ -17,12 +18,12 @@ internal fun configureDesktopQuickJsLibrary() {
     val libraryName = "libquickjs.dll"
     val resourceFolder = "windows_$archSuffix"
     val resource = "jni/$resourceFolder/$libraryName"
-    val bytes = requireNotNull(
-        DesktopQuickJsLibrary::class.java.classLoader?.getResourceAsStream(resource)?.use { it.readBytes() },
+    val url = requireNotNull(
+        DesktopQuickJsLibrary::class.java.classLoader?.getResource(resource),
     ) { "Missing QuickJS native library resource: $resource" }
-    val directory = DesktopCache.installVersionedFiles(
+    val directory = DesktopCache.installVersionedResources(
         namespace = "quickjs/$resourceFolder",
-        files = mapOf(libraryName to bytes),
+        resources = mapOf(libraryName to url),
     )
     System.setProperty(QuickJsLibraryPathProperty, directory.toAbsolutePath().toString())
     System.setProperty(QuickJsLibraryNameProperty, libraryName)
