@@ -17,7 +17,9 @@ import org.jetbrains.skia.ColorInfo
 import org.jetbrains.skia.ColorSpace
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.ImageInfo
+import java.lang.ref.Reference
 import java.nio.ByteOrder
+import java.util.concurrent.locks.LockSupport
 import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 
@@ -25,8 +27,9 @@ private const val MaxFrameWidth = 1920
 private const val MaxFrameHeight = 1080
 private const val MinFrameSide = 16
 private const val FirstFrameTimeoutNanos = 15_000_000_000L
-private const val EventWaitSeconds = 0.008
 private const val EndOfFilePollIntervalNanos = 250_000_000L
+private const val IdleWaitNanos = 1_000_000_000L
+private const val ResizeDelayNanos = 120_000_000L
 private const val OpaqueAlphaMask = 0xFF000000.toInt()
 
 /**
@@ -54,7 +57,7 @@ internal class NativeMpvSurfacePlayer(
     @Volatile private var disposed = false
     @Volatile private var paused = !playWhenReady
     @Volatile private var muted = initialMuted
-    @Volatile private var requestedSize = 0L
+    @Volatile private var requestedSize: TrailerFrameSize? = null
     @Volatile private var frontBuffer: FrameBuffer? = null
 
     private val frameCounter = mutableIntStateOf(0)
@@ -64,28 +67,32 @@ internal class NativeMpvSurfacePlayer(
 
     val currentFrame: ImageBitmap? get() = frontBuffer?.image
 
+    private val worker = thread(start = false, name = "nuvio-trailer-mpv", isDaemon = true) { run() }
+
     init {
-        thread(name = "nuvio-trailer-mpv", isDaemon = true) { run() }
+        worker.start()
     }
 
     fun setSize(width: Int, height: Int) {
-        if (width < MinFrameSide || height < MinFrameSide) return
-        val scale = minOf(1f, MaxFrameWidth.toFloat() / width, MaxFrameHeight.toFloat() / height)
-        val targetWidth = (width * scale).roundToInt().coerceAtLeast(MinFrameSide)
-        val targetHeight = (height * scale).roundToInt().coerceAtLeast(MinFrameSide)
-        requestedSize = (targetWidth.toLong() shl 32) or targetHeight.toLong()
+        val next = trailerFrameSize(requestedSize, width, height, System.nanoTime())
+        if (next === requestedSize) return
+        requestedSize = next
+        LockSupport.unpark(worker)
     }
 
     fun setPaused(paused: Boolean) {
         this.paused = paused
+        LockSupport.unpark(worker)
     }
 
     fun setMuted(muted: Boolean) {
         this.muted = muted
+        LockSupport.unpark(worker)
     }
 
     fun dispose() {
         disposed = true
+        LockSupport.unpark(worker)
     }
 
     private fun run() {
@@ -96,11 +103,16 @@ internal class NativeMpvSurfacePlayer(
         }
         var mpv: Pointer? = null
         var renderContext: Pointer? = null
+        // Never call libmpv from its callbacks. A permit survives a wakeup between
+        // draining events and parking, including a concurrent dispose or resize.
+        val wakeup = LibMpv.Wakeup { LockSupport.unpark(worker) }
         try {
             mpv = api.mpv_create() ?: error("mpv_create failed")
             configure(api, mpv)
             check(api.mpv_initialize(mpv), api, "mpv_initialize")
             renderContext = createRenderContext(api, mpv)
+            api.mpv_set_wakeup_callback(mpv, wakeup, null)
+            api.mpv_render_context_set_update_callback(renderContext, wakeup, null)
             check(api.mpv_command(mpv, loadCommand()), api, "loadfile")
             TrailerExtractionPlatform.diagnostic(
                 "mpv surface open ${TrailerExtractionPlatform.describeUrl(videoUrl)} " +
@@ -115,6 +127,7 @@ internal class NativeMpvSurfacePlayer(
             frontBuffer = null
             renderContext?.let { runCatching { api.mpv_render_context_free(it) } }
             mpv?.let { runCatching { api.mpv_terminate_destroy(it) } }
+            Reference.reachabilityFence(wakeup)
         }
     }
 
@@ -173,8 +186,9 @@ internal class NativeMpvSurfacePlayer(
         var lastEndCheckAt = startedAt
 
         while (!disposed) {
-            val event = api.mpv_wait_event(mpv, EventWaitSeconds)
-            when (event?.getInt(0L) ?: LibMpv.EVENT_NONE) {
+            val event = api.mpv_wait_event(mpv, 0.0)
+            val eventId = event?.getInt(0L) ?: LibMpv.EVENT_NONE
+            when (eventId) {
                 LibMpv.EVENT_SHUTDOWN -> return
                 LibMpv.EVENT_END_FILE -> {
                     val data = event?.getPointer(16L)
@@ -195,16 +209,23 @@ internal class NativeMpvSurfacePlayer(
             }
 
             val size = requestedSize
-            val width = (size ushr 32).toInt()
-            val height = size.toInt()
+            var waitNanos = IdleWaitNanos
             var forceRender = false
-            if (width > 0 && height > 0 && (buffers == null || buffers[0].width != width || buffers[0].height != height)) {
-                buffers = arrayOf(allocateBuffer(width, height), allocateBuffer(width, height))
-                backIndex = 0
-                forceRender = ready
+            if (size != null && (buffers == null || buffers[0].width != size.width || buffers[0].height != size.height)) {
+                // Canvas stretches the current frame during a drag. Replace both
+                // native buffers once the size settles, even if playback is paused.
+                val delay = size.resizeDelayNanos(hasBuffers = buffers != null, now = System.nanoTime())
+                if (delay > 0) {
+                    waitNanos = minOf(waitNanos, delay)
+                } else {
+                    buffers = Array(2) { allocateBuffer(size.width, size.height) }
+                    backIndex = 0
+                    forceRender = ready
+                }
             }
 
-            val frameAvailable = (api.mpv_render_context_update(renderContext) and LibMpv.RENDER_UPDATE_FRAME) != 0L
+            val frameAvailable = buffers != null &&
+                (api.mpv_render_context_update(renderContext) and LibMpv.RENDER_UPDATE_FRAME) != 0L
             if (buffers != null && (frameAvailable || forceRender)) {
                 val target = buffers[backIndex]
                 if (renderer.render(target)) {
@@ -222,13 +243,19 @@ internal class NativeMpvSurfacePlayer(
             if (!ready && now - startedAt > FirstFrameTimeoutNanos) {
                 error("no frame within ${FirstFrameTimeoutNanos / 1_000_000_000L}s")
             }
-            if (ready && !ended && now - lastEndCheckAt > EndOfFilePollIntervalNanos) {
-                lastEndCheckAt = now
-                if (readFlag(api, mpv, "eof-reached")) {
-                    ended = true
-                    report("mpv surface ended", onEnded)
+            if (ready && !ended) {
+                val interval = if (appliedPaused) IdleWaitNanos else EndOfFilePollIntervalNanos
+                if (now - lastEndCheckAt >= interval) {
+                    lastEndCheckAt = now
+                    if (readFlag(api, mpv, "eof-reached")) {
+                        ended = true
+                        report("mpv surface ended", onEnded)
+                    }
                 }
+                waitNanos = minOf(waitNanos, interval - (now - lastEndCheckAt))
             }
+            // Drain all queued events before waiting. A single wakeup can cover several.
+            if (!disposed && eventId == LibMpv.EVENT_NONE) LockSupport.parkNanos(waitNanos)
         }
     }
 
@@ -295,10 +322,8 @@ internal class NativeMpvSurfacePlayer(
         private fun forceOpaque(target: FrameBuffer) {
             val pixelCount = target.width * target.height
             val pixels = target.pixels
-            val alreadyOpaque = intArrayOf(0, pixelCount / 2, pixelCount - 1).all { index ->
-                pixels.getInt(index * 4L) and OpaqueAlphaMask == OpaqueAlphaMask
-            }
-            if (alreadyOpaque) return
+            fun opaque(index: Int) = pixels.getInt(index * 4L) and OpaqueAlphaMask == OpaqueAlphaMask
+            if (opaque(0) && opaque(pixelCount / 2) && opaque(pixelCount - 1)) return
             val buffer = pixels.getByteBuffer(0L, pixelCount * 4L).order(ByteOrder.nativeOrder()).asIntBuffer()
             for (index in 0 until pixelCount) {
                 buffer.put(index, buffer.get(index) or OpaqueAlphaMask)
@@ -318,4 +343,18 @@ internal class NativeMpvSurfacePlayer(
             }
         }
     }
+}
+
+internal class TrailerFrameSize(val width: Int, val height: Int, private val requestedAt: Long) {
+    fun resizeDelayNanos(hasBuffers: Boolean, now: Long): Long =
+        if (hasBuffers) (ResizeDelayNanos - (now - requestedAt)).coerceAtLeast(0L) else 0L
+}
+
+internal fun trailerFrameSize(current: TrailerFrameSize?, width: Int, height: Int, now: Long): TrailerFrameSize? {
+    if (width < MinFrameSide || height < MinFrameSide) return current
+    val scale = minOf(1f, MaxFrameWidth.toFloat() / width, MaxFrameHeight.toFloat() / height)
+    val targetWidth = (width * scale).roundToInt().coerceAtLeast(MinFrameSide)
+    val targetHeight = (height * scale).roundToInt().coerceAtLeast(MinFrameSide)
+    if (current?.width == targetWidth && current.height == targetHeight) return current
+    return TrailerFrameSize(targetWidth, targetHeight, now)
 }

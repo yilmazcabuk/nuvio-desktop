@@ -2,6 +2,7 @@ package com.nuvio.app.features.trailer.desktop
 
 import com.nuvio.app.features.player.desktop.NativePlayerBridge
 import com.nuvio.app.features.trailer.TrailerExtractionPlatform
+import com.sun.jna.Callback
 import com.sun.jna.Library
 import com.sun.jna.Native
 import com.sun.jna.Pointer
@@ -14,6 +15,10 @@ import java.io.File
  */
 @Suppress("FunctionName")
 internal interface LibMpv : Library {
+    fun interface Wakeup : Callback {
+        fun invoke(context: Pointer?)
+    }
+
     fun mpv_create(): Pointer?
     fun mpv_initialize(ctx: Pointer): Int
     fun mpv_terminate_destroy(ctx: Pointer)
@@ -23,8 +28,10 @@ internal interface LibMpv : Library {
     fun mpv_free(data: Pointer)
     fun mpv_command(ctx: Pointer, args: Array<String>): Int
     fun mpv_wait_event(ctx: Pointer, timeout: Double): Pointer?
+    fun mpv_set_wakeup_callback(ctx: Pointer, callback: Wakeup?, context: Pointer?)
     fun mpv_error_string(error: Int): String?
     fun mpv_render_context_create(result: PointerByReference, mpv: Pointer, params: Pointer): Int
+    fun mpv_render_context_set_update_callback(ctx: Pointer, callback: Wakeup?, context: Pointer?)
     fun mpv_render_context_update(ctx: Pointer): Long
     fun mpv_render_context_render(ctx: Pointer, params: Pointer): Int
     fun mpv_render_context_free(ctx: Pointer)
