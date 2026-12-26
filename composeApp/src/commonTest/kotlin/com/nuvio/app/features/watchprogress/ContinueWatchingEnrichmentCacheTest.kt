@@ -10,6 +10,27 @@ import kotlin.test.assertTrue
 class ContinueWatchingEnrichmentCacheTest {
 
     @Test
+    fun `profile entry decodes only the effective source and leaves others for first access`() {
+        val profileId = 991
+        val cache = ContinueWatchingEnrichmentCache
+        val active = cache.continueWatchingEnrichmentStorageKey(profileId, WatchProgressSource.TRAKT)
+        val inactive = cache.continueWatchingEnrichmentStorageKey(profileId, WatchProgressSource.SIMKL)
+        // A malformed entry is removed only once it is decoded.
+        cache.clearAll(profileId)
+        try {
+            ContinueWatchingEnrichmentStorage.savePayload(active, "malformed")
+            ContinueWatchingEnrichmentStorage.savePayload(inactive, "malformed")
+            cache.warm(profileId, WatchProgressSource.TRAKT)
+            assertEquals(null, ContinueWatchingEnrichmentStorage.loadPayload(active))
+            assertEquals("malformed", ContinueWatchingEnrichmentStorage.loadPayload(inactive))
+            assertTrue(cache.getNextUpSnapshot(profileId, WatchProgressSource.SIMKL).isEmpty())
+            assertEquals(null, ContinueWatchingEnrichmentStorage.loadPayload(inactive))
+        } finally {
+            cache.clearAll(profileId)
+        }
+    }
+
+    @Test
     fun `storage keys are scoped by profile and effective source`() {
         val traktKey = ContinueWatchingEnrichmentCache.continueWatchingEnrichmentStorageKey(
             profileId = 2,

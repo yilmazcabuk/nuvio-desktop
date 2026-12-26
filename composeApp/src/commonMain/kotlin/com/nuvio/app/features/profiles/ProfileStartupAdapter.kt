@@ -34,7 +34,7 @@ internal fun openProfiles(scope: CoroutineScope) = OpenProfiles(
     sync = { index -> withContext(Dispatchers.Default) { SyncManager.pullAllForProfile(index) } },
 )
 
-internal suspend fun warmProfileBoundRepositories() {
+private suspend fun warmProfileBoundRepositories() {
     withContext(Dispatchers.Default) {
         AddonRepository.initialize()
         CollectionRepository.initialize()
@@ -50,7 +50,10 @@ internal suspend fun warmProfileBoundRepositories() {
         TraktSettingsRepository.ensureLoaded()
         WatchedRepository.ensureLoaded()
         WatchProgressRepository.ensureLoaded()
-        ContinueWatchingEnrichmentCache.warm(ProfileRepository.activeProfileId)
+        ContinueWatchingEnrichmentCache.warm(
+            profileId = ProfileRepository.activeProfileId,
+            source = WatchProgressRepository.uiState.value.source,
+        )
         CollectionSyncService.startObserving()
         ProfileSettingsSync.startObserving()
     }

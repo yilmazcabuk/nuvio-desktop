@@ -85,10 +85,8 @@ internal object ContinueWatchingEnrichmentCache {
     private val _savedVersion = MutableStateFlow(0)
     val savedVersion: StateFlow<Int> = _savedVersion.asStateFlow()
 
-    fun warm(profileId: Int) {
-        WatchProgressSource.entries.forEach { source ->
-            loadPayload(profileId = profileId, source = source)
-        }
+    fun warm(profileId: Int, source: WatchProgressSource) {
+        loadPayload(profileId = profileId, source = source)
     }
 
     fun getNextUpSnapshot(

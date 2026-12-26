@@ -170,6 +170,7 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import com.nuvio.app.features.servers.ServerRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -218,9 +219,6 @@ internal fun MainAppContent(
         val libraryScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val settingsRootActionRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
 
-        LaunchedEffect(Unit) {
-            warmProfileBoundRepositories()
-        }
         val currentRoute = navBackStack.lastOrNull() as? AppRoute
         var registeredPlayerSystemBack by remember {
             mutableStateOf<Pair<PlayerRoute, () -> Unit>?>(null)
@@ -245,11 +243,8 @@ internal fun MainAppContent(
         var pickerError by remember { mutableStateOf<String?>(null) }
         var pendingTrackingRemoval by remember { mutableStateOf<PendingTrackingMembershipRemoval?>(null) }
         val trackingListsUpdateFailedMessage = stringResource(Res.string.tracking_lists_update_failed)
-        remember { AddonRepository.initialize() }
-        val librarySourceMode by remember {
-            LibraryRepository.ensureLoaded()
-            LibraryRepository.uiState
-        }.collectMappedAsState { it.sourceMode }
+        // OpenProfiles.select initializes the profile's add-ons and library before entering Home.
+        val librarySourceMode by LibraryRepository.uiState.collectMappedAsState { it.sourceMode }
         val libraryUiStateForBadge by LibraryRepository.uiState.collectAsStateWithLifecycle()
         val showLibraryBadge by remember {
             PosterCardStyleRepository.ensureLoaded()
@@ -397,11 +392,15 @@ internal fun MainAppContent(
         onRootContentReady(rootContentReady)
     }
 
-    LaunchedEffect(Unit) {
-        NetworkStatusRepository.ensureStarted()
-        EpisodeReleaseNotificationsRepository.refreshAsync()
-        kotlinx.coroutines.delay(5_000)
-        initialHomeReady = true
+    LaunchedEffect(initialHomeReady) {
+        if (initialHomeReady) {
+            withFrameNanos { }
+            appUpdaterController.ensureAutoCheckStarted()
+            EpisodeReleaseNotificationsRepository.refreshAsync()
+        } else {
+            kotlinx.coroutines.delay(5_000)
+            initialHomeReady = true
+        }
     }
 
     LaunchedEffect(networkCondition) {
@@ -457,6 +456,7 @@ internal fun MainAppContent(
     LaunchedEffect(
         initialHomeReady,
         offlineLaunchRouteHandled,
+        activeProfileIndex,
         networkCondition,
         completedDownloads,
     ) {
@@ -474,11 +474,10 @@ internal fun MainAppContent(
             NetworkCondition.NoInternet,
             NetworkCondition.ServersUnreachable,
             -> {
-                offlineLaunchRouteHandled = true
-                if (!AppFeaturePolicy.downloadsEnabled) return@LaunchedEffect
-                val hasPlayableDownload = completedDownloads.any {
-                    DownloadsRepository.playableLocalFileUri(it) != null
+                val hasPlayableDownload = AppFeaturePolicy.downloadsEnabled && withContext(Dispatchers.IO) {
+                    completedDownloads.any(DownloadsRepository::isPlayableDownload)
                 }
+                offlineLaunchRouteHandled = true
                 if (hasPlayableDownload) {
                     activateTab(AppScreenTab.Library)
                     navController.navigate(DownloadsRoute(downloadsTitle)) {

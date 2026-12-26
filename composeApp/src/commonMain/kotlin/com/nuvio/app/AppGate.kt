@@ -76,7 +76,6 @@ internal fun AppGate() {
     LaunchedEffect(Unit) {
         NetworkStatusRepository.ensureStarted()
         MemberAccessRepository.ensureStarted()
-        ProfileRepository.loadCachedProfiles()
         AvatarRepository.fetchAvatars()
     }
 

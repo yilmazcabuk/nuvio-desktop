@@ -21,7 +21,11 @@ class ProfileSessionTest {
         var stored: ProfileSnapshot? = ProfileSnapshot("owner", 4, false, true, listOf(two, one))
         var onPull: () -> Unit = {}
         val events = mutableListOf<String>()
-        override fun load() = stored
+        var cacheReads = 0
+        override fun load(): ProfileSnapshot? {
+            cacheReads++
+            return stored
+        }
         override fun save(snapshot: ProfileSnapshot) {
             events += "save"
             stored = snapshot
@@ -48,6 +52,19 @@ class ProfileSessionTest {
             signOutIfInvalid = { _, _ -> false },
             report = { error, _ -> throw error },
         )
+    }
+
+    @Test
+    fun authenticatedEntryReusesTheBootstrapSnapshotOnlyForTheSameAccount() = runTest {
+        val dir = Directory(StandardTestDispatcher(testScheduler))
+        assertTrue(dir.session.loadCachedProfiles())
+        dir.session.ensureLoaded("owner")
+        assertEquals(1, dir.cacheReads)
+        assertEquals(dir.one, dir.session.state.value.activeProfile)
+        dir.session.ensureLoaded("other")
+        assertEquals(2, dir.cacheReads)
+        assertTrue(dir.session.state.value.profiles.isEmpty())
+        assertNull(dir.session.state.value.activeProfile)
     }
 
     @Test

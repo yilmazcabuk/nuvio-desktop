@@ -88,9 +88,6 @@ fun AppUpdaterHost(
     val state by controller.uiState.collectAsStateWithLifecycle()
     var showReleaseNotes by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(controller) {
-        controller.ensureAutoCheckStarted()
-    }
     LaunchedEffect(state.update?.tag) {
         showReleaseNotes = false
     }
