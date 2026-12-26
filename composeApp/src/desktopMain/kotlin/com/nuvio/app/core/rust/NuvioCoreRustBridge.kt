@@ -21,12 +21,13 @@ internal interface NuvioFreeJnaCallback : Callback {
     fun invoke(ptr: Pointer?, context: Pointer?)
 }
 
+// Rust extern "C" bool occupies one byte. JNA Boolean uses a four-byte Windows BOOL.
 internal interface NuvioCoreNativeLib : Library {
     fun nuvio_free_string(ptr: Pointer?)
     fun nuvio_core_version(): Pointer?
     fun nuvio_format_device_link_code(value: String): Pointer?
     fun nuvio_format_device_name(manufacturer: String, model: String, fallback: String): Pointer?
-    fun nuvio_is_episodic_type(value: String?, includeAnime: Boolean): Boolean
+    fun nuvio_is_episodic_type(value: String?, includeAnime: Byte): Byte
     fun nuvio_normalize_custom_theme_colors(encoded: String?): Pointer?
     fun nuvio_resolve_custom_poster_url(
         pattern: String,
@@ -57,16 +58,16 @@ internal interface NuvioCoreNativeLib : Library {
 
     // Network / retry / session / discovery / API
     fun nuvio_classify_session_issue_json(status: Int, description: String?): Pointer?
-    fun nuvio_is_retryable_backend_response(statusCode: Short): Boolean
-    fun nuvio_should_apply_backend_cooldown(statusCode: Short, retryAfter: String?): Boolean
-    fun nuvio_is_safe_backend_retry_request(method: String?, encodedPath: String?): Boolean
+    fun nuvio_is_retryable_backend_response(statusCode: Short): Byte
+    fun nuvio_should_apply_backend_cooldown(statusCode: Short, retryAfter: String?): Byte
+    fun nuvio_is_safe_backend_retry_request(method: String?, encodedPath: String?): Byte
     fun nuvio_retry_delay_with_jitter_ms(
         retryCount: Int,
         retryAfter: String?,
         nowEpochMs: Long,
         jitterMs: Long,
     ): Long
-    fun nuvio_is_public_server_host(url: String?): Boolean
+    fun nuvio_is_public_server_host(url: String?): Byte
     fun nuvio_parse_discovery_document_json(discoveryUrl: String, document: String): Pointer?
     fun nuvio_discover_server_blocking_json(
         runtime: Pointer?,
@@ -97,7 +98,7 @@ internal interface NuvioCoreNativeLib : Library {
 
     // Sync / storage helpers
     fun nuvio_profile_scoped_key(baseKey: String?, profileId: Int): Pointer?
-    fun nuvio_is_valid_sync_client_id(clientId: String?): Boolean
+    fun nuvio_is_valid_sync_client_id(clientId: String?): Byte
     fun nuvio_without_profile_credentials_json(feature: String, payloadJson: String): Pointer?
     fun nuvio_preserve_local_profile_credentials_json(
         feature: String,
@@ -107,8 +108,8 @@ internal interface NuvioCoreNativeLib : Library {
 
     // Time helpers
     fun nuvio_parse_iso_calendar_date(raw: String?): Pointer?
-    fun nuvio_parse_zoned_iso_datetime_epoch_ms(raw: String?, outEpochMs: LongByReference): Boolean
-    fun nuvio_iso_epoch_day(date: String?, outEpochDay: LongByReference): Boolean
+    fun nuvio_parse_zoned_iso_datetime_epoch_ms(raw: String?, outEpochMs: LongByReference): Byte
+    fun nuvio_iso_epoch_day(date: String?, outEpochDay: LongByReference): Byte
     fun nuvio_iso_date_from_epoch_day(epochDay: Long): Pointer?
     fun nuvio_iso_utc_timestamp(epochMs: Long): Pointer?
     fun nuvio_extract_release_year(raw: String?): Int
@@ -242,7 +243,7 @@ internal object NuvioCoreRustBridge {
         library?.let { lib -> readAndFree(lib, lib.nuvio_format_device_name(manufacturer, model, fallback)) }
 
     fun isEpisodicType(value: String?, includeAnime: Boolean = true): Boolean? =
-        library?.nuvio_is_episodic_type(value, includeAnime)
+        library?.nuvio_is_episodic_type(value, if (includeAnime) 1 else 0)?.let { it.toInt() != 0 }
 
     fun normalizeCustomThemeColors(encoded: String?): String? =
         library?.let { lib -> readAndFree(lib, lib.nuvio_normalize_custom_theme_colors(encoded)) }
@@ -276,13 +277,13 @@ internal object NuvioCoreRustBridge {
         library?.let { lib -> readAndFree(lib, lib.nuvio_classify_session_issue_json(status ?: 0, description)) }
 
     fun isRetryableBackendResponse(statusCode: Int): Boolean? =
-        library?.nuvio_is_retryable_backend_response(statusCode.toShort())
+        library?.nuvio_is_retryable_backend_response(statusCode.toShort())?.let { it.toInt() != 0 }
 
     fun shouldApplyBackendCooldown(statusCode: Int, retryAfter: String?): Boolean? =
-        library?.nuvio_should_apply_backend_cooldown(statusCode.toShort(), retryAfter)
+        library?.nuvio_should_apply_backend_cooldown(statusCode.toShort(), retryAfter)?.let { it.toInt() != 0 }
 
     fun isSafeBackendRetryRequest(method: String, encodedPath: String): Boolean? =
-        library?.nuvio_is_safe_backend_retry_request(method, encodedPath)
+        library?.nuvio_is_safe_backend_retry_request(method, encodedPath)?.let { it.toInt() != 0 }
 
     fun retryDelayWithJitterMs(
         retryCount: Int,
@@ -293,7 +294,7 @@ internal object NuvioCoreRustBridge {
         library?.nuvio_retry_delay_with_jitter_ms(retryCount, retryAfter, nowEpochMs, jitterMs)
 
     fun isPublicServerHost(url: String): Boolean? =
-        library?.nuvio_is_public_server_host(url)
+        library?.nuvio_is_public_server_host(url)?.let { it.toInt() != 0 }
 
     fun parseDiscoveryDocumentJson(discoveryUrl: String, document: String): String? =
         library?.let { lib -> readAndFree(lib, lib.nuvio_parse_discovery_document_json(discoveryUrl, document)) }
@@ -302,7 +303,7 @@ internal object NuvioCoreRustBridge {
         library?.let { lib -> readAndFree(lib, lib.nuvio_profile_scoped_key(baseKey, profileId)) }
 
     fun isValidSyncClientId(clientId: String): Boolean? =
-        library?.nuvio_is_valid_sync_client_id(clientId)
+        library?.nuvio_is_valid_sync_client_id(clientId)?.let { it.toInt() != 0 }
 
     fun withoutProfileCredentialsJson(feature: String, payloadJson: String): String? =
         library?.let { lib -> readAndFree(lib, lib.nuvio_without_profile_credentials_json(feature, payloadJson)) }
@@ -321,12 +322,12 @@ internal object NuvioCoreRustBridge {
 
     fun parseZonedIsoDateTimeEpochMs(raw: String): Long? = library?.let { lib ->
         val out = LongByReference()
-        if (lib.nuvio_parse_zoned_iso_datetime_epoch_ms(raw, out)) out.value else null
+        if (lib.nuvio_parse_zoned_iso_datetime_epoch_ms(raw, out).toInt() != 0) out.value else null
     }
 
     fun isoEpochDay(date: String): Long? = library?.let { lib ->
         val out = LongByReference()
-        if (lib.nuvio_iso_epoch_day(date, out)) out.value else null
+        if (lib.nuvio_iso_epoch_day(date, out).toInt() != 0) out.value else null
     }
 
     fun isoDateFromEpochDay(epochDay: Long): String? =

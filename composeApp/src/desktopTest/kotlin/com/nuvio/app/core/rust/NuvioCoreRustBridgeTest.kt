@@ -13,6 +13,7 @@ import com.nuvio.app.core.time.isoEpochDay
 import com.nuvio.app.core.time.isoUtcTimestamp
 import com.nuvio.app.core.time.parseZonedIsoDateTimeToEpochMs
 import com.nuvio.app.core.ui.CustomThemeColors
+import org.junit.Assume.assumeTrue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -20,9 +21,19 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class NuvioCoreRustBridgeTest {
+    private val hasNativeLibrary =
+        !System.getProperty("nuvio.core.lib").isNullOrBlank() ||
+            javaClass.getResource("/native/windows/nuvio_core_ffi.dll") != null
+
+    @Test
+    fun probeMatchesWindowsBuildContents() {
+        assertEquals(hasNativeLibrary, NuvioCoreRustBridge.isAvailable)
+        if (!hasNativeLibrary) assertNull(NuvioCoreRustBridge.version())
+    }
+
     @Test
     fun loadsRustCoreAndMatchesKotlinDomainBehavior() {
-        assertTrue(NuvioCoreRustBridge.isAvailable, "Expected nuvio_core_ffi.dll to load")
+        assumeTrue("Optional nuvio_core_ffi.dll is absent", hasNativeLibrary)
         assertNotNull(NuvioCoreRustBridge.version())
 
         assertEquals(
@@ -85,6 +96,7 @@ class NuvioCoreRustBridgeTest {
 
     @Test
     fun statefulHandlesAndAsyncHttpCallbacksWorkOverJna() {
+        assumeTrue("Optional nuvio_core_ffi.dll is absent", hasNativeLibrary)
         assertEquals(isRetryableBackendResponse(429), NuvioCoreRustBridge.isRetryableBackendResponse(429))
         assertEquals(shouldApplyBackendCooldown(503, "5"), NuvioCoreRustBridge.shouldApplyBackendCooldown(503, "5"))
         assertEquals(
@@ -99,6 +111,7 @@ class NuvioCoreRustBridgeTest {
             parseZonedIsoDateTimeToEpochMs("2026-01-02T01:00:00+02:00"),
             NuvioCoreRustBridge.parseZonedIsoDateTimeEpochMs("2026-01-02T01:00:00+02:00"),
         )
+        assertNull(NuvioCoreRustBridge.isoEpochDay("invalid"))
         assertEquals(isoEpochDay("2026-05-10"), NuvioCoreRustBridge.isoEpochDay("2026-05-10"))
         assertEquals(isoDateFromEpochDay(0L), NuvioCoreRustBridge.isoDateFromEpochDay(0L))
         assertEquals(isoUtcTimestamp(-1L), NuvioCoreRustBridge.isoUtcTimestamp(-1L))
