@@ -16,6 +16,17 @@ class HomePrefetchTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
+    fun budgetsRespectDisplayIntervalElapsedWorkAndRecentMisses() {
+        assertEquals(4_000_000L, homePrefetchBudgetNanos(60, 0L, 0L))
+        assertEquals(4_000_000L, homePrefetchBudgetNanos(0, 0L, 0L))
+        assertEquals(2_083_333L, homePrefetchBudgetNanos(120, 0L, 0L))
+        assertEquals(1_736_111L, homePrefetchBudgetNanos(144, 0L, 0L))
+        assertEquals(250_000L, homePrefetchBudgetNanos(120, 6_000_000L, 0L))
+        assertEquals(0L, homePrefetchBudgetNanos(120, 7_000_000L, 0L))
+        assertEquals(1_041_666L, homePrefetchBudgetNanos(120, 0L, 16_666_666L))
+    }
+
+    @Test
     fun preparesTheNextRowWithoutMeasuringTheWholeList() {
         val state = LazyListState()
         val measured = mutableSetOf<Int>()
