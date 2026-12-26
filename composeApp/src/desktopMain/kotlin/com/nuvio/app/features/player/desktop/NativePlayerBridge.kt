@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.core.storage.DesktopCache
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
 
 internal interface NativePlayerEventSink {
     fun onPlayerEvent(type: String, value: Double)
@@ -26,8 +27,6 @@ internal object NativePlayerBridge {
     @Volatile
     var nativeLibraryDirectory: File? = null
         private set
-    private val preloadStarted = AtomicBoolean(false)
-
     private val log = Logger.withTag("NativePlayerBridge")
 
     private val loadFailure: Throwable? = try {
@@ -142,22 +141,6 @@ internal object NativePlayerBridge {
 
     val controlsPageUrl: String get() = controlsPageAssets.url
     private val controlsPageAssets: ControlsPageAssets by lazy { exportControlsPageAssets() }
-
-    fun preloadAsync() {
-        if (!preloadStarted.compareAndSet(false, true)) return
-        Thread {
-            val controlsPage = runCatching { controlsPageAssets }
-                .getOrNull()
-                ?: return@Thread
-            runCatching { warmupWebView2(controlsPage.url) }
-            // Release the temporary WebView2 host after initializing the runtime and cache.
-            runCatching { shutdownWebView2Warmup() }
-        }.apply {
-            name = "nuvio-native-player-preload"
-            isDaemon = true
-            start()
-        }
-    }
 
     private fun loadNativeLibrary() {
         val libraryName = "player_bridge.dll"
@@ -312,6 +295,21 @@ internal object NativePlayerBridge {
     )
 }
 
+private val preloadStarted = AtomicBoolean(false)
+
 internal fun preloadNativePlayerBridgeAsync() {
-    runCatching { NativePlayerBridge.preloadAsync() }
+    if (!preloadStarted.compareAndSet(false, true)) return
+    // Even the first reference to NativePlayerBridge may unpack the native runtime.
+    // Keep object initialization on this worker along with the WebView2 warmup.
+    thread(name = "nuvio-native-player-preload", isDaemon = true) {
+        runCatching {
+            NativePlayerBridge.ensureLoaded()
+            val url = NativePlayerBridge.controlsPageUrl
+            try {
+                NativePlayerBridge.warmupWebView2(url)
+            } finally {
+                NativePlayerBridge.shutdownWebView2Warmup()
+            }
+        }
+    }
 }
