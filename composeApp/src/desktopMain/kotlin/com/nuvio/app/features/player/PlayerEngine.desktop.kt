@@ -300,11 +300,9 @@ private fun NativePlayerSurface(
         var isActivePlayback = true
         while (true) {
             if (!controller.isReleasing) {
-                val (snapshot, paused) = withContext(Dispatchers.IO) {
-                    controller.snapshot() to controller.isPausedForMediaControls()
-                }
-                isActivePlayback = !paused && !snapshot.isEnded
-                onSnapshot(snapshot)
+                val sample = withContext(Dispatchers.IO) { controller.playbackSample() }
+                isActivePlayback = sample.isActive
+                onSnapshot(sample.snapshot)
             } else {
                 isActivePlayback = false
             }

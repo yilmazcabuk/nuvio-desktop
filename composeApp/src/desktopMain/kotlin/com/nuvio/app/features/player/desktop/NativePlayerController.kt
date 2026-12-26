@@ -82,6 +82,10 @@ internal class NativePlayerController(
     private val stateReadLock = Any()
     private val stateChangeSignal = Channel<Unit>(Channel.CONFLATED)
     private val tracks = NativeTrackCache { player, revision -> NativePlayerBridge.tracksIfChanged(player, revision) }
+    private val playback = NativePlaybackReader(
+        readState = { player, target -> NativePlayerBridge.readPlaybackState(player, target) },
+        readProperty = { player, name -> NativePlayerBridge.stringProperty(player, name) },
+    )
     private val subtitleCoordinator = NativePlayerSubtitleCoordinator(
         currentHandle = { handle },
         decodeSubtitleTracks = { tracks.read(handle).subtitleTracks },
@@ -596,10 +600,6 @@ internal class NativePlayerController(
         }
     }
 
-    fun isPausedForMediaControls(): Boolean = readState(true) { current ->
-        NativePlayerBridge.isPaused(current) || NativePlayerBridge.isEnded(current)
-    }
-
     @Synchronized
     fun setResizeMode(mode: PlayerResizeMode) {
         rememberedResizeMode = mode
@@ -628,7 +628,7 @@ internal class NativePlayerController(
     }
 
     private fun handlePlayerEvent(type: String, value: Double) {
-        if (type != "cursorActivity") {
+        if (type != "cursorActivity" && type != "keepChromeVisible" && type != "scrubChange" && type != "dragWindow") {
             signalStateChanged()
         }
         if (type.shouldLogNativeControlEvent()) {
@@ -794,27 +794,17 @@ internal class NativePlayerController(
         NativePlayerBridge.setSpeed(current, next)
     }
 
-    fun snapshot(): PlayerPlaybackSnapshot = readState(PlayerPlaybackSnapshot(isLoading = true)) { current ->
-        val isLoading = NativePlayerBridge.isLoading(current)
-        val isEnded = NativePlayerBridge.isEnded(current)
-        val videoSize = desktopMpvVideoSize { name -> NativePlayerBridge.stringProperty(current, name) }
+    fun snapshot(): PlayerPlaybackSnapshot = playbackSample().snapshot
+
+    fun playbackSample(): NativePlaybackSample = readState(NativePlaybackSample.Unavailable) { current ->
+        val sample = playback.read(current)
         fallbackUserAgentHostToRemember?.let { url ->
-            if (!isLoading && videoSize.width > 0) {
+            if (!sample.snapshot.isLoading && sample.snapshot.videoWidth > 0) {
                 fallbackUserAgentHostToRemember = null
                 DesktopPlaybackUserAgent.rememberFallbackUserAgentHost(url)
             }
         }
-        PlayerPlaybackSnapshot(
-            isLoading = isLoading,
-            isPlaying = !NativePlayerBridge.isPaused(current) && !isLoading && !isEnded,
-            isEnded = isEnded,
-            durationMs = NativePlayerBridge.durationMs(current),
-            positionMs = NativePlayerBridge.positionMs(current),
-            bufferedPositionMs = NativePlayerBridge.bufferedPositionMs(current),
-            playbackSpeed = NativePlayerBridge.speed(current),
-            videoWidth = videoSize.width,
-            videoHeight = videoSize.height,
-        )
+        sample
     }
 
     private inline fun <T> readState(fallback: T, read: (Long) -> T): T = synchronized(stateReadLock) {

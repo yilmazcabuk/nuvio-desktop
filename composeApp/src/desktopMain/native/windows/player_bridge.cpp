@@ -1041,7 +1041,7 @@ public:
 
     void onTimer() {
         if (shuttingDown.load()) return;
-        layoutNativeSubviews();
+        layoutNativeSubviews(true);
         syncControls();
     }
 
@@ -1224,26 +1224,41 @@ public:
         }
     }
 
-    long long durationMs() {
-        return (long long)std::llround(doubleProperty("duration", 0.0) * 1000.0);
-    }
-
     long long positionMs() {
         return (long long)std::llround(doubleProperty("time-pos", 0.0) * 1000.0);
     }
 
-    long long bufferedPositionMs() {
-        double buffered = rawPositionSeconds() + cacheAheadSeconds();
-        return (long long)std::llround(std::max(buffered, 0.0) * 1000.0);
-    }
+    struct PlaybackState {
+        double duration = 0, position = 0, buffered = 0, speed = 1, volume = 1;
+        bool paused = true, ended = false, loading = true;
+        uint32_t videoRevision = 0;
+    };
 
-    bool isLoading() {
-        bool paused = isPaused();
-        bool eofReached = isEnded();
-        bool idle = flagProperty("core-idle", true);
-        bool bufferingCache = flagProperty("paused-for-cache", false);
-        bool fileReady = doubleProperty("duration", 0.0) > 0.0 || int64Property("track-list/count", 0) > 0;
-        return !fileReady || (idle && !paused && !eofReached) || bufferingCache;
+    PlaybackState readPlaybackState(bool forOverlay = false) {
+        std::lock_guard<std::mutex> lock(playbackStateMutex);
+        auto now = std::chrono::steady_clock::now();
+        // Compose samples every 250 ms (1 s paused). Reuse its latest sample
+        // unless the JVM has stalled or the overlay was ready before Compose.
+        const auto maxAge = std::chrono::milliseconds(lastPlayback.paused || lastPlayback.ended ? 1250 : 400);
+        if (forOverlay && lastSampleTime != std::chrono::steady_clock::time_point{} &&
+            now - lastSampleTime < maxAge) return lastPlayback;
+
+        PlaybackState state;
+        state.videoRevision = videoRevision.load();
+        state.duration = doubleProperty("duration", 0.0);
+        state.position = doubleProperty("time-pos", 0.0);
+        double rawPosition = std::isfinite(state.position) ? std::max(state.position, 0.0) : 0.0;
+        state.buffered = rawPosition + cacheAheadSeconds(rawPosition);
+        state.paused = isPaused();
+        state.ended = isEnded();
+        bool fileReady = state.duration > 0.0 || int64Property("track-list/count", 0) > 0;
+        state.loading = !fileReady || (!state.paused && !state.ended && flagProperty("core-idle", true)) ||
+            flagProperty("paused-for-cache", false);
+        state.speed = speed();
+        state.volume = volume();
+        lastPlayback = state;
+        lastSampleTime = now;
+        return state;
     }
 
     bool isEnded() {
@@ -1555,6 +1570,11 @@ private:
     std::mutex mpvMutex;
     mpv_handle *mpv = nullptr;
     std::atomic<uint64_t> trackRevision{1};
+    std::atomic<uint32_t> videoRevision{1};
+    std::mutex playbackStateMutex;
+    PlaybackState lastPlayback;
+    PlaybackState lastOverlayPlayback;
+    std::chrono::steady_clock::time_point lastSampleTime{};
     bool observingTracks = false;
     std::mutex trackCacheMutex;
     std::shared_ptr<const TrackLists> cachedTracks;
@@ -2031,22 +2051,24 @@ private:
         eventThread = std::thread([self]() { self->drainMpvEvents(); });
     }
 
-    void layoutNativeSubviews() {
+    void layoutNativeSubviews(bool checkOnly = false) {
         if (!hostHwnd || !IsWindow(hostHwnd)) {
             return;
         }
         RECT bounds = {};
         HWND rootWindow = GetAncestor(hostHwnd, GA_ROOT);
-        if (rootWindow && IsWindow(rootWindow) && GetPropW(rootWindow, L"NuvioPipOldProc")) {
-            GetClientRect(rootWindow, &bounds);
-            LONG rw = std::max<LONG>(1, bounds.right - bounds.left);
-            LONG rh = std::max<LONG>(1, bounds.bottom - bounds.top);
-            SetWindowPos(hostHwnd, nullptr, 0, 0, rw, rh, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS);
-        } else {
-            GetClientRect(hostHwnd, &bounds);
+        bool pip = rootWindow && IsWindow(rootWindow) && GetPropW(rootWindow, L"NuvioPipOldProc");
+        GetClientRect(pip ? rootWindow : hostHwnd, &bounds);
+        if (checkOnly) {
+            RECT actual = {};
+            if (containerHwnd && GetClientRect(containerHwnd, &actual) && EqualRect(&actual, &bounds) &&
+                (!pip || (GetClientRect(hostHwnd, &actual) && EqualRect(&actual, &bounds)))) return;
         }
         LONG width = std::max<LONG>(1, bounds.right - bounds.left);
         LONG height = std::max<LONG>(1, bounds.bottom - bounds.top);
+        if (pip) {
+            SetWindowPos(hostHwnd, nullptr, 0, 0, width, height, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS);
+        }
         if (containerHwnd) {
             SetWindowPos(containerHwnd, HWND_TOP, 0, 0, width, height, SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOCOPYBITS);
         }
@@ -2093,21 +2115,19 @@ private:
 
     void syncControls() {
         if (!webView || !controlsWebReady.load()) return;
-        double duration = doubleProperty("duration", 0.0);
-        double position = doubleProperty("time-pos", 0.0);
-        double bufferedPosition = (double)(bufferedPositionMs() / 1000.0);
-        double volumeLevel = volume();
-        bool paused = isPaused();
-        bool loading = isLoading();
+        auto state = readPlaybackState(true);
         auto tracks = tracksIfChanged(overlayTrackRevision);
+        if (!tracks && state.duration == lastOverlayPlayback.duration && state.position == lastOverlayPlayback.position &&
+            state.buffered == lastOverlayPlayback.buffered && state.volume == lastOverlayPlayback.volume &&
+            state.paused == lastOverlayPlayback.paused && state.loading == lastOverlayPlayback.loading) return;
 
         std::ostringstream script;
-        script << "window.playerUpdate({duration:" << duration
-               << ",position:" << position
-               << ",bufferedPosition:" << bufferedPosition
-               << ",volumeLevel:" << volumeLevel
-               << ",paused:" << (paused ? "true" : "false")
-               << ",loading:" << (loading ? "true" : "false");
+        script << "window.playerUpdate({duration:" << state.duration
+               << ",position:" << state.position
+               << ",bufferedPosition:" << state.buffered
+               << ",volumeLevel:" << state.volume
+               << ",paused:" << (state.paused ? "true" : "false")
+               << ",loading:" << (state.loading ? "true" : "false");
         if (tracks) {
             syncSubtitleTrackOverride();
             script << ",audioTracks:" << tracks->audio
@@ -2115,8 +2135,9 @@ private:
         }
         script << "})";
         std::wstring wideScript = toWide(script.str());
-        if (SUCCEEDED(webView->ExecuteScript(wideScript.c_str(), nullptr)) && tracks) {
-            overlayTrackRevision = tracks->revision;
+        if (SUCCEEDED(webView->ExecuteScript(wideScript.c_str(), nullptr))) {
+            lastOverlayPlayback = state;
+            if (tracks) overlayTrackRevision = tracks->revision;
         }
     }
 
@@ -2289,6 +2310,10 @@ private:
             if (event->event_id == MPV_EVENT_VIDEO_RECONFIG) {
                 updateRtxVideoFilter();
             }
+            if (event->event_id == MPV_EVENT_VIDEO_RECONFIG || event->event_id == MPV_EVENT_FILE_LOADED ||
+                event->event_id == MPV_EVENT_QUEUE_OVERFLOW) {
+                ++videoRevision;
+            }
             if (event->event_id == MPV_EVENT_END_FILE) {
                 const auto *end = static_cast<const mpv_event_end_file *>(event->data);
                 if (end && end->reason == MPV_END_FILE_REASON_ERROR) {
@@ -2419,27 +2444,14 @@ private:
         mpvApi().command(mpv, cargs.data());
     }
 
-    double rawPositionSeconds() {
-        double position = doubleProperty("time-pos", 0.0);
-        return std::isfinite(position) ? std::max(position, 0.0) : 0.0;
-    }
-
-    double effectiveCachePositionSeconds() {
-        double position = rawPositionSeconds();
-        if (initialStartSeconds > 0.0 && position + 5.0 < initialStartSeconds) {
-            return initialStartSeconds;
-        }
-        return position;
-    }
-
-    double cacheAheadSeconds() {
-        double effectivePosition = effectiveCachePositionSeconds();
+    double cacheAheadSeconds(double rawPosition) {
+        double effectivePosition = initialStartSeconds > 0.0 && rawPosition + 5.0 < initialStartSeconds
+            ? initialStartSeconds : rawPosition;
         double cacheTime = doubleProperty("demuxer-cache-time", 0.0);
         if (std::isfinite(cacheTime) && cacheTime > 0.0) {
             if (cacheTime >= effectivePosition - 5.0) {
                 return std::max(cacheTime - effectivePosition, 0.0);
             }
-            double rawPosition = rawPositionSeconds();
             return std::max(cacheTime - rawPosition, 0.0);
         }
 
@@ -3137,28 +3149,27 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setVolume(JNIEnv *
     if (player) player->setVolume(level);
 }
 
-extern "C" JNIEXPORT jlong JNICALL
-Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_durationMs(JNIEnv *, jobject, jlong handle) {
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_readPlaybackState(
+    JNIEnv *env, jobject, jlong handle, jdoubleArray target
+) {
     auto player = playerFromHandle(handle);
-    return player ? player->durationMs() : 0;
+    if (!player || !target || env->GetArrayLength(target) < 8) return JNI_FALSE;
+    auto state = player->readPlaybackState();
+    // Wire order matches NativePlaybackReader. Use integral milliseconds for Kotlin.
+    jdouble values[] = {
+        std::round(state.duration * 1000.0), std::round(state.position * 1000.0),
+        std::round(state.buffered * 1000.0), state.speed, state.paused ? 1.0 : 0.0,
+        state.ended ? 1.0 : 0.0, state.loading ? 1.0 : 0.0, static_cast<double>(state.videoRevision)
+    };
+    env->SetDoubleArrayRegion(target, 0, 8, values);
+    return JNI_TRUE;
 }
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_positionMs(JNIEnv *, jobject, jlong handle) {
     auto player = playerFromHandle(handle);
     return player ? player->positionMs() : 0;
-}
-
-extern "C" JNIEXPORT jlong JNICALL
-Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_bufferedPositionMs(JNIEnv *, jobject, jlong handle) {
-    auto player = playerFromHandle(handle);
-    return player ? player->bufferedPositionMs() : 0;
-}
-
-extern "C" JNIEXPORT jboolean JNICALL
-Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_isLoading(JNIEnv *, jobject, jlong handle) {
-    auto player = playerFromHandle(handle);
-    return player && player->isLoading() ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
